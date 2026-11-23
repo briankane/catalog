@@ -12,9 +12,11 @@ dbURL: *[ if parameter["dbURL"] != _|_ {
 	"--datastore-url=" + parameter["dbURL"]
 }] | []
 
-enableImpersonation: *[ if parameter["enableImpersonation"] {
-	"--feature-gates=EnableImpersonation=true"
-}] | []
+// The flag is always passed, so the addon decides whatever the image's default.
+enableImpersonation: [
+	if parameter["enableImpersonation"] {"--feature-gates=EnableImpersonation=true"},
+	if !parameter["enableImpersonation"] {"--feature-gates=EnableImpersonation=false"},
+]
 
 _nginxTrait: *[
 		if parameter["domain"] != _|_ && parameter["gatewayDriver"] == "nginx" {
