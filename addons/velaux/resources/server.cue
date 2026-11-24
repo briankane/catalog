@@ -2,6 +2,7 @@ package main
 
 import (
 	"list"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,11 @@ mode: ["--mode=" + parameter["mode"]]
 trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")
 }] | []
+
+keyLife: [
+	"--service-key-lifetime=" + parameter["serviceKeyLifetime"],
+	"--hub-key-renew-at=" + strconv.FormatInt(parameter["hubKeyRenewAt"], 10),
+]
 
 // A hub joins its portal at start; the token stays out of the command line.
 join: *[] | [...string]
@@ -98,7 +104,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, join])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, keyLife, join])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"

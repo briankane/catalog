@@ -46,4 +46,8 @@ parameter: {
 	}
 	// +usage=Networks (CIDRs) of the proxies in front of VelaUX, whose X-Forwarded-For names the caller a service key's networks are checked against.
 	trustedProxies?: [...string]
+	// +usage=The longest a service key made on this VelaUX lives, as a Go duration such as 2160h (90 days).
+	serviceKeyLifetime: *"2160h" | string
+	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced.
+	hubKeyRenewAt: *67 | int & >=1 & <=99
 }
