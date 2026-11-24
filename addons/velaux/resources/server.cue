@@ -1,14 +1,17 @@
 package main
 
-import "list"
+import (
+	"list"
+	"strings"
+)
 
 _version: context.metadata.version
 
-database: *[ if parameter["database"] != _|_ {
+database: *[if parameter["database"] != _|_ {
 	"--datastore-database=" + parameter["database"]
 }] | []
 
-dbURL: *[ if parameter["dbURL"] != _|_ {
+dbURL: *[if parameter["dbURL"] != _|_ {
 	"--datastore-url=" + parameter["dbURL"]
 }] | []
 
@@ -18,8 +21,28 @@ enableImpersonation: [
 	if !parameter["enableImpersonation"] {"--feature-gates=EnableImpersonation=false"},
 ]
 
+mode: ["--mode=" + parameter["mode"]]
+
+trustedProxies: *[if parameter["trustedProxies"] != _|_ {
+	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")
+}] | []
+
+// A hub joins its portal at start; the token stays out of the command line.
+join: *[] | [...string]
+if parameter["portal"] != _|_ {
+	join: list.Concat([[
+		"--portal-url=" + parameter.portal.url,
+		"--hub-name=" + parameter.portal.hubName,
+		"--hub-url=" + parameter.portal.hubURL,
+	], [
+		if parameter.portal.hubAlias != _|_ {"--hub-alias=" + parameter.portal.hubAlias},
+		if parameter.portal.hubLabels != _|_ {"--hub-labels=" + strings.Join([for k, v in parameter.portal.hubLabels {k + "=" + v}], ",")},
+		if parameter.portal.keyAllowedFrom != _|_ {"--hub-key-allowed-from=" + strings.Join(parameter.portal.keyAllowedFrom, ",")},
+	]])
+}
+
 _nginxTrait: *[
-		if parameter["domain"] != _|_ && parameter["gatewayDriver"] == "nginx" {
+	if parameter["domain"] != _|_ && parameter["gatewayDriver"] == "nginx" {
 		{
 			type: "gateway"
 			properties: {
@@ -34,21 +57,21 @@ _nginxTrait: *[
 ] | []
 
 _traefikTrait: *[
-		if parameter["domain"] != _|_ && parameter["gatewayDriver"] == "traefik" {
+	if parameter["domain"] != _|_ && parameter["gatewayDriver"] == "traefik" {
 		{
 			type: "http-route"
 			properties: {
-				domains: [ parameter["domain"]]
+				domains: [parameter["domain"]]
 				rules: [{port: 8000}]
 			}
 		}
 	},
 ] | []
 
-_httpsTrait: *[ if parameter["secretName"] != _|_ && parameter["domain"] != _|_ && parameter["gatewayDriver"] == "traefik" {
+_httpsTrait: *[if parameter["secretName"] != _|_ && parameter["domain"] != _|_ && parameter["gatewayDriver"] == "traefik" {
 	type: "https-route"
 	properties: {
-		domains: [ parameter["domain"]]
+		domains: [parameter["domain"]]
 		rules: [{port: 8000}]
 		secrets: [{
 			name: parameter["secretName"]
@@ -75,7 +98,16 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, join])
+		if parameter["portal"] != _|_ {
+			env: [{
+				name: "VELAUX_PORTAL_JOIN_TOKEN"
+				valueFrom: secretKeyRef: {
+					name: parameter.portal.joinTokenSecret
+					key:  "token"
+				}
+			}]
+		}
 		ports: [
 			{
 				port:     8000

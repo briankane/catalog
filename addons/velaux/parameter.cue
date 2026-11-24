@@ -25,4 +25,25 @@ parameter: {
 	nodePort: *30000 | int
 	// +usage=Act as the signed-in user on the cluster, so their RBAC applies, and keep VelaUX's ServiceAccount to a narrow role. When false, the ServiceAccount is cluster-admin and every request runs as it.
 	enableImpersonation: *true | false
+	// +usage=Serve a hub (one KubeVela control plane) or a portal over many hubs. A portal keeps each hub's key, its signing key and its users' sign-ins as Secrets in its datastore namespace, and may read Secrets nowhere else.
+	mode: *"hub" | "portal"
+	// +usage=Join a portal when this hub starts. The join token, from the portal's Manage Hubs page, is read from the Secret named joinTokenSecret, key "token".
+	portal?: {
+		// +usage=The portal's address: https, with no path.
+		url: string
+		// +usage=This hub's name in the portal.
+		hubName: string
+		// +usage=Where the portal reaches this hub's VelaUX: https, with no path.
+		hubURL: string
+		// +usage=This hub's display name in the portal.
+		hubAlias?: string
+		// +usage=This hub's labels in the portal, such as region or env.
+		hubLabels?: [string]: string
+		// +usage=The networks (CIDRs) the key this hub makes for the portal may be used from: the portal's egress addresses.
+		keyAllowedFrom?: [...string]
+		// +usage=The Secret in vela-system holding the join token.
+		joinTokenSecret: string
+	}
+	// +usage=Networks (CIDRs) of the proxies in front of VelaUX, whose X-Forwarded-For names the caller a service key's networks are checked against.
+	trustedProxies?: [...string]
 }
