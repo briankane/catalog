@@ -11,6 +11,7 @@ signIn: [
 	if parameter["disablePasswordLogin"] != _|_ {"--disable-password-login=" + strconv.FormatBool(parameter["disablePasswordLogin"])},
 	if parameter["publicURL"] != _|_ {"--public-url=" + parameter["publicURL"]},
 	if parameter["portalAllowedConnectors"] != _|_ {"--portal-allowed-connectors=" + strings.Join(parameter["portalAllowedConnectors"], ",")},
+	if parameter["portalRequiredGroups"] != _|_ {"--portal-required-groups=" + strings.Join(parameter["portalRequiredGroups"], ",")},
 	if parameter["initAdminSecret"] != _|_ {"--init-admin-secret=vela-system/" + parameter["initAdminSecret"]},
 ]
 
