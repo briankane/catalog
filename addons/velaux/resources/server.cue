@@ -33,6 +33,18 @@ keyLife: [
 	"--hub-key-renew-at=" + strconv.FormatInt(parameter["hubKeyRenewAt"], 10),
 ]
 
+rateLimits: *[] | [...string]
+if parameter["rateLimits"] != _|_ {
+	rateLimits: [
+		if parameter.rateLimits.calls != _|_ {"--rate-limit-calls=\(parameter.rateLimits.calls)"},
+		if parameter.rateLimits.callBurst != _|_ {"--rate-limit-call-burst=\(parameter.rateLimits.callBurst)"},
+		if parameter.rateLimits.signIns != _|_ {"--rate-limit-sign-ins=\(parameter.rateLimits.signIns)"},
+		if parameter.rateLimits.signInBurst != _|_ {"--rate-limit-sign-in-burst=\(parameter.rateLimits.signInBurst)"},
+		if parameter.rateLimits.sourceSignIns != _|_ {"--rate-limit-source-sign-ins=\(parameter.rateLimits.sourceSignIns)"},
+		if parameter.rateLimits.sourceSignInBurst != _|_ {"--rate-limit-source-sign-in-burst=\(parameter.rateLimits.sourceSignInBurst)"},
+	]
+}
+
 // A hub joins its portal at start; the token stays out of the command line.
 join: *[] | [...string]
 if parameter["portal"] != _|_ {
@@ -104,7 +116,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, keyLife, join, signIn])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, keyLife, rateLimits, join, signIn])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"

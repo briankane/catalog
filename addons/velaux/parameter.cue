@@ -54,6 +54,21 @@ parameter: {
 	serviceKeyLifetime: *"2160h" | string
 	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced.
 	hubKeyRenewAt: *67 | int & >=1 & <=99
+	// +usage=How often each caller may call and try to sign in, per replica; unset keeps VelaUX's defaults, and 0 is no limit. On a hub, each user the Global Portal calls for has their own share.
+	rateLimits?: {
+		// +usage=Calls a second for each signed-in caller (default 20).
+		calls?: number & >=0
+		// +usage=Calls each signed-in caller may make at once (default 60).
+		callBurst?: int & >=0
+		// +usage=Sign-in tries a minute for one name from one address (default 5).
+		signIns?: number & >=0
+		// +usage=Sign-in tries at once for one name from one address (default 10).
+		signInBurst?: int & >=0
+		// +usage=Sign-in tries a minute from one address, for any name (default 30).
+		sourceSignIns?: number & >=0
+		// +usage=Sign-in tries at once from one address, for any name (default 30).
+		sourceSignInBurst?: int & >=0
+	}
 	// +usage=Sign in through Dex, applied at every start and then locked in Platform settings; false sets local sign-in the same way. Unset leaves it to Platform settings. Needs publicURL and a Dex connector (vela config create --template dex-connector).
 	sso?: bool
 	// +usage=With sso, no password sign-in anywhere: Dex holds no passwords and the setup page is never offered.
