@@ -3,12 +3,14 @@ package main
 import (
 	"encoding/yaml"
 	"strconv"
+	"strings"
 )
 
 signIn: [
 	if parameter["sso"] != _|_ {"--sso=" + strconv.FormatBool(parameter["sso"])},
 	if parameter["disablePasswordLogin"] != _|_ {"--disable-password-login=" + strconv.FormatBool(parameter["disablePasswordLogin"])},
 	if parameter["publicURL"] != _|_ {"--public-url=" + parameter["publicURL"]},
+	if parameter["portalAllowedConnectors"] != _|_ {"--portal-allowed-connectors=" + strings.Join(parameter["portalAllowedConnectors"], ",")},
 	if parameter["initAdminSecret"] != _|_ {"--init-admin-secret=vela-system/" + parameter["initAdminSecret"]},
 ]
 

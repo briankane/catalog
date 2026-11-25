@@ -44,6 +44,8 @@ parameter: {
 		// +usage=The Secret in vela-system holding the join token.
 		joinTokenSecret: string
 	}
+	// +usage=On a hub, the Global Portal's sign-in connectors whose users this hub takes through it, such as ["okta-eu"], and "local" for the portal's own password users. Anyone else is refused before the hub keeps a record of them. Unset takes everyone the portal signs in.
+	portalAllowedConnectors?: [...string]
 	// +usage=Networks (CIDRs) of the proxies in front of VelaUX, whose X-Forwarded-For names the caller a service key's networks are checked against.
 	trustedProxies?: [...string]
 	// +usage=The longest a service key made on this VelaUX lives, as a Go duration such as 2160h (90 days).
