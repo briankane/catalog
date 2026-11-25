@@ -1,0 +1,28 @@
+package main
+
+import "encoding/yaml"
+
+signIn: [
+	if parameter["login"] != _|_ {"--login=" + parameter["login"]},
+	if parameter["publicURL"] != _|_ {"--public-url=" + parameter["publicURL"]},
+	if parameter["initAdminSecret"] != _|_ {"--init-admin-secret=vela-system/" + parameter["initAdminSecret"]},
+]
+
+// The addon owns only the platformRoles key; VelaUX's UI writes the groups key
+// of the same ConfigMap, which a three-way apply leaves in place.
+signInGroups: *[] | [...{...}]
+if parameter["platformRoles"] != _|_ {
+	signInGroups: [{
+		type: "k8s-objects"
+		name: "velaux-sign-in-groups"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ConfigMap"
+			metadata: {
+				name:      "velaux-rbac-cm"
+				namespace: "vela-system"
+			}
+			data: platformRoles: yaml.Marshal(parameter["platformRoles"])
+		}]
+	}]
+}

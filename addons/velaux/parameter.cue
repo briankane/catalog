@@ -50,4 +50,12 @@ parameter: {
 	serviceKeyLifetime: *"2160h" | string
 	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced.
 	hubKeyRenewAt: *67 | int & >=1 & <=99
+	// +usage=How users sign in, applied at every start and then locked in Platform settings: "local", "dex" (SSO, admins may still use passwords) or "sso-only". Unset leaves it to Platform settings. dex and sso-only need publicURL and a Dex connector (vela config create --template dex-connector).
+	login?: "local" | "dex" | "sso-only"
+	// +usage=The address users reach VelaUX at, such as https://velaux.example.com: Dex's issuer and callback are built from it.
+	publicURL?: string
+	// +usage=A Secret in vela-system, with the keys username, password and email, the first admin is made from at the first start. Set, the first visitor cannot set up the admin.
+	initAdminSecret?: string
+	// +usage=Identity provider groups whose members hold platform roles, kept in step at every SSO sign-in, such as {"platform-admins": ["admin"]}. Roles given by hand in VelaUX are kept.
+	platformRoles?: [string]: [...string]
 }
