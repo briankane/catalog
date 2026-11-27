@@ -43,6 +43,8 @@ parameter: {
 		keyAllowedFrom?: [...string]
 		// +usage=The Secret in vela-system holding the join token.
 		joinTokenSecret: string
+		// +usage=The PEM CA bundle the portal checks this hub's certificate against, if the portal does not already trust its issuer.
+		hubCABundle?: string
 	}
 	// +usage=On a hub, the Global Portal's sign-in connectors whose users this hub takes through it, such as ["okta-eu"], and "local" for the portal's own password users. Anyone else is refused before the hub keeps a record of them. Unset takes everyone the portal signs in.
 	portalAllowedConnectors?: [...string]
@@ -54,6 +56,8 @@ parameter: {
 	serviceKeyLifetime: *"2160h" | string
 	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced.
 	hubKeyRenewAt: *67 | int & >=1 & <=99
+	// +usage=In portal mode, the MiB of hubs' answers kept for the All Hubs pages, per replica; past it the least recently used go. Unset keeps VelaUX's default (512).
+	allHubsCacheSize?: int & >=1
 	// +usage=How often each caller may call and try to sign in, per replica; unset keeps VelaUX's defaults, and 0 is no limit. On a hub, each user the Global Portal calls for has their own share.
 	rateLimits?: {
 		// +usage=Calls a second for each signed-in caller (default 20).

@@ -33,6 +33,11 @@ keyLife: [
 	"--hub-key-renew-at=" + strconv.FormatInt(parameter["hubKeyRenewAt"], 10),
 ]
 
+allHubsCache: *[] | [...string]
+if parameter["allHubsCacheSize"] != _|_ {
+	allHubsCache: ["--all-hubs-cache-size=" + strconv.FormatInt(parameter["allHubsCacheSize"], 10)]
+}
+
 rateLimits: *[] | [...string]
 if parameter["rateLimits"] != _|_ {
 	rateLimits: [
@@ -56,6 +61,7 @@ if parameter["portal"] != _|_ {
 		if parameter.portal.hubAlias != _|_ {"--hub-alias=" + parameter.portal.hubAlias},
 		if parameter.portal.hubLabels != _|_ {"--hub-labels=" + strings.Join([for k, v in parameter.portal.hubLabels {k + "=" + v}], ",")},
 		if parameter.portal.keyAllowedFrom != _|_ {"--hub-key-allowed-from=" + strings.Join(parameter.portal.keyAllowedFrom, ",")},
+		if parameter.portal.hubCABundle != _|_ {"--hub-ca-bundle=" + parameter.portal.hubCABundle},
 	]])
 }
 
@@ -116,7 +122,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, keyLife, rateLimits, join, signIn])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, keyLife, allHubsCache, rateLimits, join, signIn])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"
