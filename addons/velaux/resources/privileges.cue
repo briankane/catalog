@@ -81,12 +81,6 @@ _narrowObjects: [
 				resources: ["packages"]
 				verbs: ["get", "list", "watch"]
 			},
-			// A pipeline run's context: the workflow library reads it without the request's user.
-			{
-				apiGroups: [""]
-				resources: ["configmaps"]
-				verbs: ["get"]
-			},
 			// Binding the UX group on a cluster as it joins.
 			{
 				apiGroups: ["cluster.core.oam.dev"]
