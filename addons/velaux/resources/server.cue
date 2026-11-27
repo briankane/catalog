@@ -22,6 +22,10 @@ enableImpersonation: [
 	if !parameter["enableImpersonation"] {"--feature-gates=EnableImpersonation=false"},
 ]
 
+enableRollouts: [
+	if parameter["enableRollouts"] {"--feature-gates=EnableRollouts=true"},
+]
+
 mode: ["--mode=" + parameter["mode"]]
 
 trustedProxies: *[if parameter["trustedProxies"] != _|_ {
@@ -122,7 +126,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, mode, trustedProxies, keyLife, allHubsCache, rateLimits, join, signIn])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, join, signIn])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"

@@ -25,6 +25,8 @@ parameter: {
 	nodePort: *30000 | int
 	// +usage=Act as the signed-in user on the cluster, so their RBAC applies, and keep VelaUX's ServiceAccount to a narrow role. When false, the ServiceAccount is cluster-admin and every request runs as it.
 	enableImpersonation: *true | false
+	// +usage=Experimental: offer Rollouts. On a Global Portal, an admin still switches it on in Platform settings; on a hub, it lets the portal's rollouts install addons and modules here
+	enableRollouts: *false | true
 	// +usage=Serve a hub (one KubeVela control plane) or a portal over many hubs. A portal keeps each hub's key, its signing key and its users' sign-ins as Secrets in its datastore namespace, and may read Secrets nowhere else.
 	mode: *"hub" | "portal"
 	// +usage=Join a portal when this hub starts. The join token, from the portal's Manage Hubs page, is read from the Secret named joinTokenSecret, key "token".
