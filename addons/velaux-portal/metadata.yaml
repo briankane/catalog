@@ -1,0 +1,16 @@
+name: velaux-portal
+version: v1.9.5
+description: The VelaUX Global Portal. One sign-in and one view over many KubeVela hubs, each running the velaux addon.
+icon: https://static.kubevela.net/images/logos/KubeVela%20-03.png
+url: https://kubevela.io
+
+tags:
+  - Official
+  - Dashboard
+
+deployTo:
+  controlPlane: true
+  runtimeCluster: false
+
+system:
+  vela: ">=v1.9.0"

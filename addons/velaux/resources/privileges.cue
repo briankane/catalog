@@ -164,11 +164,11 @@ if parameter["dbType"] == "kubeapi" {
 				name:      "kubevela:ux:store"
 				namespace: _storeNamespace
 			}
-			rules: list.Concat([[{
+			rules: [{
 				apiGroups: [""]
 				resources: ["configmaps"]
 				verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-			}], _storeSecrets])
+			}]
 		},
 		{
 			apiVersion: "rbac.authorization.k8s.io/v1"
@@ -187,70 +187,15 @@ if parameter["dbType"] == "kubeapi" {
 	]
 }
 
-// A portal has no KubeVela to read: it reads the dex config and its own
-// customisation in vela-system, and keeps its Secrets in its datastore namespace.
-_portalObjects: [
-	{
-		apiVersion: "rbac.authorization.k8s.io/v1"
-		kind:       "Role"
-		metadata: {
-			name:      "kubevela:ux:portal"
-			namespace: "vela-system"
-		}
-		rules: [
-			{
-				apiGroups: [""]
-				resources: ["configmaps"]
-				verbs: ["get", "list", "watch"]
-			},
-			{
-				apiGroups: [""]
-				resources: ["secrets"]
-				resourceNames: ["dex-config"]
-				verbs: ["get"]
-			},
-		]
-	},
-	{
-		apiVersion: "rbac.authorization.k8s.io/v1"
-		kind:       "RoleBinding"
-		metadata: {
-			name:      "kubevela:ux:portal"
-			namespace: "vela-system"
-		}
-		roleRef: {
-			apiGroup: "rbac.authorization.k8s.io"
-			kind:     "Role"
-			name:     "kubevela:ux:portal"
-		}
-		subjects: [_saSubject]
-	},
-]
-
 _serverObjects: *_narrowObjects | _
 if !parameter["enableImpersonation"] {
 	_serverObjects: _adminObjects
 }
-if parameter["mode"] == "portal" {
-	_serverObjects: _portalObjects
-}
-
-// A portal's hub keys, signing key and users' sign-ins are Secrets in its
-// datastore namespace, which nothing else is granted.
-_storeSecrets: *[] | [...]
-if parameter["mode"] == "portal" {
-	_storeSecrets: [{
-		apiGroups: [""]
-		resources: ["secrets"]
-		verbs: ["get", "list", "watch", "create", "update", "delete"]
-	}]
-}
-
 additionalPrivileges: {
 	type: "k8s-objects"
 	name: "velaux-additional-privileges"
 	properties: objects: list.Concat([[
-		if parameter["mode"] == "hub" {_uxBinding},
+		_uxBinding,
 		{
 			apiVersion: "v1"
 			kind:       "ServiceAccount"

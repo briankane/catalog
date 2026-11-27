@@ -25,11 +25,9 @@ parameter: {
 	nodePort: *30000 | int
 	// +usage=Act as the signed-in user on the cluster, so their RBAC applies, and keep VelaUX's ServiceAccount to a narrow role. When false, the ServiceAccount is cluster-admin and every request runs as it.
 	enableImpersonation: *true | false
-	// +usage=Experimental: offer Rollouts. On a Global Portal, an admin still switches it on in Platform settings; on a hub, it lets the portal's rollouts install addons and modules here
+	// +usage=Experimental: let the Global Portal's rollouts install addons and modules on this hub. The portal needs the velaux-portal addon's enableRollouts too.
 	enableRollouts: *false | true
-	// +usage=Serve a hub (one KubeVela control plane) or a portal over many hubs. A portal keeps each hub's key, its signing key and its users' sign-ins as Secrets in its datastore namespace, and may read Secrets nowhere else.
-	mode: *"hub" | "portal"
-	// +usage=Join a portal when this hub starts. The join token, from the portal's Manage Hubs page, is read from the Secret named joinTokenSecret, key "token".
+	// +usage=Join a Global Portal (the velaux-portal addon) when this hub starts. The join token, from the portal's Manage Hubs page, is read from the Secret named joinTokenSecret, key "token".
 	portal?: {
 		// +usage=The portal's address: https, with no path.
 		url: string
@@ -48,19 +46,15 @@ parameter: {
 		// +usage=The PEM CA bundle the portal checks this hub's certificate against, if the portal does not already trust its issuer.
 		hubCABundle?: string
 	}
-	// +usage=On a hub, the Global Portal's sign-in connectors whose users this hub takes through it, such as ["okta-eu"], and "local" for the portal's own password users. Anyone else is refused before the hub keeps a record of them. Unset takes everyone the portal signs in.
+	// +usage=The Global Portal's sign-in connectors whose users this hub takes through it, such as ["okta-eu"], and "local" for the portal's own password users. Anyone else is refused before the hub keeps a record of them. Unset takes everyone the portal signs in.
 	portalAllowedConnectors?: [...string]
-	// +usage=On a hub, the login provider groups, one of which someone signed in through the Global Portal must be in for this hub to take them, such as ["eu-access"]. Anyone else is refused, and the portal leaves this hub out of what they see. Unset takes anyone.
+	// +usage=The login provider groups, one of which someone signed in through the Global Portal must be in for this hub to take them, such as ["eu-access"]. Anyone else is refused, and the portal leaves this hub out of what they see. Unset takes anyone.
 	portalRequiredGroups?: [...string]
 	// +usage=Networks (CIDRs) of the proxies in front of VelaUX, whose X-Forwarded-For names the caller a service key's networks are checked against.
 	trustedProxies?: [...string]
 	// +usage=The longest a service key made on this VelaUX lives, as a Go duration such as 2160h (90 days).
 	serviceKeyLifetime: *"2160h" | string
-	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced. Unset keeps VelaUX's default (67).
-	hubKeyRenewAt?: int & >=1 & <=99
-	// +usage=In portal mode, the MiB of hubs' answers kept for the All Hubs pages, per replica; past it the least recently used go. Unset keeps VelaUX's default (512).
-	allHubsCacheSize?: int & >=1
-	// +usage=How often each caller may call and try to sign in, per replica; unset keeps VelaUX's defaults, and 0 is no limit. On a hub, each user the Global Portal calls for has their own share.
+	// +usage=How often each caller may call and try to sign in, per replica; unset keeps VelaUX's defaults, and 0 is no limit. Each user the Global Portal calls for has their own share.
 	rateLimits?: {
 		// +usage=Calls a second for each signed-in caller (default 20).
 		calls?: number & >=0

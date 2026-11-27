@@ -1,0 +1,147 @@
+package main
+
+import "list"
+
+_sa: parameter["serviceAccountName"]
+
+// The kubeapi datastore keeps the portal's records as ConfigMaps in this namespace.
+_storeNamespace: *"velaux-portal" | string
+if parameter["database"] != _|_ {
+	_storeNamespace: parameter["database"]
+}
+
+_saSubject: {
+	kind:      "ServiceAccount"
+	name:      _sa
+	namespace: "vela-system"
+}
+
+// A portal has no KubeVela to read: in vela-system it reads the dex config,
+// its customisation and KubeVela's published gates, and holds the lease that
+// picks the replica polling release watches.
+_serverObjects: [
+	{
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "Role"
+		metadata: {
+			name:      "kubevela:ux:portal"
+			namespace: "vela-system"
+		}
+		rules: [
+			{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				verbs: ["get", "list", "watch"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["secrets"]
+				resourceNames: ["dex-config"]
+				verbs: ["get"]
+			},
+			{
+				apiGroups: ["coordination.k8s.io"]
+				resources: ["leases"]
+				verbs: ["create"]
+			},
+			{
+				apiGroups: ["coordination.k8s.io"]
+				resources: ["leases"]
+				resourceNames: ["apiserver-lock-release-watches"]
+				verbs: ["get", "update"]
+			},
+		]
+	},
+	{
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "RoleBinding"
+		metadata: {
+			name:      "kubevela:ux:portal"
+			namespace: "vela-system"
+		}
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "Role"
+			name:     "kubevela:ux:portal"
+		}
+		subjects: [_saSubject]
+	},
+]
+
+// The datastore namespace exists before the portal starts, so the ServiceAccount
+// needs no right to create namespaces. Hub keys, the signing key and users'
+// sign-ins are Secrets there, which nothing else is granted.
+_storeObjects: *[] | [...]
+if parameter["dbType"] == "kubeapi" {
+	_storeObjects: [
+		{
+			apiVersion: "v1"
+			kind:       "Namespace"
+			metadata: name: _storeNamespace
+		},
+		{
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "Role"
+			metadata: {
+				name:      "kubevela:ux:portal-store"
+				namespace: _storeNamespace
+			}
+			rules: [
+				{
+					apiGroups: [""]
+					resources: ["configmaps"]
+					verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+				},
+				{
+					apiGroups: [""]
+					resources: ["secrets"]
+					verbs: ["get", "list", "watch", "create", "update", "delete"]
+				},
+			]
+		},
+		{
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "RoleBinding"
+			metadata: {
+				name:      "kubevela:ux:portal-store"
+				namespace: _storeNamespace
+			}
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     "kubevela:ux:portal-store"
+			}
+			subjects: [_saSubject]
+		},
+	]
+}
+
+additionalPrivileges: {
+	type: "k8s-objects"
+	name: "velaux-portal-additional-privileges"
+	properties: objects: list.Concat([[
+		{
+			apiVersion: "v1"
+			kind:       "ServiceAccount"
+			metadata: {
+				name:      _sa
+				namespace: "vela-system"
+			}
+			secrets: [
+				{
+					name: _sa + "-token"
+				},
+			]
+		},
+		{
+			apiVersion: "v1"
+			kind:       "Secret"
+			metadata: {
+				name:      _sa + "-token"
+				namespace: "vela-system"
+				annotations: "kubernetes.io/service-account.name": _sa
+			}
+			type: "kubernetes.io/service-account-token"
+		},
+	], _serverObjects, _storeObjects])
+}

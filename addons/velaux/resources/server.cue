@@ -2,7 +2,6 @@ package main
 
 import (
 	"list"
-	"strconv"
 	"strings"
 )
 
@@ -26,21 +25,11 @@ enableRollouts: [
 	if parameter["enableRollouts"] {"--feature-gates=EnableRollouts=true"},
 ]
 
-mode: ["--mode=" + parameter["mode"]]
-
 trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")
 }] | []
 
-keyLife: [
-	"--service-key-lifetime=" + parameter["serviceKeyLifetime"],
-	if parameter["hubKeyRenewAt"] != _|_ {"--hub-key-renew-at=" + strconv.FormatInt(parameter["hubKeyRenewAt"], 10)},
-]
-
-allHubsCache: *[] | [...string]
-if parameter["allHubsCacheSize"] != _|_ {
-	allHubsCache: ["--all-hubs-cache-size=" + strconv.FormatInt(parameter["allHubsCacheSize"], 10)]
-}
+keyLife: ["--service-key-lifetime=" + parameter["serviceKeyLifetime"]]
 
 rateLimits: *[] | [...string]
 if parameter["rateLimits"] != _|_ {
@@ -126,7 +115,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, join, signIn])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"

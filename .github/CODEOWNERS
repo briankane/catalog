@@ -15,6 +15,7 @@ addons/terraform-azure             @chivalryq @FogDong @anoop2811 @dhiguero @bri
 
 # Owner of health addon velaux
 addons/velaux                      @barnettZQG @FogDong @anoop2811 @dhiguero @briankane @jguionnet @roguepikachu @vishal210893 @jerrinfrancis
+addons/velaux-portal               @barnettZQG @FogDong @anoop2811 @dhiguero @briankane @jguionnet @roguepikachu @vishal210893 @jerrinfrancis
 
 # Owner of chartMuseum addon
 addons/chartmuseum                 @charlie0129 @wangyikewxgm @FogDong @anoop2811 @dhiguero @briankane @jguionnet @roguepikachu @vishal210893 @jerrinfrancis
