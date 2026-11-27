@@ -30,7 +30,7 @@ trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 
 keyLife: [
 	"--service-key-lifetime=" + parameter["serviceKeyLifetime"],
-	"--hub-key-renew-at=" + strconv.FormatInt(parameter["hubKeyRenewAt"], 10),
+	if parameter["hubKeyRenewAt"] != _|_ {"--hub-key-renew-at=" + strconv.FormatInt(parameter["hubKeyRenewAt"], 10)},
 ]
 
 allHubsCache: *[] | [...string]

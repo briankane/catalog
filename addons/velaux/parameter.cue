@@ -54,8 +54,8 @@ parameter: {
 	trustedProxies?: [...string]
 	// +usage=The longest a service key made on this VelaUX lives, as a Go duration such as 2160h (90 days).
 	serviceKeyLifetime: *"2160h" | string
-	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced.
-	hubKeyRenewAt: *67 | int & >=1 & <=99
+	// +usage=In portal mode, how far through its life, in percent, each hub's key is replaced. Unset keeps VelaUX's default (67).
+	hubKeyRenewAt?: int & >=1 & <=99
 	// +usage=In portal mode, the MiB of hubs' answers kept for the All Hubs pages, per replica; past it the least recently used go. Unset keeps VelaUX's default (512).
 	allHubsCacheSize?: int & >=1
 	// +usage=How often each caller may call and try to sign in, per replica; unset keeps VelaUX's defaults, and 0 is no limit. On a hub, each user the Global Portal calls for has their own share.
