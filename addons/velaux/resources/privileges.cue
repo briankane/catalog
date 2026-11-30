@@ -16,7 +16,25 @@ _saSubject: {
 	namespace: "vela-system"
 }
 
-// The group VelaUX impersonates for admins and pages outside a project.
+// VelaUX acts for admins, and for its own grants, namespaces and Secrets, in kubevela:ux:admin.
+// It binds kubevela:ux:reader, and each cluster's groups as the cluster joins, itself.
+_uxAdminBinding: {
+	apiVersion: "rbac.authorization.k8s.io/v1"
+	kind:       "ClusterRoleBinding"
+	metadata: name: "kubevela:ux:admin"
+	roleRef: {
+		apiGroup: "rbac.authorization.k8s.io"
+		kind:     "ClusterRole"
+		name:     "cluster-admin"
+	}
+	subjects: [{
+		kind:     "Group"
+		name:     "kubevela:ux:admin"
+		apiGroup: "rbac.authorization.k8s.io"
+	}]
+}
+
+// The group VelaUX acted in before kubevela:ux:admin, kept so a VelaUX from before it still works.
 _uxBinding: {
 	apiVersion: "rbac.authorization.k8s.io/v1"
 	kind:       "ClusterRoleBinding"
@@ -67,7 +85,7 @@ _narrowObjects: [
 			// The sync that turns Applications into VelaUX apps.
 			{
 				apiGroups: ["core.oam.dev"]
-				resources: ["applications", "resourcetrackers"]
+				resources: ["applications", "applicationrevisions", "resourcetrackers"]
 				verbs: ["get", "list", "watch"]
 			},
 			// Definitions a project may use, wherever they are defined.
@@ -117,6 +135,12 @@ _narrowObjects: [
 			{
 				apiGroups: ["core.oam.dev"]
 				resources: ["workflows"]
+				verbs: ["get", "list", "watch"]
+			},
+			// The controller's Deployment, for the KubeVela version.
+			{
+				apiGroups: ["apps"]
+				resources: ["deployments"]
 				verbs: ["get", "list", "watch"]
 			},
 			{
@@ -195,6 +219,7 @@ additionalPrivileges: {
 	type: "k8s-objects"
 	name: "velaux-additional-privileges"
 	properties: objects: list.Concat([[
+		_uxAdminBinding,
 		_uxBinding,
 		{
 			apiVersion: "v1"

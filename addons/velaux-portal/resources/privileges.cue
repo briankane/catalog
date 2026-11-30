@@ -17,8 +17,8 @@ _saSubject: {
 }
 
 // A portal has no KubeVela to read: in vela-system it reads the dex config,
-// its customisation and KubeVela's published gates, and holds the lease that
-// picks the replica polling release watches.
+// its customisation and KubeVela's published gates, keeps its signing key, and
+// holds the lease that picks the replica polling release watches.
 _serverObjects: [
 	{
 		apiVersion: "rbac.authorization.k8s.io/v1"
@@ -33,11 +33,12 @@ _serverObjects: [
 				resources: ["configmaps"]
 				verbs: ["get", "list", "watch"]
 			},
+			// dex-config and the portal's session signing key, whose name comes from its install ID.
+			// A portal's cluster runs no KubeVela, so these are the only Secrets here.
 			{
 				apiGroups: [""]
 				resources: ["secrets"]
-				resourceNames: ["dex-config"]
-				verbs: ["get"]
+				verbs: ["get", "create", "update"]
 			},
 			{
 				apiGroups: ["coordination.k8s.io"]
@@ -69,8 +70,8 @@ _serverObjects: [
 ]
 
 // The datastore namespace exists before the portal starts, so the ServiceAccount
-// needs no right to create namespaces. Hub keys, the signing key and users'
-// sign-ins are Secrets there, which nothing else is granted.
+// needs no right to create namespaces. Hub keys and users' sign-ins are Secrets
+// there, which nothing else is granted.
 _storeObjects: *[] | [...]
 if parameter["dbType"] == "kubeapi" {
 	_storeObjects: [
