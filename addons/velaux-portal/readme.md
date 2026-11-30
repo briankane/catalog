@@ -28,4 +28,4 @@ Rollouts is experimental and off unless `enableRollouts=true` is set here. An ad
 
 ## A hub and the portal on one cluster
 
-Their Kubernetes objects are named apart, but both read `dex-config`, `velaux-configuration` and `velaux-rbac-cm` in `vela-system`, so they would share sign-in, branding and group mappings. Run the portal on a cluster of its own.
+Their Kubernetes objects are named apart, and each keeps its group mappings in its own ConfigMap (`velaux-rbac-cm` and `velaux-portal-rbac-cm`), but both read `dex-config` and `velaux-configuration` in `vela-system`, so they would share sign-in and branding. Run the portal on a cluster of its own.

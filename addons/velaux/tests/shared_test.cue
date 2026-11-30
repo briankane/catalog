@@ -8,6 +8,7 @@ _storeNamespace: "kubevela"
 _storeRole:      "kubevela:ux:store"
 _sa:             "kubevela-ux"
 _nodePort:       30000
+_rbacConfigMap:  "velaux-rbac-cm"
 
 // The rest of this file is the same in addons/velaux/tests and
 // addons/velaux-portal/tests: it pins what the two addons share, so a change to
@@ -45,6 +46,7 @@ _nodePort:       30000
 			"--disable-password-login=true",
 			"--public-url=https://ux.example.com",
 			"--init-admin-secret=vela-system/first-admin",
+			"--rbac-configmap=" + _rbacConfigMap,
 		] @contains()
 	}
 }
@@ -56,7 +58,7 @@ _nodePort:       30000
 	}
 }
 
-"platform roles for sign-in groups go to the RBAC ConfigMap": test.#AddonRender & {
+"platform roles for sign-in groups go to the addon's own RBAC ConfigMap": test.#AddonRender & {
 	addon: ".."
 	parameter: platformRoles: {"platform-team": ["admin"]}
 	expect: components: (_signInGroups): {
@@ -64,7 +66,7 @@ _nodePort:       30000
 		properties: objects: [{
 			apiVersion: "v1"
 			kind:       "ConfigMap"
-			metadata: {name: "velaux-rbac-cm", namespace: "vela-system"}
+			metadata: {name: _rbacConfigMap, namespace: "vela-system"}
 			data: platformRoles: "platform-team:\n  - admin\n"
 		}]
 	}
