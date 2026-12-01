@@ -45,8 +45,8 @@ _serverObjects: [
 				resourceNames: [brandingConfigMap]
 				verbs: ["update"]
 			},
-			// dex-config and the portal's session signing key, whose name comes from its install ID.
-			// A portal's cluster runs no KubeVela, so these are the only Secrets here.
+			// dex-config, the portal's session signing key, whose name comes from its install ID, and
+			// its serving Secret with serviceTLS. Only on a cluster of its own are these the only Secrets here.
 			{
 				apiGroups: [""]
 				resources: ["secrets"]

@@ -19,6 +19,8 @@ parameter: {
 	serviceType: *"ClusterIP" | "NodePort" | "LoadBalancer"
 	// +usage=Specify the names of imagePullSecret for private image registry, eg. "{a,b,c}"
 	imagePullSecrets?: [...string]
+	// +usage=Also serve https on port 8443, from the Secret velaux-server-tls in vela-system: tls.crt and tls.key you put there, or a CA and certificate VelaUX makes there for its Service names. A Global Portal on this cluster joins this hub at https://velaux-server.vela-system.svc:8443, trusting the Secret's ca.crt.
+	serviceTLS: *false | bool
 	// +usage=Specify the replicas.
 	replicas: *1 | int
 	// +usage=Specify nodeport. This will be ignored if serviceType is not NodePort.

@@ -9,6 +9,7 @@ _storeRole:         "kubevela:ux:store"
 _sa:                "kubevela-ux"
 _nodePort:          30000
 _rbacConfigMap:     "velaux-rbac-cm"
+_tlsSecret:         "velaux-server-tls"
 _brandingConfigMap: "velaux-configuration"
 
 // The rest of this file is the same in addons/velaux/tests and
@@ -168,4 +169,18 @@ _brandingConfigMap: "velaux-configuration"
 			{type: "https-route", properties: {domains: ["ux.example.com"], rules: [{port: 8000}], secrets: [{name: "ux-tls"}]}},
 		] @contains()
 	}
+}
+
+"serves https on 8443 beside http, from its own Secret": test.#AddonRender & {
+	addon: ".."
+	parameter: serviceTLS: true
+	expect: components: (_server): properties: {
+		cmd: ["--tls-secret=" + _tlsSecret, "--tls-hosts=" + _server + ".vela-system.svc," + _server + ".vela-system.svc.cluster.local"] @contains()
+		ports: [{port: 8000, protocol: "TCP", expose: true}, {port: 8443, protocol: "TCP", expose: true}]
+	}
+}
+
+"serves plain http only unless asked": test.#AddonRender & {
+	addon: ".."
+	expect: components: (_server): properties: ports: [{port: 8000, protocol: "TCP", expose: true}]
 }

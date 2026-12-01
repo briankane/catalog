@@ -35,6 +35,13 @@ trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")
 }] | []
 
+// In-cluster callers, a Global Portal and its hubs, reach the server over https on 8443.
+tlsSecret: "velaux-server-tls"
+tls: *[] | [...string]
+if parameter["serviceTLS"] {
+	tls: ["--tls-secret=" + tlsSecret, "--tls-hosts=velaux-server.vela-system.svc,velaux-server.vela-system.svc.cluster.local"]
+}
+
 keyLife: ["--service-key-lifetime=" + parameter["serviceKeyLifetime"]]
 
 rateLimits: *[] | [...string]
@@ -121,7 +128,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn, configMaps])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn, configMaps])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"
@@ -139,6 +146,11 @@ server: {
 				if parameter["serviceType"] == "NodePort" {
 					nodePort: parameter["nodePort"]
 				}
+			},
+			if parameter["serviceTLS"] {
+				port:     8443
+				protocol: "TCP"
+				expose:   true
 			},
 		]
 	}
