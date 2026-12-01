@@ -237,3 +237,15 @@ _brandingConfigMap: "velaux-configuration"
 	addon: ".."
 	expect: components: (_tokenIntegrations): properties: objects: [{data: integrations: "[]\n"}]
 }
+
+"the nginx gateway serves TLS from secretName": test.#AddonRender & {
+	addon: ".."
+	parameter: {domain: "ux.example.com", secretName: "ux-tls"}
+	expect: components: (_server): traits: [{type: "gateway", properties: {class: "nginx", secretName: "ux-tls"}}] @contains()
+}
+
+"an empty string reads as unset, as in the Helm chart": test.#AddonRender & {
+	addon: ".."
+	parameter: {database: "", dexConfigSecret: "", dexServer: "", publicURL: "", initAdminSecret: ""}
+	expect: components: (_storeNamespaceComponent): properties: objects: [{metadata: name: _storeNamespace}]
+}

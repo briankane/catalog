@@ -17,6 +17,6 @@ tokenIntegrations: {
 			name:      tokenIntegrationsConfigMap
 			namespace: "vela-system"
 		}
-		data: integrations: yaml.Marshal(parameter["tokenIntegrations"])
+		data: integrations: yaml.Marshal(param["tokenIntegrations"])
 	}]
 }

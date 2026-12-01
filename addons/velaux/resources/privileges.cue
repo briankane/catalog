@@ -2,12 +2,12 @@ package main
 
 import "list"
 
-_sa: parameter["serviceAccountName"]
+_sa: param["serviceAccountName"]
 
 // The kubeapi datastore keeps VelaUX's records as ConfigMaps in this namespace.
 _storeNamespace: *"kubevela" | string
-if parameter["database"] != _|_ {
-	_storeNamespace: parameter["database"]
+if param["database"] != _|_ {
+	_storeNamespace: param["database"]
 }
 
 _saSubject: {
@@ -155,12 +155,12 @@ _narrowObjects: [
 				verbs: ["get", "update"]
 			},
 			// The serving Secret, made on the first start; a create cannot be limited by name.
-			if parameter["serviceTLS"] || parameter["joinLocalPortal"] {
+			if param["serviceTLS"] || param["joinLocalPortal"] {
 				apiGroups: [""]
 				resources: ["secrets"]
 				verbs: ["create"]
 			},
-			if parameter["serviceTLS"] || parameter["joinLocalPortal"] {
+			if param["serviceTLS"] || param["joinLocalPortal"] {
 				apiGroups: [""]
 				resources: ["secrets"]
 				resourceNames: [tlsSecret]
@@ -186,7 +186,7 @@ _narrowObjects: [
 
 // The datastore namespace is made by the addon, so the ServiceAccount needs no right to create namespaces.
 _storeObjects: *[] | [...]
-if parameter["dbType"] == "kubeapi" {
+if param["dbType"] == "kubeapi" {
 	_storeObjects: [
 		{
 			apiVersion: "rbac.authorization.k8s.io/v1"
@@ -219,13 +219,13 @@ if parameter["dbType"] == "kubeapi" {
 }
 
 _serverObjects: *_narrowObjects | _
-if !parameter["enableImpersonation"] {
+if !param["enableImpersonation"] {
 	_serverObjects: _adminObjects
 }
 // The datastore namespace is its own component, made before the grants in it
 // are checked.
 storeNamespace: *[] | [...]
-if parameter["dbType"] == "kubeapi" {
+if param["dbType"] == "kubeapi" {
 	storeNamespace: [{
 		type: "k8s-objects"
 		name: "velaux-store-namespace"
@@ -240,7 +240,7 @@ if parameter["dbType"] == "kubeapi" {
 additionalPrivileges: {
 	type: "k8s-objects"
 	name: "velaux-additional-privileges"
-	if parameter["dbType"] == "kubeapi" {
+	if param["dbType"] == "kubeapi" {
 		dependsOn: ["velaux-store-namespace"]
 	}
 	properties: objects: list.Concat([[
