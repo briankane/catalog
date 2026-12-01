@@ -234,3 +234,15 @@ _brandingConfigMap: "velaux-portal-configuration"
 	parameter: {database: "", dexConfigSecret: "", dexServer: "", publicURL: "", initAdminSecret: ""}
 	expect: components: (_storeNamespaceComponent): properties: objects: [{metadata: name: _storeNamespace}]
 }
+
+"ready once it serves, over HTTPS where it serves it": test.#AddonRender & {
+	addon: ".."
+	parameter: serviceTLS: true
+	expect: components: (_server): properties: readinessProbe: {tcpSocket: port: 8443, periodSeconds: 3}
+}
+
+"ready once it serves": test.#AddonRender & {
+	addon: ".."
+	parameter: serviceTLS: false
+	expect: components: (_server): properties: readinessProbe: {tcpSocket: port: 8000, periodSeconds: 3}
+}

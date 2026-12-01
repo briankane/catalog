@@ -38,9 +38,9 @@ if param["localHub"] {
 
 // The ConfigMaps in vela-system holding this server's group mappings and
 // branding, named apart from the other VelaUX addon's.
-rbacConfigMap:     "velaux-portal-rbac-cm"
+rbacConfigMap:          "velaux-portal-rbac-cm"
 platformRolesConfigMap: "velaux-portal-platform-roles"
-brandingConfigMap: "velaux-portal-configuration"
+brandingConfigMap:      "velaux-portal-configuration"
 configMaps: ["--rbac-configmap=" + rbacConfigMap, "--platform-roles-configmap=" + platformRolesConfigMap, "--customisation-configmap=" + brandingConfigMap]
 
 trustedProxies: *[if param["trustedProxies"] != _|_ {
@@ -145,6 +145,14 @@ server: {
 				expose:   true
 			},
 		]
+		// Ready once it serves: hubs and the portal reach each other over HTTPS.
+		readinessProbe: {
+			tcpSocket: port: *8000 | int
+			if _serveTLS {
+				tcpSocket: port: 8443
+			}
+			periodSeconds: 3
+		}
 	}
 	dependsOn: ["velaux-portal-additional-privileges"]
 	traits: list.Concat([[
