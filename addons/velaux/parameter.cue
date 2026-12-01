@@ -54,7 +54,7 @@ parameter: {
 	replicas: *1 | int
 	// +usage=Specify nodeport. This will be ignored if serviceType is not NodePort.
 	nodePort: *30000 | int
-	// +usage=Act as the signed-in user on the cluster, so their RBAC applies, and keep VelaUX's ServiceAccount to a narrow role. When false, the ServiceAccount is cluster-admin and every request runs as it.
+	// +usage=Act as the signed-in user on the cluster, so their RBAC applies. The ServiceAccount may impersonate any user or group, so it can still do what any of them can. When false, the ServiceAccount is cluster-admin and every request runs as it.
 	enableImpersonation: *true | false
 	// +usage=Experimental: let the Global Portal's rollouts install addons and modules on this hub. The portal needs the velaux-portal addon's enableRollouts too.
 	enableRollouts: *false | true

@@ -66,3 +66,9 @@ import "vela/test"
 		rules: (#PortalRules & {secrets: ["dex-config"]}).out
 	}] @contains()
 }
+
+"refuses vela-system as its datastore": test.#AddonRender & {
+	addon: ".."
+	parameter: database: "vela-system"
+	expect: error: =~"database"
+}

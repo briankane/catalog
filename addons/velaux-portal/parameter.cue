@@ -3,8 +3,8 @@ parameter: {
 	repo?: string
 	// +usage=Specify the database type, current support KubeAPI(default), MongoDB, MySQL, Postgres.
 	dbType: *"kubeapi" | "mongodb" | "mysql" | "postgres"
-	// +usage=Specify the database name, for the kubeapi db type, it represents namespace. The portal keeps each hub's key, its signing key, its Dex connectors and its users' sign-ins as Secrets there. In vela-system it reads only the Secrets it names.
-	database?: string
+	// +usage=Specify the database name, for the kubeapi db type, it represents namespace. The portal keeps each hub's key, its signing key, its Dex connectors and its users' sign-ins as Secrets there, so it is never vela-system.
+	database?: string & !="vela-system"
 	// +usage=Specify the Database connection URL. it is not used when dbType is "kubeapi", Format reference: https://kubevela.io/docs/reference/addons/velaux/
 	dbURL?: string
 	// +usage=Specify the domain, if set, ingress will be created if the gateway driver is nginx.
