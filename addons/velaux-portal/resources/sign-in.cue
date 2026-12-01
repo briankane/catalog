@@ -10,7 +10,7 @@ signIn: [
 	if param["disablePasswordLogin"] != _|_ {"--disable-password-login=" + strconv.FormatBool(param["disablePasswordLogin"])},
 	if param["publicURL"] != _|_ {"--public-url=" + param["publicURL"]},
 	if param["dexServer"] != _|_ {"--dex-server=" + param["dexServer"]},
-	if param["dexConfigSecret"] != _|_ {"--dex-config-secret=" + param["dexConfigSecret"]},
+	"--dex-config-secret=" + _dexConfigSecret,
 	if param["initAdminSecret"] != _|_ {"--init-admin-secret=vela-system/" + param["initAdminSecret"]},
 ]
 

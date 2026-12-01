@@ -8,7 +8,6 @@ import "vela/test"
 			kind:       "Role"
 			metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
 			rules: [
-				{apiGroups: [""], resources: ["configmaps"], verbs: ["create"]},
 				{apiGroups: [""], resources: ["configmaps"], resourceNames: ["velaux-portal-configuration"], verbs: ["update"]},
 			] @contains()
 		}] @contains()
@@ -19,11 +18,8 @@ import "vela/test"
 	secrets: [...string]
 	out: [
 		{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]},
-		{apiGroups: [""], resources: ["configmaps"], verbs: ["create"]},
 		{apiGroups: [""], resources: ["configmaps"], resourceNames: ["velaux-portal-configuration"], verbs: ["update"]},
-		{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
 		{apiGroups: [""], resources: ["secrets"], resourceNames: secrets, verbs: ["get", "update"]},
-		{apiGroups: ["coordination.k8s.io"], resources: ["leases"], verbs: ["create"]},
 		{apiGroups: ["coordination.k8s.io"], resources: ["leases"], resourceNames: ["apiserver-lock-release-watches"], verbs: ["get", "update"]},
 	]
 }
@@ -33,7 +29,7 @@ import "vela/test"
 	expect: components: "velaux-portal-additional-privileges": properties: objects: [{
 		kind: "Role"
 		metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
-		rules: (#PortalRules & {secrets: ["dex-config"]}).out
+		rules: (#PortalRules & {secrets: ["velaux-portal-dex-config"]}).out
 	}] @contains()
 }
 
@@ -43,7 +39,7 @@ import "vela/test"
 	expect: components: "velaux-portal-additional-privileges": properties: objects: [{
 		kind: "Role"
 		metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
-		rules: (#PortalRules & {secrets: ["dex-config", "velaux-portal-server-tls", "velaux-local-hub-join", "portal-admin"]}).out
+		rules: (#PortalRules & {secrets: ["velaux-portal-dex-config", "velaux-portal-server-tls", "velaux-local-hub-join", "portal-admin"]}).out
 	}] @contains()
 }
 
@@ -63,7 +59,7 @@ import "vela/test"
 	expect: components: "velaux-portal-additional-privileges": properties: objects: [{
 		kind: "Role"
 		metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
-		rules: (#PortalRules & {secrets: ["dex-config"]}).out
+		rules: (#PortalRules & {secrets: ["velaux-portal-dex-config"]}).out
 	}] @contains()
 }
 
@@ -71,4 +67,17 @@ import "vela/test"
 	addon: ".."
 	parameter: database: "vela-system"
 	expect: error: =~"database"
+}
+
+"makes what it writes in vela-system empty, since it may create nothing there": test.#AddonRender & {
+	addon: ".."
+	parameter: {localHub: true}
+	expect: components: "velaux-portal-made": properties: objects: [
+		{kind: "Secret", type: "Opaque", metadata: name: "velaux-portal-dex-config"},
+		{kind: "Secret", type: "Opaque", metadata: name: "velaux-portal-server-tls"},
+		{kind: "Secret", type: "Opaque", metadata: name: "velaux-local-hub-join"},
+		{kind: "ConfigMap", metadata: name: "velaux-portal-configuration"},
+		{kind: "Lease", metadata: name: "apiserver-lock-release-watches"},
+	]
+	expect: components: "velaux-portal-server": properties: cmd: ["--dex-config-secret=velaux-portal-dex-config"] @contains()
 }

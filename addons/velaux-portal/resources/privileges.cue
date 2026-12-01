@@ -18,8 +18,10 @@ _saSubject: {
 
 // A portal has no KubeVela to read: in vela-system it reads the dex config,
 // its group mappings and KubeVela's published gates, keeps its branding, and holds the lease that picks the replica polling release watches.
+_dexConfigSecret: *param["dexConfigSecret"] | "velaux-portal-dex-config"
+
 _portalSecrets: list.Concat([
-	[*param["dexConfigSecret"] | "dex-config"],
+	[_dexConfigSecret],
 	[if _serveTLS {tlsSecret}],
 	[if param["localHub"] {localHubTokenSecret}],
 	[if param["initAdminSecret"] != _|_ {param["initAdminSecret"]}],
@@ -39,37 +41,24 @@ _serverObjects: [
 				resources: ["configmaps"]
 				verbs: ["get", "list", "watch"]
 			},
-			// Its branding, made on the first save; a create cannot be limited by name.
-			{
-				apiGroups: [""]
-				resources: ["configmaps"]
-				verbs: ["create"]
-			},
+			// Its branding, made empty by the addon.
 			{
 				apiGroups: [""]
 				resources: ["configmaps"]
 				resourceNames: [brandingConfigMap]
 				verbs: ["update"]
 			},
-			// dex-config, its serving Secret and the local hub's join token, each made on first
-			// use; a create cannot be limited by name. Nothing else in vela-system is read, as on
-			// a cluster shared with a hub that includes KubeVela's cluster credentials.
-			{
-				apiGroups: [""]
-				resources: ["secrets"]
-				verbs: ["create"]
-			},
+			// Its Dex config, serving and local hub join Secrets, made empty by the addon; a
+			// create cannot be limited by name, and would let it mint a token for any
+			// ServiceAccount here. Nothing else in vela-system is read, as on a cluster shared
+			// with a hub that includes KubeVela's cluster credentials.
 			{
 				apiGroups: [""]
 				resources: ["secrets"]
 				resourceNames: _portalSecrets
 				verbs: ["get", "update"]
 			},
-			{
-				apiGroups: ["coordination.k8s.io"]
-				resources: ["leases"]
-				verbs: ["create"]
-			},
+			// The lease picking the replica that polls release watches, made by the addon.
 			{
 				apiGroups: ["coordination.k8s.io"]
 				resources: ["leases"]

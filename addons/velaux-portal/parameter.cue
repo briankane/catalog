@@ -27,7 +27,7 @@ parameter: {
 	localHubName: *"local" | string
 	// +usage=The address of Dex's Service, which VelaUX proxies /dex to. Unset is the dex addon's, http://dex.vela-system:5556.
 	dexServer?: string
-	// +usage=The Secret in vela-system VelaUX writes Dex's config to, and Dex reads it from. Unset is the dex addon's, dex-config.
+	// +usage=The Secret in vela-system the portal writes Dex's config to, and Dex reads it from. Unset is velaux-portal-dex-config, so a hub and a portal on one cluster never share one; a portal signing in through the dex addon names dex-config.
 	dexConfigSecret?: string
 	// +usage=Providers whose tokens machines sign in with, such as GitHub Actions, a Kubernetes ServiceAccount or Okta, each rule acting as a service account the server makes and grants the permission sets named. Applied at start and every 5 minutes, changed only here; one dropped is removed and its account disabled.
 	tokenIntegrations: *[] | [...{
