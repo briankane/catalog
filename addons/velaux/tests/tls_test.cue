@@ -28,3 +28,23 @@ import "vela/test"
 		{name: "VELAUX_PORTAL_CA_BUNDLE", valueFrom: secretKeyRef: {name: "velaux-portal-server-tls", key: "ca.crt"}},
 	]
 }
+
+"joins the Global Portal on this cluster with what it writes": test.#AddonRender & {
+	addon: ".."
+	parameter: joinLocalPortal: true
+	expect: components: "velaux-server": properties: {
+		cmd: [
+			"--tls-secret=velaux-server-tls",
+			"--portal-url=https://velaux-portal-server.vela-system.svc:8443",
+			"--hub-name=local",
+			"--hub-url=https://velaux-server.vela-system.svc:8443",
+			"--portal-join-token-file=/etc/velaux/portal-join/token",
+			"--portal-ca-bundle-file=/etc/velaux/portal-ca/ca.crt",
+		] @contains()
+		ports: [{port: 8000, protocol: "TCP", expose: true}, {port: 8443, protocol: "TCP", expose: true}]
+		volumeMounts: secret: [
+			{name: "portal-join", mountPath: "/etc/velaux/portal-join", secretName: "velaux-local-hub-join"},
+			{name: "portal-ca", mountPath: "/etc/velaux/portal-ca", secretName: "velaux-portal-server-tls", items: [{key: "ca.crt", path: "ca.crt"}]},
+		] @contains()
+	}
+}

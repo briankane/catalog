@@ -21,6 +21,10 @@ parameter: {
 	imagePullSecrets?: [...string]
 	// +usage=Also serve https on port 8443, from the Secret velaux-portal-server-tls in vela-system: tls.crt and tls.key you put there, or a CA and certificate VelaUX makes there for its Service names. Hubs on this cluster join the portal at https://velaux-portal-server.vela-system.svc:8443, trusting the Secret's ca.crt.
 	serviceTLS: *false | bool
+	// +usage=Join the velaux addon's hub on this cluster with no admin step: the portal serves https (as serviceTLS) and keeps a join token for the hub in the Secret velaux-local-hub-join until it has joined. Enable the velaux addon with joinLocalPortal, in either order.
+	localHub: *false | bool
+	// +usage=The name the hub on this cluster joins as, with localHub. Matches the velaux addon's localHubName.
+	localHubName: *"local" | string
 	// +usage=Specify the replicas.
 	replicas: *1 | int
 	// +usage=Specify nodeport. This will be ignored if serviceType is not NodePort.

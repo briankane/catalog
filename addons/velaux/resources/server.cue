@@ -37,8 +37,10 @@ trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 
 // In-cluster callers, a Global Portal and its hubs, reach the server over https on 8443.
 tlsSecret: "velaux-server-tls"
+// The Global Portal on this cluster reaches the hub over https, so joinLocalPortal serves it.
+_serveTLS: parameter["serviceTLS"] || parameter["joinLocalPortal"]
 tls: *[] | [...string]
-if parameter["serviceTLS"] {
+if _serveTLS {
 	tls: ["--tls-secret=" + tlsSecret, "--tls-hosts=velaux-server.vela-system.svc,velaux-server.vela-system.svc.cluster.local"]
 }
 
@@ -58,6 +60,20 @@ if parameter["rateLimits"] != _|_ {
 
 // A hub joins its portal at start; the token stays out of the command line.
 join: *[] | [...string]
+if parameter["joinLocalPortal"] {
+	join: [
+		"--portal-url=https://velaux-portal-server.vela-system.svc:8443",
+		"--hub-name=" + parameter["localHubName"],
+		"--hub-url=https://velaux-server.vela-system.svc:8443",
+		"--portal-join-token-file=" + _localJoin.mountPath + "/token",
+		"--portal-ca-bundle-file=" + _localPortalCA.mountPath + "/ca.crt",
+	]
+}
+
+// The Global Portal on this cluster writes the join token, and its serving
+// Secret holds the CA its certificate is checked against.
+_localJoin: {name: "portal-join", mountPath: "/etc/velaux/portal-join", secretName: "velaux-local-hub-join"}
+_localPortalCA: {name: "portal-ca", mountPath: "/etc/velaux/portal-ca", secretName: "velaux-portal-server-tls", items: [{key: "ca.crt", path: "ca.crt"}]}
 if parameter["portal"] != _|_ {
 	join: list.Concat([[
 		"--portal-url=" + parameter.portal.url,
@@ -144,6 +160,9 @@ server: {
 				}
 			}]
 		}
+		if parameter["joinLocalPortal"] {
+			volumeMounts: secret: [_localJoin, _localPortalCA]
+		}
 		ports: [
 			{
 				port:     8000
@@ -153,7 +172,7 @@ server: {
 					nodePort: parameter["nodePort"]
 				}
 			},
-			if parameter["serviceTLS"] {
+			if _serveTLS {
 				port:     8443
 				protocol: "TCP"
 				expose:   true

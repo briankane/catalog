@@ -20,12 +20,21 @@ enableRollouts: [
 
 // In-cluster callers, a Global Portal and its hubs, reach the server over https on 8443.
 tlsSecret: "velaux-portal-server-tls"
+// A hub on this cluster reaches the portal over https, so localHub serves it.
+_serveTLS: parameter["serviceTLS"] || parameter["localHub"]
 tls: *[] | [...string]
-if parameter["serviceTLS"] {
+if _serveTLS {
 	tls: ["--tls-secret=" + tlsSecret, "--tls-hosts=velaux-portal-server.vela-system.svc,velaux-portal-server.vela-system.svc.cluster.local"]
 }
 
 mode: ["--mode=portal"]
+
+// The Secret the portal keeps a join token in for a hub on this cluster.
+localHubTokenSecret: "velaux-local-hub-join"
+localHub: *[] | [...string]
+if parameter["localHub"] {
+	localHub: ["--local-hub=" + parameter["localHubName"], "--local-hub-token-secret=" + localHubTokenSecret]
+}
 
 // The ConfigMaps in vela-system holding this server's group mappings and
 // branding, named apart from the other VelaUX addon's.
@@ -116,7 +125,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, database, dbURL, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, signIn, configMaps])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, localHub, database, dbURL, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, signIn, configMaps])
 		ports: [
 			{
 				port:     8000
@@ -126,7 +135,7 @@ server: {
 					nodePort: parameter["nodePort"]
 				}
 			},
-			if parameter["serviceTLS"] {
+			if _serveTLS {
 				port:     8443
 				protocol: "TCP"
 				expose:   true

@@ -155,12 +155,12 @@ _narrowObjects: [
 				verbs: ["get", "update"]
 			},
 			// The serving Secret, made on the first start; a create cannot be limited by name.
-			if parameter["serviceTLS"] {
+			if parameter["serviceTLS"] || parameter["joinLocalPortal"] {
 				apiGroups: [""]
 				resources: ["secrets"]
 				verbs: ["create"]
 			},
-			if parameter["serviceTLS"] {
+			if parameter["serviceTLS"] || parameter["joinLocalPortal"] {
 				apiGroups: [""]
 				resources: ["secrets"]
 				resourceNames: [tlsSecret]
