@@ -235,10 +235,10 @@ _brandingConfigMap: "velaux-configuration"
 	expect: components: (_storeNamespaceComponent): properties: objects: [{metadata: name: _storeNamespace}]
 }
 
-"ready once it serves, over HTTPS where it serves it": test.#AddonRender & {
+"ready once it serves, probed on the plain port beside HTTPS": test.#AddonRender & {
 	addon: ".."
 	parameter: serviceTLS: true
-	expect: components: (_server): properties: readinessProbe: {tcpSocket: port: 8443, periodSeconds: 3}
+	expect: components: (_server): properties: readinessProbe: {tcpSocket: port: 8000, periodSeconds: 3}
 }
 
 "ready once it serves": test.#AddonRender & {

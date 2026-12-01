@@ -145,12 +145,10 @@ server: {
 				expose:   true
 			},
 		]
-		// Ready once it serves: hubs and the portal reach each other over HTTPS.
+		// Ready once it serves. Both ports open together; a probe on the
+		// https one would log a TLS handshake error at every check.
 		readinessProbe: {
-			tcpSocket: port: *8000 | int
-			if _serveTLS {
-				tcpSocket: port: 8443
-			}
+			tcpSocket: port: 8000
 			periodSeconds: 3
 		}
 	}
