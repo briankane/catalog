@@ -48,3 +48,16 @@ import "vela/test"
 		] @contains()
 	}
 }
+
+"the ServiceAccount and its token Secret": test.#AddonRender & {
+	addon: ".."
+	expect: components: "velaux-additional-privileges": properties: objects: [
+		{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: "kubevela-ux", namespace: "vela-system"}, secrets: [{name: "kubevela-ux-token"}]},
+		{
+			apiVersion: "v1"
+			kind:       "Secret"
+			metadata: {name: "kubevela-ux-token", namespace: "vela-system", annotations: "kubernetes.io/service-account.name": "kubevela-ux"}
+			type: "kubernetes.io/service-account-token"
+		},
+	] @contains()
+}

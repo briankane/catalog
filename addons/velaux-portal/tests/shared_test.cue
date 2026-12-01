@@ -114,21 +114,6 @@ _brandingConfigMap: "velaux-portal-configuration"
 	}
 }
 
-"the ServiceAccount and its token Secret": test.#AddonRender & {
-	addon: ".."
-	expect: components: (_privileges): properties: {
-		objects: [
-			{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: _sa, namespace: "vela-system"}, secrets: [{name: _sa + "-token"}]},
-			{
-				apiVersion: "v1"
-				kind:       "Secret"
-				metadata: {name: _sa + "-token", namespace: "vela-system", annotations: "kubernetes.io/service-account.name": _sa}
-				type: "kubernetes.io/service-account-token"
-			},
-		] @contains()
-	}
-}
-
 "runs as its ServiceAccount, scaled to the replicas": test.#AddonRender & {
 	addon: ".."
 	parameter: replicas: 3

@@ -147,6 +147,7 @@ additionalPrivileges: {
 	if param["dbType"] == "kubeapi" {
 		dependsOn: ["velaux-portal-store-namespace"]
 	}
+	// No long-lived token: the pod signs in with its projected one.
 	properties: objects: list.Concat([[
 		{
 			apiVersion: "v1"
@@ -155,21 +156,6 @@ additionalPrivileges: {
 				name:      _sa
 				namespace: "vela-system"
 			}
-			secrets: [
-				{
-					name: _sa + "-token"
-				},
-			]
-		},
-		{
-			apiVersion: "v1"
-			kind:       "Secret"
-			metadata: {
-				name:      _sa + "-token"
-				namespace: "vela-system"
-				annotations: "kubernetes.io/service-account.name": _sa
-			}
-			type: "kubernetes.io/service-account-token"
 		},
 	], _serverObjects, _storeObjects])
 }
