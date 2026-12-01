@@ -28,8 +28,9 @@ enableRollouts: [
 // The ConfigMaps in vela-system holding this server's group mappings and
 // branding, named apart from the other VelaUX addon's.
 rbacConfigMap:     "velaux-rbac-cm"
+platformRolesConfigMap: "velaux-platform-roles"
 brandingConfigMap: "velaux-configuration"
-configMaps: ["--rbac-configmap=" + rbacConfigMap, "--customisation-configmap=" + brandingConfigMap]
+configMaps: ["--rbac-configmap=" + rbacConfigMap, "--platform-roles-configmap=" + platformRolesConfigMap, "--customisation-configmap=" + brandingConfigMap]
 
 trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")

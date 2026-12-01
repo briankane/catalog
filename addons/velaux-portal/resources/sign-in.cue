@@ -14,21 +14,18 @@ signIn: [
 	if parameter["initAdminSecret"] != _|_ {"--init-admin-secret=vela-system/" + parameter["initAdminSecret"]},
 ]
 
-// The addon owns only the platformRoles key; VelaUX's UI writes the groups key
-// of the same ConfigMap, which a three-way apply leaves in place.
-signInGroups: *[] | [...{...}]
-if parameter["platformRoles"] != _|_ {
-	signInGroups: [{
-		type: "k8s-objects"
-		name: "velaux-portal-sign-in-groups"
-		properties: objects: [{
-			apiVersion: "v1"
-			kind:       "ConfigMap"
-			metadata: {
-				name:      rbacConfigMap
-				namespace: "vela-system"
-			}
-			data: platformRoles: yaml.Marshal(parameter["platformRoles"])
-		}]
+// The platform roles groups grant, the addon's alone: VelaUX's UI keeps its
+// group mappings in another ConfigMap, so dropping platformRoles leaves them.
+signInGroups: [{
+	type: "k8s-objects"
+	name: "velaux-portal-sign-in-groups"
+	properties: objects: [{
+		apiVersion: "v1"
+		kind:       "ConfigMap"
+		metadata: {
+			name:      platformRolesConfigMap
+			namespace: "vela-system"
+		}
+		data: platformRoles: yaml.Marshal(*parameter["platformRoles"] | {})
 	}]
-}
+}]

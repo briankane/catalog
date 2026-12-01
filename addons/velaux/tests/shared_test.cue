@@ -9,6 +9,7 @@ _storeRole:         "kubevela:ux:store"
 _sa:                "kubevela-ux"
 _nodePort:          30000
 _rbacConfigMap:     "velaux-rbac-cm"
+_platformRoles: "velaux-platform-roles"
 _tlsSecret:         "velaux-server-tls"
 _storeNamespaceComponent: "velaux-store-namespace"
 _tokenIntegrations: "velaux-token-integrations"
@@ -63,7 +64,7 @@ _brandingConfigMap: "velaux-configuration"
 	}
 }
 
-"platform roles for sign-in groups go to the addon's own RBAC ConfigMap": test.#AddonRender & {
+"platform roles for sign-in groups go to the addon's own ConfigMap": test.#AddonRender & {
 	addon: ".."
 	parameter: platformRoles: {"platform-team": ["admin"]}
 	expect: components: (_signInGroups): {
@@ -71,15 +72,21 @@ _brandingConfigMap: "velaux-configuration"
 		properties: objects: [{
 			apiVersion: "v1"
 			kind:       "ConfigMap"
-			metadata: {name: _rbacConfigMap, namespace: "vela-system"}
+			metadata: {name: _platformRoles, namespace: "vela-system"}
 			data: platformRoles: "platform-team:\n  - admin\n"
 		}]
 	}
 }
 
-"no sign-in groups component without platform roles": test.#AddonRender & {
+"without platform roles the ConfigMap stays, emptied, so the UI's group mappings are never touched": test.#AddonRender & {
 	addon: ".."
-	expect: components: (_signInGroups)?: _|_
+	expect: components: (_signInGroups): properties: objects: [{
+		metadata: name: _platformRoles
+		data: platformRoles: "{}\n"
+	}]
+	expect: components: (_server): properties: {
+		cmd: ["--rbac-configmap=" + _rbacConfigMap, "--platform-roles-configmap=" + _platformRoles] @contains()
+	}
 }
 
 "the kubeapi datastore gets a Role over its ConfigMaps": test.#AddonRender & {
