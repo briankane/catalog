@@ -29,6 +29,27 @@ parameter: {
 	dexServer?: string
 	// +usage=The Secret in vela-system VelaUX writes Dex's config to, and Dex reads it from. Unset is the dex addon's, dex-config.
 	dexConfigSecret?: string
+	// +usage=Providers whose tokens machines sign in with, such as GitHub Actions, a Kubernetes ServiceAccount or Okta, each rule acting as a service account the server makes and grants the permission sets named. Applied at start and every 5 minutes, changed only here; one dropped is removed and its account disabled.
+	tokenIntegrations: *[] | [...{
+		name:      string
+		alias?:    string
+		type:      "okta" | "github" | "kubernetes" | "oidc"
+		issuer:    string
+		audience:  string
+		jwksURL?:  string
+		caBundle?: string
+		disabled?: bool
+		rules: [...{
+			claims: [...{
+				claim: string
+				op:    *"equals" | "prefix" | "glob"
+				value: string
+			}]
+			account: string
+			permissions: [...string]
+			hubLabels?: [...string]
+		}]
+	}]
 	// +usage=Specify the replicas.
 	replicas: *1 | int
 	// +usage=Specify nodeport. This will be ignored if serviceType is not NodePort.

@@ -125,7 +125,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, localHub, database, dbURL, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, signIn, configMaps])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, localHub, database, dbURL, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, signIn, tokenIntegrationsFlag, configMaps])
 		ports: [
 			{
 				port:     8000

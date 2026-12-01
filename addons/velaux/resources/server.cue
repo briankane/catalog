@@ -144,7 +144,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn, configMaps])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], tls, database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn, tokenIntegrationsFlag, configMaps])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"

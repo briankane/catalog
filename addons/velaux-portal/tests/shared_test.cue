@@ -11,6 +11,7 @@ _nodePort:          30001
 _rbacConfigMap:     "velaux-portal-rbac-cm"
 _tlsSecret:         "velaux-portal-server-tls"
 _storeNamespaceComponent: "velaux-portal-store-namespace"
+_tokenIntegrations: "velaux-portal-token-integrations"
 _brandingConfigMap: "velaux-portal-configuration"
 
 // The rest of this file is the same in addons/velaux/tests and
@@ -200,4 +201,32 @@ _brandingConfigMap: "velaux-portal-configuration"
 	addon: ".."
 	parameter: {dexServer: "http://sso-dex.identity:5556", dexConfigSecret: "sso-dex"}
 	expect: components: (_server): properties: cmd: ["--dex-server=http://sso-dex.identity:5556", "--dex-config-secret=sso-dex"] @contains()
+}
+
+"declares token integrations, applied by the server from a ConfigMap": test.#AddonRender & {
+	addon: ".."
+	parameter: tokenIntegrations: [{
+		name:     "ci"
+		type:     "github"
+		issuer:   "https://token.actions.githubusercontent.com"
+		audience: "velaux"
+		rules: [{claims: [{claim: "repository", value: "acme/platform"}], account: "ci-bot", permissions: ["applications-read"]}]
+	}]
+	expect: components: {
+		(_server): properties: cmd: ["--token-integrations-configmap=" + _tokenIntegrations] @contains()
+		(_tokenIntegrations): {
+			type: "k8s-objects"
+			properties: objects: [{
+				apiVersion: "v1"
+				kind:       "ConfigMap"
+				metadata: {name: _tokenIntegrations, namespace: "vela-system"}
+				data: integrations: "- name: ci\n  type: github\n  issuer: https://token.actions.githubusercontent.com\n  audience: velaux\n  rules:\n    - claims:\n        - claim: repository\n          op: equals\n          value: acme/platform\n      account: ci-bot\n      permissions:\n        - applications-read\n"
+			}]
+		}
+	}
+}
+
+"an empty list of token integrations, so dropping them removes them": test.#AddonRender & {
+	addon: ".."
+	expect: components: (_tokenIntegrations): properties: objects: [{data: integrations: "[]\n"}]
 }
