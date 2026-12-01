@@ -11,3 +11,15 @@ import "vela/test"
 		}] @contains()
 	}
 }
+
+"takes its kept datastore namespace back when enabled again": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		policies: [{
+			type: "take-over"
+			properties: {
+				rules: [{selector: componentNames: ["velaux-store-namespace"]}] @contains()
+			}
+		}] @contains()
+	}
+}
