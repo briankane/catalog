@@ -13,3 +13,18 @@ import "vela/test"
 		] @contains()
 	}] @contains()
 }
+
+"trusts a portal on this cluster through its serving Secret's CA": test.#AddonRender & {
+	addon: ".."
+	parameter: portal: {
+		url:             "https://velaux-portal-server.vela-system.svc:8443"
+		hubName:         "local"
+		hubURL:          "https://velaux-server.vela-system.svc:8443"
+		joinTokenSecret: "portal-join"
+		portalCASecret:  "velaux-portal-server-tls"
+	}
+	expect: components: "velaux-server": properties: env: [
+		{name: "VELAUX_PORTAL_JOIN_TOKEN", valueFrom: secretKeyRef: {name: "portal-join", key: "token"}},
+		{name: "VELAUX_PORTAL_CA_BUNDLE", valueFrom: secretKeyRef: {name: "velaux-portal-server-tls", key: "ca.crt"}},
+	]
+}

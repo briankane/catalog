@@ -136,6 +136,12 @@ server: {
 					name: parameter.portal.joinTokenSecret
 					key:  "token"
 				}
+			}, if parameter.portal.portalCASecret != _|_ {
+				name: "VELAUX_PORTAL_CA_BUNDLE"
+				valueFrom: secretKeyRef: {
+					name: parameter.portal.portalCASecret
+					key:  "ca.crt"
+				}
 			}]
 		}
 		ports: [

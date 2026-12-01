@@ -47,6 +47,8 @@ parameter: {
 		joinTokenSecret: string
 		// +usage=The PEM CA bundle the portal checks this hub's certificate against, if the portal does not already trust its issuer.
 		hubCABundle?: string
+		// +usage=A Secret in vela-system whose ca.crt the portal's certificate is checked against, such as velaux-portal-server-tls for a Global Portal on this cluster with serviceTLS.
+		portalCASecret?: string
 	}
 	// +usage=The Global Portal's sign-in connectors whose users this hub takes through it, such as ["okta-eu"], and "local" for the portal's own password users. Anyone else is refused before the hub keeps a record of them. Unset takes everyone the portal signs in.
 	portalAllowedConnectors?: [...string]
