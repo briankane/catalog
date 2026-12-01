@@ -10,12 +10,7 @@ signIn: [
 	if parameter["disablePasswordLogin"] != _|_ {"--disable-password-login=" + strconv.FormatBool(parameter["disablePasswordLogin"])},
 	if parameter["publicURL"] != _|_ {"--public-url=" + parameter["publicURL"]},
 	if parameter["initAdminSecret"] != _|_ {"--init-admin-secret=vela-system/" + parameter["initAdminSecret"]},
-	"--rbac-configmap=" + rbacConfigMap,
 ]
-
-// rbacConfigMap holds this server's group mappings and the platform roles
-// groups grant, named apart from the other VelaUX addon's.
-rbacConfigMap: "velaux-portal-rbac-cm"
 
 // The addon owns only the platformRoles key; VelaUX's UI writes the groups key
 // of the same ConfigMap, which a three-way apply leaves in place.

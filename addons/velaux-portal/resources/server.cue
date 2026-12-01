@@ -20,6 +20,12 @@ enableRollouts: [
 
 mode: ["--mode=portal"]
 
+// The ConfigMaps in vela-system holding this server's group mappings and
+// branding, named apart from the other VelaUX addon's.
+rbacConfigMap:     "velaux-portal-rbac-cm"
+brandingConfigMap: "velaux-portal-configuration"
+configMaps: ["--rbac-configmap=" + rbacConfigMap, "--customisation-configmap=" + brandingConfigMap]
+
 trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")
 }] | []
@@ -103,7 +109,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, signIn])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableRollouts, mode, trustedProxies, keyLife, allHubsCache, rateLimits, signIn, configMaps])
 		ports: [
 			{
 				port:     8000

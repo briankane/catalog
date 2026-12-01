@@ -17,8 +17,8 @@ _saSubject: {
 }
 
 // A portal has no KubeVela to read: in vela-system it reads the dex config,
-// its customisation and KubeVela's published gates, keeps its signing key, and
-// holds the lease that picks the replica polling release watches.
+// its group mappings and KubeVela's published gates, keeps its branding and
+// signing key, and holds the lease that picks the replica polling release watches.
 _serverObjects: [
 	{
 		apiVersion: "rbac.authorization.k8s.io/v1"
@@ -32,6 +32,18 @@ _serverObjects: [
 				apiGroups: [""]
 				resources: ["configmaps"]
 				verbs: ["get", "list", "watch"]
+			},
+			// Its branding, made on the first save; a create cannot be limited by name.
+			{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				verbs: ["create"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["configmaps"]
+				resourceNames: [brandingConfigMap]
+				verbs: ["update"]
 			},
 			// dex-config and the portal's session signing key, whose name comes from its install ID.
 			// A portal's cluster runs no KubeVela, so these are the only Secrets here.

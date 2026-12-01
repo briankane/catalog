@@ -1,14 +1,15 @@
 import "vela/test"
 
 // The names the Global Portal gives the parts it shares with the other VelaUX addon.
-_server:         "velaux-portal-server"
-_privileges:     "velaux-portal-additional-privileges"
-_signInGroups:   "velaux-portal-sign-in-groups"
-_storeNamespace: "velaux-portal"
-_storeRole:      "kubevela:ux:portal-store"
-_sa:             "kubevela-ux-portal"
-_nodePort:       30001
-_rbacConfigMap:  "velaux-portal-rbac-cm"
+_server:            "velaux-portal-server"
+_privileges:        "velaux-portal-additional-privileges"
+_signInGroups:      "velaux-portal-sign-in-groups"
+_storeNamespace:    "velaux-portal"
+_storeRole:         "kubevela:ux:portal-store"
+_sa:                "kubevela-ux-portal"
+_nodePort:          30001
+_rbacConfigMap:     "velaux-portal-rbac-cm"
+_brandingConfigMap: "velaux-portal-configuration"
 
 // The rest of this file is the same in addons/velaux/tests and
 // addons/velaux-portal/tests: it pins what the two addons share, so a change to
@@ -47,6 +48,7 @@ _rbacConfigMap:  "velaux-portal-rbac-cm"
 			"--public-url=https://ux.example.com",
 			"--init-admin-secret=vela-system/first-admin",
 			"--rbac-configmap=" + _rbacConfigMap,
+			"--customisation-configmap=" + _brandingConfigMap,
 		] @contains()
 	}
 }

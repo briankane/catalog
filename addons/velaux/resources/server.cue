@@ -25,6 +25,12 @@ enableRollouts: [
 	if parameter["enableRollouts"] {"--feature-gates=EnableRollouts=true"},
 ]
 
+// The ConfigMaps in vela-system holding this server's group mappings and
+// branding, named apart from the other VelaUX addon's.
+rbacConfigMap:     "velaux-rbac-cm"
+brandingConfigMap: "velaux-configuration"
+configMaps: ["--rbac-configmap=" + rbacConfigMap, "--customisation-configmap=" + brandingConfigMap]
+
 trustedProxies: *[if parameter["trustedProxies"] != _|_ {
 	"--trusted-proxies=" + strings.Join(parameter["trustedProxies"], ",")
 }] | []
@@ -115,7 +121,7 @@ server: {
 			exposeType: parameter["serviceType"]
 		}
 
-		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn])
+		cmd: list.Concat([["server", "--datastore-type=" + parameter["dbType"], "--feature-gates=EnableCacheJSFile=true"], database, dbURL, enableImpersonation, enableRollouts, trustedProxies, keyLife, rateLimits, join, signIn, configMaps])
 		if parameter["portal"] != _|_ {
 			env: [{
 				name: "VELAUX_PORTAL_JOIN_TOKEN"

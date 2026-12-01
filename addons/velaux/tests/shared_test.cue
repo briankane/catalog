@@ -1,14 +1,15 @@
 import "vela/test"
 
 // The names VelaUX gives the parts it shares with the other VelaUX addon.
-_server:         "velaux-server"
-_privileges:     "velaux-additional-privileges"
-_signInGroups:   "velaux-sign-in-groups"
-_storeNamespace: "kubevela"
-_storeRole:      "kubevela:ux:store"
-_sa:             "kubevela-ux"
-_nodePort:       30000
-_rbacConfigMap:  "velaux-rbac-cm"
+_server:            "velaux-server"
+_privileges:        "velaux-additional-privileges"
+_signInGroups:      "velaux-sign-in-groups"
+_storeNamespace:    "kubevela"
+_storeRole:         "kubevela:ux:store"
+_sa:                "kubevela-ux"
+_nodePort:          30000
+_rbacConfigMap:     "velaux-rbac-cm"
+_brandingConfigMap: "velaux-configuration"
 
 // The rest of this file is the same in addons/velaux/tests and
 // addons/velaux-portal/tests: it pins what the two addons share, so a change to
@@ -47,6 +48,7 @@ _rbacConfigMap:  "velaux-rbac-cm"
 			"--public-url=https://ux.example.com",
 			"--init-admin-secret=vela-system/first-admin",
 			"--rbac-configmap=" + _rbacConfigMap,
+			"--customisation-configmap=" + _brandingConfigMap,
 		] @contains()
 	}
 }
