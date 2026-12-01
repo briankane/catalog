@@ -38,15 +38,25 @@ import "vela/test"
 			"--portal-url=https://velaux-portal-server.vela-system.svc:8443",
 			"--hub-name=local",
 			"--hub-url=https://velaux-server.vela-system.svc:8443",
-			"--portal-join-token-file=/etc/velaux/portal-join/token",
-			"--portal-ca-bundle-file=/etc/velaux/portal-ca/ca.crt",
+			"--portal-join-token-secret=velaux-local-hub-join",
+			"--portal-ca-secret=velaux-portal-server-tls",
 		] @contains()
 		ports: [{port: 8000, protocol: "TCP", expose: true}, {port: 8443, protocol: "TCP", expose: true}]
-		volumeMounts: secret: [
-			{name: "portal-join", mountPath: "/etc/velaux/portal-join", secretName: "velaux-local-hub-join"},
-			{name: "portal-ca", mountPath: "/etc/velaux/portal-ca", secretName: "velaux-portal-server-tls", items: [{key: "ca.crt", path: "ca.crt"}]},
-		] @contains()
 	}
+}
+
+"reads the portal's Secrets through the API, so it starts before the portal": test.#AddonRender & {
+	addon: ".."
+	parameter: joinLocalPortal: true
+	expect: components: "velaux-additional-privileges": properties: objects: [
+		{
+			kind: "Role"
+			metadata: name: "kubevela:ux:server"
+			rules: [
+				{apiGroups: [""], resources: ["secrets"], resourceNames: ["velaux-local-hub-join", "velaux-portal-server-tls"], verbs: ["get"]},
+			] @contains()
+		},
+	] @contains()
 }
 
 "the ServiceAccount and its token Secret": test.#AddonRender & {

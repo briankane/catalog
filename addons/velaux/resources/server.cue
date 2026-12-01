@@ -66,15 +66,16 @@ if param["joinLocalPortal"] {
 		"--portal-url=https://velaux-portal-server.vela-system.svc:8443",
 		"--hub-name=" + param["localHubName"],
 		"--hub-url=https://velaux-server.vela-system.svc:8443",
-		"--portal-join-token-file=" + _localJoin.mountPath + "/token",
-		"--portal-ca-bundle-file=" + _localPortalCA.mountPath + "/ca.crt",
+		"--portal-join-token-secret=" + _localJoinSecret,
+		"--portal-ca-secret=" + _localPortalCASecret,
 	]
 }
 
 // The Global Portal on this cluster writes the join token, and its serving
-// Secret holds the CA its certificate is checked against.
-_localJoin: {name: "portal-join", mountPath: "/etc/velaux/portal-join", secretName: "velaux-local-hub-join"}
-_localPortalCA: {name: "portal-ca", mountPath: "/etc/velaux/portal-ca", secretName: "velaux-portal-server-tls", items: [{key: "ca.crt", path: "ca.crt"}]}
+// Secret holds the CA its certificate is checked against. Both are read
+// through the API, so the hub starts before the portal is installed.
+_localJoinSecret:     "velaux-local-hub-join"
+_localPortalCASecret: "velaux-portal-server-tls"
 if param["portal"] != _|_ {
 	join: list.Concat([[
 		"--portal-url=" + param.portal.url,
@@ -163,9 +164,6 @@ server: {
 					key:  "ca.crt"
 				}
 			}]
-		}
-		if param["joinLocalPortal"] {
-			volumeMounts: secret: [_localJoin, _localPortalCA]
 		}
 		ports: [
 			{

@@ -166,6 +166,13 @@ _narrowObjects: [
 				resourceNames: [tlsSecret]
 				verbs: ["get", "update"]
 			},
+			// The portal on this cluster's join token and serving Secret.
+			if param["joinLocalPortal"] {
+				apiGroups: [""]
+				resources: ["secrets"]
+				resourceNames: [_localJoinSecret, _localPortalCASecret]
+				verbs: ["get"]
+			},
 		]
 	},
 	{
@@ -222,6 +229,7 @@ _serverObjects: *_narrowObjects | _
 if !param["enableImpersonation"] {
 	_serverObjects: _adminObjects
 }
+
 // The datastore namespace is its own component, made before the grants in it
 // are checked.
 storeNamespace: *[] | [...]
