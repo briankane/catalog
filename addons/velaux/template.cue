@@ -7,5 +7,6 @@ output: {
 	kind:       "Application"
 	spec: {
 		components: list.Concat([storeNamespace, [additionalPrivileges, server, tokenIntegrations], signInGroups])
+		policies: storePolicies
 	}
 }

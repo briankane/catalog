@@ -127,8 +127,9 @@ if param["dbType"] == "kubeapi" {
 }
 
 // The datastore namespace is its own component, made before the grants in it
-// are checked.
+// are checked, and kept when the addon is disabled, with the records in it.
 storeNamespace: *[] | [...]
+storePolicies: *[] | [...]
 if param["dbType"] == "kubeapi" {
 	storeNamespace: [{
 		type: "k8s-objects"
@@ -139,6 +140,11 @@ if param["dbType"] == "kubeapi" {
 			metadata: name: _storeNamespace
 		}]
 	}]
+	storePolicies: [{
+		type: "garbage-collect"
+		name: "keep-store"
+		properties: rules: [{selector: componentNames: ["velaux-portal-store-namespace"], strategy: "never"}]
+	}]
 }
 
 additionalPrivileges: {
@@ -147,6 +153,7 @@ additionalPrivileges: {
 	if param["dbType"] == "kubeapi" {
 		dependsOn: ["velaux-portal-store-namespace"]
 	}
+
 	// No long-lived token: the pod signs in with its projected one.
 	properties: objects: list.Concat([[
 		{

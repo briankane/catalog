@@ -231,8 +231,9 @@ if !param["enableImpersonation"] {
 }
 
 // The datastore namespace is its own component, made before the grants in it
-// are checked.
+// are checked, and kept when the addon is disabled, with the records in it.
 storeNamespace: *[] | [...]
+storePolicies: *[] | [...]
 if param["dbType"] == "kubeapi" {
 	storeNamespace: [{
 		type: "k8s-objects"
@@ -242,6 +243,11 @@ if param["dbType"] == "kubeapi" {
 			kind:       "Namespace"
 			metadata: name: _storeNamespace
 		}]
+	}]
+	storePolicies: [{
+		type: "garbage-collect"
+		name: "keep-store"
+		properties: rules: [{selector: componentNames: ["velaux-store-namespace"], strategy: "never"}]
 	}]
 }
 
