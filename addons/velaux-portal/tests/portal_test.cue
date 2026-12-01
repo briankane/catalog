@@ -14,3 +14,35 @@ import "vela/test"
 		}] @contains()
 	}
 }
+
+#PortalRules: {
+	secrets: [...string]
+	out: [
+		{apiGroups: [""], resources: ["configmaps"], verbs: ["get", "list", "watch"]},
+		{apiGroups: [""], resources: ["configmaps"], verbs: ["create"]},
+		{apiGroups: [""], resources: ["configmaps"], resourceNames: ["velaux-portal-configuration"], verbs: ["update"]},
+		{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
+		{apiGroups: [""], resources: ["secrets"], resourceNames: secrets, verbs: ["get", "update"]},
+		{apiGroups: ["coordination.k8s.io"], resources: ["leases"], verbs: ["create"]},
+		{apiGroups: ["coordination.k8s.io"], resources: ["leases"], resourceNames: ["apiserver-lock-release-watches"], verbs: ["get", "update"]},
+	]
+}
+
+"reads only the Secrets in vela-system it names": test.#AddonRender & {
+	addon: ".."
+	expect: components: "velaux-portal-additional-privileges": properties: objects: [{
+		kind: "Role"
+		metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
+		rules: (#PortalRules & {secrets: ["dex-config"]}).out
+	}] @contains()
+}
+
+"names its serving, join token and first admin Secrets when it has them": test.#AddonRender & {
+	addon: ".."
+	parameter: {localHub: true, initAdminSecret: "portal-admin"}
+	expect: components: "velaux-portal-additional-privileges": properties: objects: [{
+		kind: "Role"
+		metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
+		rules: (#PortalRules & {secrets: ["dex-config", "velaux-portal-server-tls", "velaux-local-hub-join", "portal-admin"]}).out
+	}] @contains()
+}

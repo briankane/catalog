@@ -17,8 +17,14 @@ _saSubject: {
 }
 
 // A portal has no KubeVela to read: in vela-system it reads the dex config,
-// its group mappings and KubeVela's published gates, keeps its branding and
-// signing key, and holds the lease that picks the replica polling release watches.
+// its group mappings and KubeVela's published gates, keeps its branding, and holds the lease that picks the replica polling release watches.
+_portalSecrets: list.Concat([
+	["dex-config"],
+	[if _serveTLS {tlsSecret}],
+	[if parameter["localHub"] {localHubTokenSecret}],
+	[if parameter["initAdminSecret"] != _|_ {parameter["initAdminSecret"]}],
+])
+
 _serverObjects: [
 	{
 		apiVersion: "rbac.authorization.k8s.io/v1"
@@ -45,12 +51,19 @@ _serverObjects: [
 				resourceNames: [brandingConfigMap]
 				verbs: ["update"]
 			},
-			// dex-config, the portal's session signing key, whose name comes from its install ID, and
-			// its serving Secret with serviceTLS. Only on a cluster of its own are these the only Secrets here.
+			// dex-config, its serving Secret and the local hub's join token, each made on first
+			// use; a create cannot be limited by name. Nothing else in vela-system is read, as on
+			// a cluster shared with a hub that includes KubeVela's cluster credentials.
 			{
 				apiGroups: [""]
 				resources: ["secrets"]
-				verbs: ["get", "create", "update"]
+				verbs: ["create"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["secrets"]
+				resourceNames: _portalSecrets
+				verbs: ["get", "update"]
 			},
 			{
 				apiGroups: ["coordination.k8s.io"]
