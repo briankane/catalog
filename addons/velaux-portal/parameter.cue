@@ -3,7 +3,7 @@ parameter: {
 	repo?: string
 	// +usage=Specify the database type, current support KubeAPI(default), MongoDB, MySQL, Postgres.
 	dbType: *"kubeapi" | "mongodb" | "mysql" | "postgres"
-	// +usage=Specify the database name, for the kubeapi db type, it represents namespace. The portal keeps each hub's key, its signing key and its users' sign-ins as Secrets there, and may read Secrets nowhere else.
+	// +usage=Specify the database name, for the kubeapi db type, it represents namespace. The portal keeps each hub's key, its signing key, its Dex connectors and its users' sign-ins as Secrets there. In vela-system it reads only the Secrets it names.
 	database?: string
 	// +usage=Specify the Database connection URL. it is not used when dbType is "kubeapi", Format reference: https://kubevela.io/docs/reference/addons/velaux/
 	dbURL?: string
@@ -25,6 +25,10 @@ parameter: {
 	localHub: *false | bool
 	// +usage=The name the hub on this cluster joins as, with localHub. Matches the velaux addon's localHubName.
 	localHubName: *"local" | string
+	// +usage=The address of Dex's Service, which VelaUX proxies /dex to. Unset is the dex addon's, http://dex.vela-system:5556.
+	dexServer?: string
+	// +usage=The Secret in vela-system VelaUX writes Dex's config to, and Dex reads it from. Unset is the dex addon's, dex-config.
+	dexConfigSecret?: string
 	// +usage=Specify the replicas.
 	replicas: *1 | int
 	// +usage=Specify nodeport. This will be ignored if serviceType is not NodePort.
@@ -54,7 +58,7 @@ parameter: {
 		// +usage=Sign-in tries at once from one address, for any name (default 30).
 		sourceSignInBurst?: int & >=0
 	}
-	// +usage=Sign in through Dex, applied at every start and then locked in Platform settings; false sets local sign-in the same way. Unset leaves it to Platform settings. Needs publicURL and a Dex connector (vela config create --template dex-connector).
+	// +usage=Sign in through Dex, applied at every start and then locked in Platform settings; false sets local sign-in the same way. Unset leaves it to Platform settings. Needs publicURL and a Dex connector: a Secret in the datastore namespace labelled config.oam.dev/type=dex-connector.
 	sso?: bool
 	// +usage=With sso, no password sign-in anywhere: Dex holds no passwords and the setup page is never offered.
 	disablePasswordLogin?: bool

@@ -46,3 +46,13 @@ import "vela/test"
 		rules: (#PortalRules & {secrets: ["dex-config", "velaux-portal-server-tls", "velaux-local-hub-join", "portal-admin"]}).out
 	}] @contains()
 }
+
+"names the Dex Secret it is given": test.#AddonRender & {
+	addon: ".."
+	parameter: dexConfigSecret: "sso-dex"
+	expect: components: "velaux-portal-additional-privileges": properties: objects: [{
+		kind: "Role"
+		metadata: {name: "kubevela:ux:portal", namespace: "vela-system"}
+		rules: (#PortalRules & {secrets: ["sso-dex"]}).out
+	}] @contains()
+}

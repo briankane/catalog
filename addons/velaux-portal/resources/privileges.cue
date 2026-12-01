@@ -19,7 +19,7 @@ _saSubject: {
 // A portal has no KubeVela to read: in vela-system it reads the dex config,
 // its group mappings and KubeVela's published gates, keeps its branding, and holds the lease that picks the replica polling release watches.
 _portalSecrets: list.Concat([
-	["dex-config"],
+	[*parameter["dexConfigSecret"] | "dex-config"],
 	[if _serveTLS {tlsSecret}],
 	[if parameter["localHub"] {localHubTokenSecret}],
 	[if parameter["initAdminSecret"] != _|_ {parameter["initAdminSecret"]}],

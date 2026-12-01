@@ -25,6 +25,10 @@ parameter: {
 	joinLocalPortal: *false | bool
 	// +usage=The name this hub joins the Global Portal on this cluster as, with joinLocalPortal. Matches the velaux-portal addon's localHubName.
 	localHubName: *"local" | string
+	// +usage=The address of Dex's Service, which VelaUX proxies /dex to. Unset is the dex addon's, http://dex.vela-system:5556.
+	dexServer?: string
+	// +usage=The Secret in vela-system VelaUX writes Dex's config to, and Dex reads it from. Unset is the dex addon's, dex-config.
+	dexConfigSecret?: string
 	// +usage=Specify the replicas.
 	replicas: *1 | int
 	// +usage=Specify nodeport. This will be ignored if serviceType is not NodePort.

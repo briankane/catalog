@@ -195,3 +195,9 @@ _brandingConfigMap: "velaux-configuration"
 		(_privileges): dependsOn: [_storeNamespaceComponent]
 	}
 }
+
+"Dex at another address, with its config in another Secret": test.#AddonRender & {
+	addon: ".."
+	parameter: {dexServer: "http://sso-dex.identity:5556", dexConfigSecret: "sso-dex"}
+	expect: components: (_server): properties: cmd: ["--dex-server=http://sso-dex.identity:5556", "--dex-config-secret=sso-dex"] @contains()
+}
