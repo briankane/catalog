@@ -6,6 +6,6 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: list.Concat([[additionalPrivileges, server], signInGroups])
+		components: list.Concat([storeNamespace, [additionalPrivileges, server], signInGroups])
 	}
 }

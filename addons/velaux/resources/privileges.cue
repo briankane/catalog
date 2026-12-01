@@ -184,15 +184,10 @@ _narrowObjects: [
 	},
 ]
 
-// The datastore namespace exists before VelaUX starts, so the ServiceAccount needs no right to create namespaces.
+// The datastore namespace is made by the addon, so the ServiceAccount needs no right to create namespaces.
 _storeObjects: *[] | [...]
 if parameter["dbType"] == "kubeapi" {
 	_storeObjects: [
-		{
-			apiVersion: "v1"
-			kind:       "Namespace"
-			metadata: name: _storeNamespace
-		},
 		{
 			apiVersion: "rbac.authorization.k8s.io/v1"
 			kind:       "Role"
@@ -227,9 +222,27 @@ _serverObjects: *_narrowObjects | _
 if !parameter["enableImpersonation"] {
 	_serverObjects: _adminObjects
 }
+// The datastore namespace is its own component, made before the grants in it
+// are checked.
+storeNamespace: *[] | [...]
+if parameter["dbType"] == "kubeapi" {
+	storeNamespace: [{
+		type: "k8s-objects"
+		name: "velaux-store-namespace"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "Namespace"
+			metadata: name: _storeNamespace
+		}]
+	}]
+}
+
 additionalPrivileges: {
 	type: "k8s-objects"
 	name: "velaux-additional-privileges"
+	if parameter["dbType"] == "kubeapi" {
+		dependsOn: ["velaux-store-namespace"]
+	}
 	properties: objects: list.Concat([[
 		_uxAdminBinding,
 		_uxBinding,

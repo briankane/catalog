@@ -88,11 +88,6 @@ _storeObjects: *[] | [...]
 if parameter["dbType"] == "kubeapi" {
 	_storeObjects: [
 		{
-			apiVersion: "v1"
-			kind:       "Namespace"
-			metadata: name: _storeNamespace
-		},
-		{
 			apiVersion: "rbac.authorization.k8s.io/v1"
 			kind:       "Role"
 			metadata: {
@@ -129,9 +124,27 @@ if parameter["dbType"] == "kubeapi" {
 	]
 }
 
+// The datastore namespace is its own component, made before the grants in it
+// are checked.
+storeNamespace: *[] | [...]
+if parameter["dbType"] == "kubeapi" {
+	storeNamespace: [{
+		type: "k8s-objects"
+		name: "velaux-portal-store-namespace"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "Namespace"
+			metadata: name: _storeNamespace
+		}]
+	}]
+}
+
 additionalPrivileges: {
 	type: "k8s-objects"
 	name: "velaux-portal-additional-privileges"
+	if parameter["dbType"] == "kubeapi" {
+		dependsOn: ["velaux-portal-store-namespace"]
+	}
 	properties: objects: list.Concat([[
 		{
 			apiVersion: "v1"

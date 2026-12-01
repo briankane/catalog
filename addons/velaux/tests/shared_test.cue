@@ -10,6 +10,7 @@ _sa:                "kubevela-ux"
 _nodePort:          30000
 _rbacConfigMap:     "velaux-rbac-cm"
 _tlsSecret:         "velaux-server-tls"
+_storeNamespaceComponent: "velaux-store-namespace"
 _brandingConfigMap: "velaux-configuration"
 
 // The rest of this file is the same in addons/velaux/tests and
@@ -80,11 +81,10 @@ _brandingConfigMap: "velaux-configuration"
 	expect: components: (_signInGroups)?: _|_
 }
 
-"the kubeapi datastore gets its namespace and a Role over its ConfigMaps": test.#AddonRender & {
+"the kubeapi datastore gets a Role over its ConfigMaps": test.#AddonRender & {
 	addon: ".."
 	expect: components: (_privileges): properties: {
 		objects: [
-			{apiVersion: "v1", kind: "Namespace", metadata: name: _storeNamespace},
 			{
 				apiVersion: "rbac.authorization.k8s.io/v1"
 				kind:       "Role"
@@ -183,4 +183,15 @@ _brandingConfigMap: "velaux-configuration"
 "serves plain http only unless asked": test.#AddonRender & {
 	addon: ".."
 	expect: components: (_server): properties: ports: [{port: 8000, protocol: "TCP", expose: true}]
+}
+
+"makes the datastore namespace before the grants in it": test.#AddonRender & {
+	addon: ".."
+	expect: components: {
+		(_storeNamespaceComponent): {
+			type: "k8s-objects"
+			properties: objects: [{apiVersion: "v1", kind: "Namespace", metadata: name: _storeNamespace}]
+		}
+		(_privileges): dependsOn: [_storeNamespaceComponent]
+	}
 }
