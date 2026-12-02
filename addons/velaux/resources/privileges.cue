@@ -88,10 +88,11 @@ _narrowObjects: [
 				resources: ["applications", "applicationrevisions", "resourcetrackers"]
 				verbs: ["get", "list", "watch"]
 			},
-			// Definitions a project may use, wherever they are defined.
+			// Definitions a project may use, wherever they are defined. KubeVela searches
+			// WorkloadDefinitions too for the definition replacing a component type.
 			{
 				apiGroups: ["core.oam.dev"]
-				resources: ["componentdefinitions", "traitdefinitions", "policydefinitions", "workflowstepdefinitions", "sourcedefinitions", "definitionrevisions"]
+				resources: ["componentdefinitions", "traitdefinitions", "policydefinitions", "workflowstepdefinitions", "sourcedefinitions", "workloaddefinitions", "definitionrevisions"]
 				verbs: ["get", "list", "watch"]
 			},
 			{
