@@ -15,9 +15,11 @@ secretList: ql.#List & {
 	filter: {
 		matchingLabels: {
 			"created-by": "terraform-controller"
-			if parameter.appName != _|_ && parameter.appNs != _|_ {
-				"app.oam.dev/name":      parameter.appName
+			if parameter.appNs != _|_ {
 				"app.oam.dev/namespace": parameter.appNs
+			}
+			if parameter.appName != _|_ {
+				"app.oam.dev/name": parameter.appName
 			}
 		}
 	}
@@ -25,7 +27,26 @@ secretList: ql.#List & {
 
 status: {
 	if secretList.err == _|_ {
-		secrets: secretList.list.items
+		// Each Secret's name, labels and key names: what VelaUX offers to pick,
+		// never what the keys hold.
+		secrets: [for s in secretList.list.items {
+			apiVersion: s.apiVersion
+			kind:       s.kind
+			metadata: {
+				name:      s.metadata.name
+				namespace: s.metadata.namespace
+				if s.metadata.labels != _|_ {
+					labels: s.metadata.labels
+				}
+			}
+			data: {
+				if s.data != _|_ {
+					for k, _ in s.data {
+						(k): ""
+					}
+				}
+			}
+		}]
 	}
 	if secretList.err != _|_ {
 		error: secretList.err
