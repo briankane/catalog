@@ -289,7 +289,7 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 
 "writes a team's logs to an S3-compatible store at its own endpoint, with the key names its Secret uses": test.#ComponentRender & _agg & {
 	parameter: sinks: [{name: "archive", type: "s3", bucket: "media-logs", endpoint: "http://shared-s3.storage.svc:8333", credentials: {secret: "media-logs-s3", "access-key-id": "accessKey", "secret-access-key": "secretKey"}}]
-	expect: outputs: config: data: "vector.yaml": =~"  archive:\n    type: aws_s3\n    inputs:\n      - vector_dedupe\n    bucket: media-logs\n    region: us-east-1\n    encoding:\n      codec: json\n    endpoint: http://shared-s3.storage.svc:8333\n    force_path_style: true\n    auth:\n      access_key_id: SECRET\\[credentials.VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID\\]\n"
+	expect: outputs: config: data: "vector.yaml": =~"  archive:\n    type: aws_s3\n    inputs:\n      - vector_dedupe\n    bucket: media-logs\n    key_prefix: date=%F/\n    region: us-east-1\n    encoding:\n      codec: json\n    endpoint: http://shared-s3.storage.svc:8333\n    force_path_style: true\n    auth:\n      access_key_id: SECRET\\[credentials.VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID\\]\n"
 }
 
 "sends a team's logs to Datadog at an endpoint of its own": test.#ComponentRender & _agg & {
@@ -305,4 +305,9 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 "refuses an S3 sink with neither a region nor an endpoint": test.#ComponentRender & _agg & {
 	parameter: sinks: [{name: "archive", type: "s3", bucket: "media-logs"}]
 	expect: error: =~"sink archive needs a bucket, and a region or an endpoint"
+}
+
+"keeps each day's archive in a folder of its own": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "media-logs", region: "eu-west-1"}]
+	expect: outputs: config: data: "vector.yaml": =~"\n    key_prefix: date=%F/\n"
 }
