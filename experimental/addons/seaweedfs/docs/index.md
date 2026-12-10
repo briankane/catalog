@@ -16,6 +16,7 @@ so one platform store holds many teams' buckets.
 | `seaweedfs/v1alpha1/csi-driver` | A CSI driver and StorageClass mounting a store as volumes |
 | `seaweedfs/v1alpha1/admin-script` | `weed shell` commands on a schedule, such as rebalancing |
 | `seaweedfs/v1alpha1/backup`, `restore` | Workflow steps that snapshot a store's metadata and restore it |
+| `seaweedfs/v1alpha1/connection` | A source giving a store's endpoints to another Application |
 
 ## Install
 
@@ -140,6 +141,46 @@ store too: on a shared store, a second `reports` from another team reports `Buck
 
 A bucket is kept when its component goes (`reclaimPolicy: Retain`), with its data. Making it again from a new component
 needs `adoptExisting: true`; it's off by default, so no component takes over a bucket another made.
+
+### Reading a shared store's address
+
+The `seaweedfs/v1alpha1/connection` source reads a store another Application made, so a team's components take its
+endpoints from it rather than having them typed in:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: reports
+  namespace: team-a
+  annotations: {app.oam.dev/cel-expressions: "true"}
+spec:
+  sources:
+    - name: store
+      type: seaweedfs/v1alpha1/connection
+      properties:
+        name: shared
+        namespace: storage
+  components:
+    - name: reports
+      type: seaweedfs/v1alpha1/bucket
+      properties:
+        cluster:
+          name: shared
+          namespace: storage
+    - name: reporter
+      type: webservice
+      properties:
+        image: ghcr.io/example/reporter:1.0.0
+        env:
+          - name: AWS_ENDPOINT_URL_S3
+            value: '$(source.store.s3)'
+```
+
+It gives the store's `s3` and `filer` endpoints, its `version`, and `ready`. It reads no keys: the bucket's key stays in
+its Secret, read as above. It caches for five minutes and keeps serving the last good read if the store can't be read.
+Under KubeVela's authentication, it reads as the Application's user, who needs `get` on `seaweeds.seaweed.seaweedfs.com`
+in the store's namespace.
 
 ## Volumes from a store
 
