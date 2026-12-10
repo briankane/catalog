@@ -1,12 +1,12 @@
 name: clickhouse
 version: 2.0.0
-description: ClickHouse on its own operator, for the platform's logs (ClickStack, searched with HyperDX, with a view per team limited to its own namespace's logs) and for Applications' own ClickHouse clusters. Pairs with the vector addon's opentelemetry and clickhouse sinks.
-icon: https://raw.githubusercontent.com/hyperdxio/hyperdx/main/packages/app/public/favicons/clickstack/favicon.svg
-url: https://clickhouse.com/docs/use-cases/observability/clickstack
+description: ClickHouse's own operator, and a component for an Application's own ClickHouse cluster with its Keeper.
+icon: https://raw.githubusercontent.com/ClickHouse/clickhouse-docs/main/static/img/clickhouse-logo.svg
+url: https://clickhouse.com/docs/clickhouse-operator/overview
 
 tags:
   - Non-CNCF
-  - Observability
+  - Database
 
 system:
   vela: ">=1.12.0"

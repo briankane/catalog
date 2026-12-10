@@ -57,7 +57,7 @@ kubectl -n argocd delete applications.argoproj.io "$app"   # clickhouse keeps ru
 If it went mid-sync anyway, clear the hook finalizer from what Argo CD left in the addon's namespace:
 
 ```shell
-namespace=clickstack   # the addon's namespace by default: use yours
+namespace=clickhouse   # the addon's namespace by default: use yours
 kubectl -n "$namespace" get jobs,pods,serviceaccounts,roles,rolebindings -o json |
   jq -r '.items[] | select(.metadata.finalizers // [] | index("argocd.argoproj.io/hook-finalizer")) | "\(.kind)/\(.metadata.name)"' |
   while read -r ref; do
@@ -71,7 +71,7 @@ release's before you delete the Application. Read the list from the Application 
 addon's release name and namespace:
 
 ```shell
-release=clickstack namespace=clickstack   # the addon's release and namespace by default: use yours
+release=clickhouse namespace=clickhouse   # the addon's release and namespace by default: use yours
 kubectl -n argocd get applications.argoproj.io "$app" -o json |
   jq -r '.status.resources[] | "\(.kind)\(if (.group // "") != "" then "." + .group else "" end)/\(.name) \(.namespace // "")"' |
   while read -r ref ns; do
@@ -103,6 +103,6 @@ Argo CD applies a chart without Helm's records, so a release a plain `helm insta
 addon is enabled. Never `helm uninstall` it: that deletes what Argo CD now runs.
 
 ```shell
-release=clickstack namespace=clickstack   # the addon's release and namespace by default: use yours
+release=clickhouse namespace=clickhouse   # the addon's release and namespace by default: use yours
 kubectl -n "$namespace" delete secret -l owner=helm,name="$release"
 ```
