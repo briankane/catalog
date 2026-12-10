@@ -41,6 +41,20 @@ overrides what the parameters set. Nothing checks them, so use it at your own ri
 installs it as an Argo CD Application, and needs the argocd addon 1.0.0 or later. See
 [Already running](./already-running.md) for taking over an operator installed another way.
 
+### With the operator already installed
+
+Where MongoDB's operator already runs on the cluster, installed some other way, enable the addon with
+`chartInstall=false`. It installs the `replica-set` component alone and leaves the operator where it is:
+
+```shell
+vela addon enable mongodb chartInstall=false
+```
+
+The component needs an operator that serves `MongoDBCommunity` (`mongodbcommunity.mongodb.com/v1`) and watches the
+Application's namespace. Out of the box, MongoDB's chart watches its own namespace only: a replica set anywhere else
+waits with no status until the operator is told to watch it (`operator.watchNamespace`). The component brings its own
+ServiceAccount for the database's pods, so nothing else needs setting up in the Application's namespace.
+
 ## An Application's own MongoDB
 
 The `mongodb/v1alpha1/replica-set` component makes a MongoDB replica set in the Application's namespace, with the users

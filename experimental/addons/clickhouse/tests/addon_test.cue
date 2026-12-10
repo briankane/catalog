@@ -41,3 +41,12 @@ import "vela/test"
 		}]
 	}] @contains()
 }
+
+"chartInstall false installs the cluster component alone, for an operator already running, still releasing 1.x's": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: {
+		components: {"crate-clickhouse": _} @exact()
+		application: spec: policies: [{name: "keep-1x-operator", type: "garbage-collect"}] @contains()
+	}
+}

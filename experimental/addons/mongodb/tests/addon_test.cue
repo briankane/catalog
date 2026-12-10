@@ -11,3 +11,9 @@ import "vela/test"
 		}
 	}
 }
+
+"chartInstall false installs the replica-set component alone, for an operator already running": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: components: {"crate-mongodb": _} @exact()
+}

@@ -163,3 +163,9 @@ import "vela/test"
 		subjects: [{name: "mongodb-kubernetes-appdb", namespace: "{{ .Release.Namespace }}"}]
 	}] @contains()
 }
+
+"chartInstall false installs nothing, leaving a ClickStack already running as it is": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: components: {} @exact()
+}
