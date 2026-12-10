@@ -10,6 +10,9 @@ parameter: {
 	// +usage=Expose the operator's metrics to Prometheus with a ServiceMonitor, and its Grafana dashboard as a ConfigMap. Needs the Prometheus operator's CRDs
 	// +ui:label=Monitoring
 	monitoring: *false | bool
+	// +usage=Run the operator's CSI controller, so the csi-driver component can mount stores as volumes. It grants the operator cluster-wide rights to manage the CSI driver's RBAC, including bind and escalate on roles
+	// +ui:label=CSI Driver
+	csi: *false | bool
 	// +usage=CPU and memory for the operator's pod
 	// +ui:advanced
 	// +ui:section=Pods

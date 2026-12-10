@@ -16,6 +16,8 @@ _install: {
 		replicaCount: *parameter.replicas | _
 		serviceMonitor: enabled:   *parameter.monitoring | _
 		grafanaDashboard: enabled: *parameter.monitoring | _
+		// Also grants the operator what the CSI controller needs, cluster-wide.
+		csiDriver: enabled: *parameter.csi | _
 		if parameter.resources != _|_ {
 			resources: *parameter.resources | _
 		}

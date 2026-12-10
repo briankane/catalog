@@ -98,3 +98,14 @@ import "vela/test"
 	parameter: version: "latest"
 	expect: error: =~"parameter.version: \"latest\" is not a version or a version range"
 }
+
+"leaves the CSI controller off by default": test.#AddonRender & {
+	addon: ".."
+	expect: components: seaweedfs: properties: values: csiDriver: enabled: false
+}
+
+"csi turns on the operator's CSI controller, for the csi-driver component": test.#AddonRender & {
+	addon: ".."
+	parameter: csi: true
+	expect: components: seaweedfs: properties: values: csiDriver: enabled: true
+}
