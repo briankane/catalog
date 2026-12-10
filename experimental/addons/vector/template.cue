@@ -383,6 +383,9 @@ _relay: {
 				inputs: [[if len(_redact) > 0 {"vector_redact"}, _limited][0]]
 				route: {for s in _sinks {(s.name): "includes(array(.vector_platform_sinks) ?? [], \"\(s.name)\")"}}
 			}
+			for s in _sinks if s.type == "opentelemetry" {
+				"vector_otlp_\(s.name)": {type: "remap", inputs: ["vector_pick.\(s.name)"], source: _otlpRecord}
+			}
 		}
 		sinks: {for s in _sinks {(s.name): (#RelaySink & {_s: s}).out}}
 	}
@@ -404,6 +407,36 @@ _relay: {
 		}
 	}]
 }
+
+// _otlpRecord makes an event one OTLP log record, which Vector's opentelemetry sink sends as it is: the namespace is
+// the one the agents stamped, the service the app's name, and the event's own fields its attributes.
+_otlpRecord: """
+	k = object(.kubernetes) ?? {}
+	labels = object(k.pod_labels) ?? {}
+	res = [
+	  {"key": "k8s.namespace.name", "value": {"stringValue": string(.vector_namespace) ?? string(k.pod_namespace) ?? ""}},
+	  {"key": "service.name", "value": {"stringValue": string(labels."app.kubernetes.io/name") ?? string(labels."app.oam.dev/name") ?? string(k.container_name) ?? "unknown"}},
+	]
+	for_each({"k8s.pod.name": k.pod_name, "k8s.container.name": k.container_name, "k8s.node.name": k.pod_node_name}) -> |key, v| {
+	  if is_string(v) { res = push(res, {"key": key, "value": {"stringValue": v}}) }
+	}
+	attrs = []
+	for_each(.) -> |key, v| {
+	  if !includes(["kubernetes", "message", "timestamp", "vector_namespace", "vector_platform_sinks", "source_type", "file", "level", "severity"], key) {
+	    text = string(v) ?? encode_json(v)
+	    attrs = push(attrs, {"key": key, "value": {"stringValue": text}})
+	  }
+	}
+	ns = to_unix_timestamp(timestamp(.timestamp) ?? now(), unit: "nanoseconds") ?? 0
+	record = {
+	  "timeUnixNano": ns,
+	  "observedTimeUnixNano": ns,
+	  "severityText": upcase(string(.level) ?? string(.severity) ?? ""),
+	  "body": {"stringValue": string(.message) ?? encode_json(.)},
+	  "attributes": attrs,
+	}
+	. = {"resourceLogs": [{"resource": {"attributes": res}, "scopeLogs": [{"scope": {"name": "kubevela-vector"}, "logRecords": [record]}]}]}
+	"""
 
 #RelaySink: {
 	_s: #Sink
@@ -457,6 +490,19 @@ _relay: {
 			inputs: In
 			if _s.site != _|_ {site: _s.site}
 			default_api_key: (#Credential & {sink: _s.name, key: "API_KEY"}).out
+		}
+		if _s.type == "opentelemetry" {
+			type: "opentelemetry"
+			inputs: ["vector_otlp_\(_s.name)"]
+			protocol: {
+				type: "http"
+				uri: [if _s.endpoint =~ "/v1/logs$" {_s.endpoint}, "\(strings.TrimSuffix(_s.endpoint, "/"))/v1/logs"][0]
+				method: "post"
+				encoding: codec: "otlp"
+				if _s.credentials != _|_ if _s.credentials.apiKey != _|_ {
+					request: headers: authorization: (#Credential & {sink: _s.name, key: "API_KEY"}).out
+				}
+			}
 		}
 		if _s.type == "console" {
 			type:   "console"
