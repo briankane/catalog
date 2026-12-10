@@ -238,3 +238,51 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 	parameter: {sinks: [_grafana], receive: {http: true, otlp: true}, transform: ".team = \"pay\""}
 	expect: outputs: config: data: "vector.yaml": =~"vector_steps:\n    type: remap\n    inputs:\n      - vector_dedupe\n      - vector_push\n      - vector_otlp.logs\n"
 }
+
+"sends a team's logs to its own OpenTelemetry collector, as OTLP records of its namespace": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "team-otel", type: "opentelemetry", endpoint: "http://otel.team-payments:4318", credentials: secret: "otel-key"}]
+	expect: outputs: config: data: "vector.yaml": =~"""
+		  vector_otel_team-otel:
+		    type: remap
+		    inputs:
+		      - vector_dedupe
+		    source: |-
+		      .vector_namespace = "team-payments"
+		"""
+	expect: outputs: config: data: "vector.yaml": =~"""
+		  team-otel:
+		    type: opentelemetry
+		    inputs:
+		      - vector_otel_team-otel
+		    protocol:
+		      type: http
+		      uri: http://otel.team-payments:4318/v1/logs
+		      method: post
+		      encoding:
+		        codec: otlp
+		      request:
+		        headers:
+		          authorization: SECRET\\[credentials.VECTOR_SINK_TEAM_OTEL_API_KEY\\]
+		"""
+	expect: output: spec: template: spec: volumes: [_, _, {name: "sink-credentials", projected: sources: [{secret: {name: "otel-key", items: [{key: "api-key", path: "VECTOR_SINK_TEAM_OTEL_API_KEY"}]}}]}]
+}
+
+"writes a team's logs to its own ClickHouse, in the OpenTelemetry logs table's columns": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "team-ch", type: "clickhouse", endpoint: "http://clickhouse.team-payments:8123", table: "logs", credentials: secret: "ch"}]
+	expect: outputs: config: data: "vector.yaml": =~"""
+		  team-ch:
+		    type: clickhouse
+		    inputs:
+		      - vector_ch_team-ch
+		    endpoint: http://clickhouse.team-payments:8123
+		    database: default
+		    table: logs
+		    skip_unknown_fields: true
+		    date_time_best_effort: true
+		    auth:
+		      strategy: basic
+		      user: SECRET\\[credentials.VECTOR_SINK_TEAM_CH_USER\\]
+		      password: SECRET\\[credentials.VECTOR_SINK_TEAM_CH_PASSWORD\\]
+		"""
+	expect: outputs: config: data: "vector.yaml": =~"\"ResourceAttributes\": res"
+}
