@@ -106,6 +106,43 @@ vela status orders -n shop --detail
 
 An app reads its connection string from that Secret's `connectionString.standard` key.
 
+## From another Application
+
+The `mongodb/v1alpha1/connection` source reads a replica set another Application made, so a team's components take its
+hosts from it rather than having them typed in:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: orders-api
+  namespace: shop
+  annotations: {app.oam.dev/cel-expressions: "true"}
+spec:
+  sources:
+    - name: orders
+      type: mongodb/v1alpha1/connection
+      properties:
+        name: orders
+  components:
+    - name: orders-api
+      type: webservice
+      properties:
+        image: ghcr.io/example/orders-api:1.0.0
+        env:
+          - name: MONGODB_HOSTS
+            value: '$(source.orders.hosts.join(","))'
+          - name: MONGODB_SECRET
+            value: '$(source.orders.secrets.app)'
+```
+
+It gives the replica set's `service`, its members' `hosts`, its `version`, `ready` (once it is `Running`), and `secrets`,
+the name of each user's connection Secret. It reads no passwords or connection strings: an app reads those from the
+Secret, which must be in its own namespace to mount, so a team on another namespace's replica set has its user's Secret
+copied over by the platform. It caches for five minutes and keeps serving the last good read if the replica set can't
+be read. Under KubeVela's authentication, it reads as the Application's user, who needs `get` on
+`mongodbcommunity.mongodbcommunity.mongodb.com` in the replica set's namespace.
+
 ## Disabling
 
 `vela addon disable mongodb` uninstalls the operator, and is refused while an Application still uses
