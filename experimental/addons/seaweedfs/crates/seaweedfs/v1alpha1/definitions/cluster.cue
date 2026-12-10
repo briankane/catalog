@@ -59,6 +59,7 @@ template: {
 			filer: {
 				replicas: parameter.filer.replicas
 				#Resources & {_p: parameter.filer}
+
 				// The S3 gateway below serves S3, so the filer doesn't too.
 				s3: enabled: false
 				// The filer's metadata: which file is where. Lose it and the volumes' data can't be found.
@@ -278,6 +279,7 @@ template: {
 						existingClaim: string & =~"."
 					}
 				}
+
 				// +usage=A Secret in the store's namespace holding the destination's credentials, under the keys SeaweedFS reads (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for s3). Optional for s3 and gcs with the pod's own credentials; needed for azure and b2
 				// +ui:label=Credentials Secret
 				credentialsSecret?: string
