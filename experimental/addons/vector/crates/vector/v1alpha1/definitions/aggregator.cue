@@ -93,7 +93,9 @@ template: {
 		loki: {USER: "username", PASSWORD: "password"}
 		elasticsearch: loki
 		http:          loki
-		datadog_logs: API_KEY: "api-key"
+		clickhouse:    loki
+		opentelemetry: API_KEY: "api-key"
+		datadog_logs: API_KEY:  "api-key"
 		s3: {ACCESS_KEY_ID: "access-key-id", SECRET_ACCESS_KEY: "secret-access-key"}
 	}
 	let Creds = [for s in parameter.sinks if s.credentials != _|_ if _keys[s.type] != _|_ {
@@ -110,13 +112,67 @@ template: {
 		out: "SECRET[credentials.\((#File & {sink: S, key: K}).out)]"
 	}
 
+	// Kept in step with the addon's template.cue by tests/otel/check.sh.
+	// _otelFields reads an event as OpenTelemetry sees a log: res its resource (the namespace the agents stamped, the
+	// service the app's name, the pod, container and node), attrs the event's own fields, ts, severity and body.
+	_otelFields: """
+		k = object(.kubernetes) ?? {}
+		labels = object(k.pod_labels) ?? {}
+		res = {
+		  "k8s.namespace.name": string(.vector_namespace) ?? string(k.pod_namespace) ?? "",
+		  "service.name": string(labels."app.kubernetes.io/name") ?? string(labels."app.oam.dev/name") ?? string(k.container_name) ?? "unknown",
+		}
+		for_each({"k8s.pod.name": k.pod_name, "k8s.container.name": k.container_name, "k8s.node.name": k.pod_node_name}) -> |key, v| {
+		  if is_string(v) { res = set!(res, [key], v) }
+		}
+		attrs = {}
+		for_each(.) -> |key, v| {
+		  if !includes(["kubernetes", "message", "timestamp", "vector_namespace", "vector_platform_sinks", "source_type", "file", "level", "severity"], key) {
+		    attrs = set!(attrs, [key], string(v) ?? encode_json(v))
+		  }
+		}
+		ts = timestamp(.timestamp) ?? parse_timestamp(string(.timestamp) ?? "", "%+") ?? now()
+		severity = upcase(string(.level) ?? string(.severity) ?? "")
+		body = string(.message) ?? encode_json(.)
+
+		"""
+
+	// _otlpRecord makes an event one OTLP log record, which Vector's opentelemetry sink sends as it is.
+	_otlpRecord: _otelFields + """
+		resList = []
+		for_each(res) -> |key, v| { resList = push(resList, {"key": key, "value": {"stringValue": v}}) }
+		attrList = []
+		for_each(attrs) -> |key, v| { attrList = push(attrList, {"key": key, "value": {"stringValue": v}}) }
+		ns = to_unix_timestamp(ts, unit: "nanoseconds") ?? 0
+		record = {"timeUnixNano": ns, "observedTimeUnixNano": ns, "severityText": severity, "body": {"stringValue": body}, "attributes": attrList}
+		. = {"resourceLogs": [{"resource": {"attributes": resList}, "scopeLogs": [{"scope": {"name": "kubevela-vector"}, "logRecords": [record]}]}]}
+		"""
+
+	// _clickhouseRow makes an event a row of the OpenTelemetry ClickHouse exporter's logs table, which ClickStack reads.
+	_clickhouseRow: _otelFields + """
+		. = {
+		  "Timestamp": format_timestamp!(ts, "%Y-%m-%d %H:%M:%S%.9f"),
+		  "SeverityText": severity,
+		  "ServiceName": res."service.name",
+		  "Body": body,
+		  "ResourceAttributes": res,
+		  "LogAttributes": attrs,
+		}
+		"""
+
 	_sinks: {
 		// OpenTelemetry's metrics and traces, which nothing reads: Vector warns of an output with no consumer.
 		if Otlp {
 			vector_otlp_unread: {type: "blackhole", inputs: ["vector_otlp.metrics", "vector_otlp.traces"], print_interval_secs: 0}
 		}
 		for s in parameter.sinks {
-			let In = [if s.type == "platform" {["vector_platform_\(s.name)"]}, if s.only != _|_ {["vector_only_\(s.name)"]}, Out][0]
+			let In = [
+				if s.type == "platform" {["vector_platform_\(s.name)"]},
+				if s.type == "opentelemetry" {["vector_otel_\(s.name)"]},
+				if s.type == "clickhouse" {["vector_ch_\(s.name)"]},
+				if s.only != _|_ {["vector_only_\(s.name)"]},
+				Out,
+			][0]
 			let Basic = {
 				if s.credentials != _|_ {
 					auth: {strategy: "basic", user: (#Var & {sink: s.name, key: "USER"}).out, password: (#Var & {sink: s.name, key: "PASSWORD"}).out}
@@ -164,6 +220,29 @@ template: {
 					type:   "console"
 					inputs: In
 					encoding: codec: "json"
+				}
+				if s.type == "opentelemetry" {
+					type:   "opentelemetry"
+					inputs: In
+					protocol: {
+						type: "http"
+						uri: [if s.endpoint =~ "/v1/logs$" {s.endpoint}, "\(strings.TrimSuffix(s.endpoint, "/"))/v1/logs"][0]
+						method: "post"
+						encoding: codec: "otlp"
+						if s.credentials != _|_ {
+							request: headers: authorization: (#Var & {sink: s.name, key: "API_KEY"}).out
+						}
+					}
+				}
+				if s.type == "clickhouse" {
+					type:                  "clickhouse"
+					inputs:                In
+					endpoint:              s.endpoint
+					database:              *s.database | "default"
+					table:                 *s.table | "otel_logs"
+					skip_unknown_fields:   true
+					date_time_best_effort: true
+					Basic
 				}
 				if s.type == "platform" {
 					type:    "vector"
@@ -216,6 +295,14 @@ template: {
 			}
 			for s in parameter.sinks if s.only != _|_ {
 				"vector_only_\(s.name)": {type: "filter", inputs: Out, condition: s.only}
+			}
+			for s in parameter.sinks if s.type == "opentelemetry" || s.type == "clickhouse" {
+				"vector_\([if s.type == "clickhouse" {"ch"}, "otel"][0])_\(s.name)": {
+					type: "remap"
+					inputs: [if s.only != _|_ {["vector_only_\(s.name)"]}, Out][0]
+					// The namespace is the aggregator's own, for logs pushed to it as much as for its pods'.
+					source: ".vector_namespace = \"\(NS)\"\n" + [if s.type == "clickhouse" {_clickhouseRow}, _otlpRecord][0]
+				}
 			}
 			for s in parameter.sinks if s.type == "platform" {
 				"vector_platform_\(s.name)": {
@@ -345,11 +432,19 @@ template: {
 			name: =~"^[a-z0-9][a-z0-9_-]*$"
 			// +usage=Kind of sink. platform sends through the vector addon's relay to the platform's own sinks
 			// +ui:label=Type
-			type: "loki" | "elasticsearch" | "datadog_logs" | "http" | "s3" | "console" | "platform"
-			// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint
+			type: "loki" | "elasticsearch" | "datadog_logs" | "http" | "s3" | "opentelemetry" | "clickhouse" | "console" | "platform"
+			// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, an OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), or ClickHouse's HTTP address
 			// +ui:label=Endpoint
-			// +ui:showWhen=type in ["loki", "elasticsearch", "http"]
+			// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry", "clickhouse"]
 			endpoint?: string
+			// +usage=ClickHouse database. Default: default
+			// +ui:label=Database
+			// +ui:showWhen=type == "clickhouse"
+			database?: string
+			// +usage=ClickHouse table, in the OpenTelemetry ClickHouse exporter's logs columns. Default: otel_logs
+			// +ui:label=Table
+			// +ui:showWhen=type == "clickhouse"
+			table?: string
 			// +usage=Datadog site, such as datadoghq.eu
 			// +ui:label=Site
 			// +ui:showWhen=type == "datadog_logs"
@@ -369,7 +464,7 @@ template: {
 			// +usage=Keep only the events this VRL condition holds for, at this sink alone
 			// +ui:label=Only Events Matching
 			only?: string
-			// +usage=Secret in the namespace holding the credentials. Its keys are username and password (Loki, Elasticsearch, HTTP), api-key (Datadog), or access-key-id and secret-access-key (S3), unless named here
+			// +usage=Secret in the namespace holding the credentials. Its keys are username and password (Loki, Elasticsearch, HTTP, ClickHouse), api-key (Datadog, or the Authorization header for OpenTelemetry), or access-key-id and secret-access-key (S3), unless named here
 			// +ui:label=Credentials
 			// +ui:showWhen=type != "console" && type != "platform"
 			credentials?: {

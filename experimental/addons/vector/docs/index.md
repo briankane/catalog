@@ -356,8 +356,9 @@ kubectl -n team-payments create secret generic grafana-cloud \
   --from-literal=username=123456 --from-literal=password=glc_...
 ```
 
-The aggregator takes the same `loki`, `elasticsearch`, `http`, `s3` and `console` sinks as the platform, plus
-`datadog_logs`, and `platform`, which sends through the relay to the platform's own sinks:
+The aggregator takes the same `loki`, `elasticsearch`, `http`, `s3`, `opentelemetry`, `clickhouse` and `console`
+sinks as the platform, plus `datadog_logs`, and `platform`, which sends through the relay to the platform's own sinks.
+Its `opentelemetry` and `clickhouse` sinks name the aggregator's namespace for every event, pushed ones included:
 
 ```yaml
 sinks:
