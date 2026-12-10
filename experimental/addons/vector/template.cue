@@ -386,6 +386,9 @@ _relay: {
 			for s in _sinks if s.type == "opentelemetry" {
 				"vector_otlp_\(s.name)": {type: "remap", inputs: ["vector_pick.\(s.name)"], source: _otlpRecord}
 			}
+			for s in _sinks if s.type == "clickhouse" {
+				"vector_ch_\(s.name)": {type: "remap", inputs: ["vector_pick.\(s.name)"], source: _clickhouseRow}
+			}
 		}
 		sinks: {for s in _sinks {(s.name): (#RelaySink & {_s: s}).out}}
 	}
@@ -408,34 +411,51 @@ _relay: {
 	}]
 }
 
-// _otlpRecord makes an event one OTLP log record, which Vector's opentelemetry sink sends as it is: the namespace is
-// the one the agents stamped, the service the app's name, and the event's own fields its attributes.
-_otlpRecord: """
+// _otelFields reads an event as OpenTelemetry sees a log: res its resource (the namespace the agents stamped, the
+// service the app's name, the pod, container and node), attrs the event's own fields, ts, severity and body.
+_otelFields: """
 	k = object(.kubernetes) ?? {}
 	labels = object(k.pod_labels) ?? {}
-	res = [
-	  {"key": "k8s.namespace.name", "value": {"stringValue": string(.vector_namespace) ?? string(k.pod_namespace) ?? ""}},
-	  {"key": "service.name", "value": {"stringValue": string(labels."app.kubernetes.io/name") ?? string(labels."app.oam.dev/name") ?? string(k.container_name) ?? "unknown"}},
-	]
-	for_each({"k8s.pod.name": k.pod_name, "k8s.container.name": k.container_name, "k8s.node.name": k.pod_node_name}) -> |key, v| {
-	  if is_string(v) { res = push(res, {"key": key, "value": {"stringValue": v}}) }
+	res = {
+	  "k8s.namespace.name": string(.vector_namespace) ?? string(k.pod_namespace) ?? "",
+	  "service.name": string(labels."app.kubernetes.io/name") ?? string(labels."app.oam.dev/name") ?? string(k.container_name) ?? "unknown",
 	}
-	attrs = []
+	for_each({"k8s.pod.name": k.pod_name, "k8s.container.name": k.container_name, "k8s.node.name": k.pod_node_name}) -> |key, v| {
+	  if is_string(v) { res = set!(res, [key], v) }
+	}
+	attrs = {}
 	for_each(.) -> |key, v| {
 	  if !includes(["kubernetes", "message", "timestamp", "vector_namespace", "vector_platform_sinks", "source_type", "file", "level", "severity"], key) {
-	    text = string(v) ?? encode_json(v)
-	    attrs = push(attrs, {"key": key, "value": {"stringValue": text}})
+	    attrs = set!(attrs, [key], string(v) ?? encode_json(v))
 	  }
 	}
-	ns = to_unix_timestamp(timestamp(.timestamp) ?? now(), unit: "nanoseconds") ?? 0
-	record = {
-	  "timeUnixNano": ns,
-	  "observedTimeUnixNano": ns,
-	  "severityText": upcase(string(.level) ?? string(.severity) ?? ""),
-	  "body": {"stringValue": string(.message) ?? encode_json(.)},
-	  "attributes": attrs,
+	ts = timestamp(.timestamp) ?? parse_timestamp(string(.timestamp) ?? "", "%+") ?? now()
+	severity = upcase(string(.level) ?? string(.severity) ?? "")
+	body = string(.message) ?? encode_json(.)
+
+	"""
+
+// _otlpRecord makes an event one OTLP log record, which Vector's opentelemetry sink sends as it is.
+_otlpRecord: _otelFields + """
+	resList = []
+	for_each(res) -> |key, v| { resList = push(resList, {"key": key, "value": {"stringValue": v}}) }
+	attrList = []
+	for_each(attrs) -> |key, v| { attrList = push(attrList, {"key": key, "value": {"stringValue": v}}) }
+	ns = to_unix_timestamp(ts, unit: "nanoseconds") ?? 0
+	record = {"timeUnixNano": ns, "observedTimeUnixNano": ns, "severityText": severity, "body": {"stringValue": body}, "attributes": attrList}
+	. = {"resourceLogs": [{"resource": {"attributes": resList}, "scopeLogs": [{"scope": {"name": "kubevela-vector"}, "logRecords": [record]}]}]}
+	"""
+
+// _clickhouseRow makes an event a row of the OpenTelemetry ClickHouse exporter's logs table, which ClickStack reads.
+_clickhouseRow: _otelFields + """
+	. = {
+	  "Timestamp": format_timestamp!(ts, "%Y-%m-%d %H:%M:%S%.9f"),
+	  "SeverityText": severity,
+	  "ServiceName": res."service.name",
+	  "Body": body,
+	  "ResourceAttributes": res,
+	  "LogAttributes": attrs,
 	}
-	. = {"resourceLogs": [{"resource": {"attributes": res}, "scopeLogs": [{"scope": {"name": "kubevela-vector"}, "logRecords": [record]}]}]}
 	"""
 
 #RelaySink: {
@@ -503,6 +523,16 @@ _otlpRecord: """
 					request: headers: authorization: (#Credential & {sink: _s.name, key: "API_KEY"}).out
 				}
 			}
+		}
+		if _s.type == "clickhouse" {
+			Basic
+			type: "clickhouse"
+			inputs: ["vector_ch_\(_s.name)"]
+			endpoint:              _s.endpoint
+			database:              *_s.database | "default"
+			table:                 *_s.table | "otel_logs"
+			skip_unknown_fields:   true
+			date_time_best_effort: true
 		}
 		if _s.type == "console" {
 			type:   "console"
