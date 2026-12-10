@@ -8,7 +8,7 @@ _install: {
 		source:     "mongodb-kubernetes"
 		repoURL:    "oci://quay.io/mongodb/helm-charts"
 		version:    parameter.version
-		minVersion: "1.7.0"
+		minVersion: "1.17.0"
 	}
 	values: operator: {
 		// Every namespace: each replica set brings its own ServiceAccount, so the chart makes none elsewhere.

@@ -15,7 +15,7 @@ vela addon registry add experimental --type helm --endpoint=https://kubevela.git
 vela addon enable mongodb
 ```
 
-This installs the operator's chart `1.7.0` from `oci://quay.io/mongodb/helm-charts/mongodb-kubernetes` into the `mongodb`
+This installs the operator's chart `1.17.0` from `oci://quay.io/mongodb/helm-charts/mongodb-kubernetes` into the `mongodb`
 namespace. The operator watches every namespace, for `MongoDBCommunity` alone: the chart's other kinds need MongoDB
 Enterprise and Ops Manager. Check it is running:
 
