@@ -119,6 +119,7 @@ import "vela/test"
 					{name: "install", type: "apply-component", properties: component: "clickstack"},
 					{name: "deploy-owners", properties: policies: ["clickstack-owners"]},
 					{name: "install-ready"},
+					{name: "crate-clickhouse"},
 				] @exact()
 			}
 			policies: [{name: "clickstack-owners", properties: selector: ["clickstack-owner"]}] @contains()
