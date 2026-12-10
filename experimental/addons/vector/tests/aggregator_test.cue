@@ -286,3 +286,23 @@ _grafana: {name: "team-loki", type: "loki", endpoint: "https://logs-prod-eu.graf
 		"""
 	expect: outputs: config: data: "vector.yaml": =~"\"ResourceAttributes\": res"
 }
+
+"writes a team's logs to an S3-compatible store at its own endpoint, with the key names its Secret uses": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "media-logs", endpoint: "http://shared-s3.storage.svc:8333", credentials: {secret: "media-logs-s3", "access-key-id": "accessKey", "secret-access-key": "secretKey"}}]
+	expect: outputs: config: data: "vector.yaml": =~"  archive:\n    type: aws_s3\n    inputs:\n      - vector_dedupe\n    bucket: media-logs\n    region: us-east-1\n    encoding:\n      codec: json\n    endpoint: http://shared-s3.storage.svc:8333\n    force_path_style: true\n    auth:\n      access_key_id: SECRET\\[credentials.VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID\\]\n"
+}
+
+"sends a team's logs to Datadog at an endpoint of its own": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "ours", type: "datadog_logs", endpoint: "http://payments-intake.team-payments:8080", credentials: secret: "payments-datadog"}]
+	expect: outputs: config: data: "vector.yaml": =~"  ours:\n    type: datadog_logs\n    inputs:\n      - vector_dedupe\n    default_api_key: SECRET\\[credentials.VECTOR_SINK_OURS_API_KEY\\]\n    endpoint: http://payments-intake.team-payments:8080\n"
+}
+
+"reads an S3 key from the key names its Secret uses": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "media-logs", endpoint: "http://shared-s3.storage.svc:8333", credentials: {secret: "media-logs-s3", "access-key-id": "accessKey", "secret-access-key": "secretKey"}}]
+	expect: output: spec: template: spec: volumes: [_, _, {name: "sink-credentials", projected: sources: [{secret: {name: "media-logs-s3", items: [{key: "accessKey", path: "VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID"}, {key: "secretKey", path: "VECTOR_SINK_ARCHIVE_SECRET_ACCESS_KEY"}]}}]}, ...]
+}
+
+"refuses an S3 sink with neither a region nor an endpoint": test.#ComponentRender & _agg & {
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "media-logs"}]
+	expect: error: =~"sink archive needs a bucket, and a region or an endpoint"
+}

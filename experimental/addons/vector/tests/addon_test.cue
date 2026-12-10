@@ -640,3 +640,109 @@ for w in ["flux", "argo"] {
 	parameter: source: "datadog-agent"
 	expect: application: spec: workflow: steps: [{type: "vector-alloy-check"}] @contains() @not()
 }
+
+"sends the platform's own namespaces' logs to the sinks it names, stamped with their namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		sinks: [_loki, _archive]
+		platformLogs: {namespaces: ["vela-system", "vector"], sinks: ["archive"]}
+	}
+	expect: components: vector: properties: values: customConfig: transforms: {
+		plf__platform: {type: "filter", inputs: ["k8s"], condition: "includes([\"vela-system\",\"vector\"], .kubernetes.pod_namespace)"}
+		app__platform: {
+			type: "remap"
+			inputs: ["plf__platform"]
+			source: ".vector_platform_sinks = [\"archive\"]\n.vector_namespace = string(.kubernetes.pod_namespace) ?? \"\"\n"
+		}
+	}
+}
+
+"the Datadog Agent's collector sends the platform's namespaces too": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		source: "datadog-agent"
+		sinks: [_archive]
+		platformLogs: {namespaces: ["datadog"], sinks: ["archive"]}
+	}
+	expect: components: vector: properties: values: customConfig: transforms: plf__platform: inputs: ["k8s"]
+}
+
+"sends no platform namespaces' logs unless asked": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [_archive]
+	expect: components: vector: properties: values: customConfig: transforms: {
+		plf__platform?: _|_
+		app__platform?: _|_
+	}
+}
+
+"refuses platform logs to a sink the platform hasn't got": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		sinks: [_archive]
+		platformLogs: {namespaces: ["vela-system"], sinks: ["nowhere"]}
+	}
+	expect: error: =~"platformLogs sends to nowhere, which is no sink"
+}
+
+"a platform sink keeps only the events it says, whoever sent them": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [_loki & {only: ".level == \"error\" || .level == \"warn\""}, _archive]
+	expect: components: "vector-relay": properties: values: customConfig: {
+		transforms: "vector_only_platform-loki": {type: "filter", inputs: ["vector_pick.platform-loki"], condition: ".level == \"error\" || .level == \"warn\""}
+		sinks: {
+			"platform-loki": inputs: ["vector_only_platform-loki"]
+			archive: inputs: ["vector_pick.archive"]
+		}
+	}
+}
+
+"a ClickHouse sink's rows are made after its filter": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "clickstack", type: "clickhouse", endpoint: "http://clickstack-clickhouse.clickstack:8123", only: ".level != \"debug\""}]
+	expect: components: "vector-relay": properties: values: customConfig: transforms: vector_ch_clickstack: inputs: ["vector_only_clickstack"]
+}
+
+"writes to an S3-compatible store at its own endpoint, such as SeaweedFS, with no region needed": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "platform-logs", endpoint: "http://shared-s3.storage.svc:8333", credentials: {accessKeyId: "accessKey", secretAccessKey: "secretKey"}}]
+	expect: components: "vector-relay": properties: values: customConfig: sinks: archive: {
+		type:             "aws_s3"
+		bucket:           "platform-logs"
+		endpoint:         "http://shared-s3.storage.svc:8333"
+		region:           "us-east-1"
+		force_path_style: true
+	}
+}
+
+"refuses an S3 sink with neither a region nor an endpoint": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "platform-logs"}]
+	expect: error: =~"sink archive needs a bucket, and a region or an endpoint"
+}
+
+"sends to Datadog at an endpoint of the platform's choosing, such as a proxy": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "datadog", type: "datadog", endpoint: "http://dd-proxy.o11y:8080", credentials: apiKey: "dd-api-key"}]
+	expect: components: "vector-relay": properties: values: customConfig: sinks: datadog: {
+		endpoint: "http://dd-proxy.o11y:8080"
+		site?:    _|_
+	}
+}
+
+"a sink's credentials may come from a Secret of its own in the vector namespace": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [_loki & {credentials: {user: "loki-user", password: "loki-pass"}}, {name: "archive", type: "s3", bucket: "platform-logs", endpoint: "http://shared-s3.storage.svc:8333", credentials: {secret: "platform-logs-s3", accessKeyId: "accessKey", secretAccessKey: "secretKey"}}]
+	expect: components: "vector-relay": properties: values: extraVolumes: [{name: "sink-credentials", projected: {
+		sources: [
+			{secret: {name: "vector-sink-credentials", items: [
+				{key: "loki-pass", path: "VECTOR_SINK_PLATFORM_LOKI_PASSWORD"},
+				{key: "loki-user", path: "VECTOR_SINK_PLATFORM_LOKI_USER"},
+			]}},
+			{secret: {name: "platform-logs-s3", items: [
+				{key: "accessKey", path: "VECTOR_SINK_ARCHIVE_ACCESS_KEY_ID"},
+				{key: "secretKey", path: "VECTOR_SINK_ARCHIVE_SECRET_ACCESS_KEY"},
+			]}},
+		] @exact()
+	}}]
+}

@@ -53,7 +53,8 @@ _problems: [
 	for i, s in _sinks if list.Contains(list.Slice(_sinkNames, 0, i), s.name) {"sinks names \(s.name) more than once"},
 	for s in _sinks if s.type != "s3" && s.type != "datadog" && s.type != "console" && s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
 	for n, _ in _dedicatedAgents if !(n =~ "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") || len(n) > 49 {"dedicatedAgents: \(n) is not a namespace name of 49 characters or fewer"},
-	for s in _sinks if s.type == "s3" && (s.bucket == _|_ || s.region == _|_) {"sink \(s.name) needs a bucket and a region"},
+	for s in _sinks if s.type == "s3" && (s.bucket == _|_ || (s.region == _|_ && s.endpoint == _|_)) {"sink \(s.name) needs a bucket, and a region or an endpoint"},
+	if parameter.platformLogs != _|_ for n in parameter.platformLogs.sinks if !list.Contains(_sinkNames, n) {"platformLogs sends to \(n), which is no sink"},
 	for s in _sinks if s.type == "datadog" && (s.credentials == _|_ || s.credentials.apiKey == _|_) {"sink \(s.name) needs credentials.apiKey, a key of the Secret vector-sink-credentials holding its API key"},
 	if _datadog && len(_dedicated) > 0 {"dedicatedAgents needs source vector: with datadog-agent the Datadog Agent reads every node's logs"},
 ]
@@ -100,6 +101,15 @@ let Relay = len(_sinks) > 0
 		transforms: {
 			app__none: {type: "filter", inputs: ["k8s"], condition: "false"}
 			mtr__none: {type: "log_to_metric", inputs: ["app__none"], metrics: [{type: "counter", field: "message", name: "none"}]}
+			// The platform's own namespaces, which no team's pipeline covers.
+			if Relay if parameter.platformLogs != _|_ {
+				plf__platform: {type: "filter", inputs: ["k8s"], condition: "includes(\(json.Marshal(parameter.platformLogs.namespaces)), .kubernetes.pod_namespace)"}
+				app__platform: {
+					type: "remap"
+					inputs: ["plf__platform"]
+					source: ".vector_platform_sinks = \(json.Marshal(parameter.platformLogs.sinks))\n.vector_namespace = string(.kubernetes.pod_namespace) ?? \"\"\n"
+				}
+			}
 		}
 		sinks: {
 			// Something must read the source while no route does.
@@ -349,7 +359,7 @@ _relay: {
 	if parameter.imageRegistry != _|_ {image: repository: *"\(parameter.imageRegistry)/vector" | _}
 	if parameter.imagePullSecrets != _|_ {image: pullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 	service: ports: [{name: "vector", port: 6000, protocol: "TCP"}]
-	let Creds = [for s in _sinks if s.credentials != _|_ for k, secretKey in s.credentials {
+	let Creds = [for s in _sinks if s.credentials != _|_ for k, secretKey in s.credentials if k != "secret" {
 		let Key = [
 			if k == "user" {"USER"},
 			if k == "password" {"PASSWORD"},
@@ -357,10 +367,13 @@ _relay: {
 			if k == "secretAccessKey" {"SECRET_ACCESS_KEY"},
 			if k == "apiKey" {"API_KEY"},
 		][0]
-		{key: secretKey, path: (#Credential & {sink: s.name, key: Key}).file}
+		{secret: *s.credentials.secret | "vector-sink-credentials", item: {key: secretKey, path: (#Credential & {sink: s.name, key: Key}).file}}
 	}]
+	let Secrets = [for i, c in Creds if !list.Contains([for p in list.Slice(Creds, 0, i) {p.secret}], c.secret) {c.secret}]
 	if len(Creds) > 0 {
-		extraVolumes: [{name: "sink-credentials", projected: sources: [{secret: {name: "vector-sink-credentials", items: Creds}}]}]
+		extraVolumes: [{name: "sink-credentials", projected: sources: [for n in Secrets {
+			secret: {name: n, items: [for c in Creds if c.secret == n {c.item}]}
+		}]}]
 		extraVolumeMounts: [{name: "sink-credentials", mountPath: "/etc/vector-credentials", readOnly: true}]
 	}
 	customConfig: {
@@ -383,11 +396,14 @@ _relay: {
 				inputs: [[if len(_redact) > 0 {"vector_redact"}, _limited][0]]
 				route: {for s in _sinks {(s.name): "includes(array(.vector_platform_sinks) ?? [], \"\(s.name)\")"}}
 			}
+			for s in _sinks if s.only != _|_ {
+				"vector_only_\(s.name)": {type: "filter", inputs: ["vector_pick.\(s.name)"], condition: s.only}
+			}
 			for s in _sinks if s.type == "opentelemetry" {
-				"vector_otlp_\(s.name)": {type: "remap", inputs: ["vector_pick.\(s.name)"], source: _otlpRecord}
+				"vector_otlp_\(s.name)": {type: "remap", inputs: [(#Picked & {_s: s}).out], source: _otlpRecord}
 			}
 			for s in _sinks if s.type == "clickhouse" {
-				"vector_ch_\(s.name)": {type: "remap", inputs: ["vector_pick.\(s.name)"], source: _clickhouseRow}
+				"vector_ch_\(s.name)": {type: "remap", inputs: [(#Picked & {_s: s}).out], source: _clickhouseRow}
 			}
 		}
 		sinks: {for s in _sinks {(s.name): (#RelaySink & {_s: s}).out}}
@@ -460,7 +476,8 @@ _clickhouseRow: _otelFields + """
 
 #RelaySink: {
 	_s: #Sink
-	let In = ["vector_pick.\(_s.name)"]
+	let S = _s
+	let In = [(#Picked & {_s: S}).out]
 	let Basic = {
 		if _s.credentials != _|_ if _s.credentials.user != _|_ {
 			auth: {
@@ -496,7 +513,11 @@ _clickhouseRow: _otelFields + """
 			type:   "aws_s3"
 			inputs: In
 			bucket: _s.bucket
-			region: _s.region
+			region: *_s.region | "us-east-1"
+			if _s.endpoint != _|_ {
+				endpoint:         _s.endpoint
+				force_path_style: true
+			}
 			encoding: codec: "json"
 			if _s.credentials != _|_ if _s.credentials.accessKeyId != _|_ {
 				auth: {
@@ -509,6 +530,7 @@ _clickhouseRow: _otelFields + """
 			type:   "datadog_logs"
 			inputs: In
 			if _s.site != _|_ {site: _s.site}
+			if _s.endpoint != _|_ {endpoint: _s.endpoint}
 			default_api_key: (#Credential & {sink: _s.name, key: "API_KEY"}).out
 		}
 		if _s.type == "opentelemetry" {
@@ -540,6 +562,12 @@ _clickhouseRow: _otelFields + """
 			encoding: codec: "json"
 		}
 	}
+}
+
+// #Picked is what the relay routed to a sink, after the sink's own filter.
+#Picked: {
+	_s: #Sink
+	out: [if _s.only != _|_ {"vector_only_\(_s.name)"}, "vector_pick.\(_s.name)"][0]
 }
 
 // The handover moves a namespace between the shared agent and its own: label it once its agent has run SETTLE
