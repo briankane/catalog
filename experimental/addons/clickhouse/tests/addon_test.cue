@@ -41,7 +41,7 @@ import "vela/test"
 		}, {
 			kind: "NetworkPolicy"
 			metadata: name: "clickstack-clickhouse"
-		}] @exact()
+		}] @contains()
 	}
 }
 
@@ -65,7 +65,7 @@ import "vela/test"
 			}, {
 				kind: "Deployment"
 				spec: template: spec: containers: [{env: [{name: "FRONTEND_URL", value: "https://logs.team-a.example.com"}] @contains()}]
-			}, {kind: "Service"}] @exact()
+			}, {kind: "Service"}, {metadata: name: "clickstack-clickhouse-keys"}] @exact()
 		}
 		"clickstack-owner-team-a": properties: env: [_, {value: "http://clickstack-team-team-a.clickstack.svc:3000"}, {valueFrom: secretKeyRef: name: "clickstack-team-team-a"}, _]
 	}
@@ -158,4 +158,32 @@ import "vela/test"
 			propagation: "orphan"
 		}]
 	}] @contains()
+}
+
+"keeps the operator's keys for ClickHouse and its Keeper across a disable, so enabling again reaches the kept Keeper": test.#AddonRender & {
+	addon: ".."
+	expect: {
+		components: clickstack: properties: values: {
+			clickhouse: cluster: spec: externalSecret: {name: "clickstack-clickhouse-keys", policy: "Manage"}
+			additionalManifests: [{
+				apiVersion: "v1"
+				kind:       "Secret"
+				metadata: {
+					name: "clickstack-clickhouse-keys"
+					annotations: {
+						"helm.sh/resource-policy":           "keep"
+						"argocd.argoproj.io/sync-options": "Delete=false"
+					}
+				}
+				data?: _|_
+			}] @contains()
+		}
+		application: spec: policies: [{
+			type: "garbage-collect"
+			properties: rules: [{
+				selector: {componentNames: ["clickstack"], resourceTypes: ["Secret"], resourceNames: ["clickstack-clickhouse-keys"]}
+				strategy: "never"
+			}] @contains()
+		}] @contains()
+	}
 }

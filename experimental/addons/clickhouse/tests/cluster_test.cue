@@ -17,6 +17,7 @@ _cluster: {
 				shards:   1
 				keeperClusterRef: name: "events-keeper"
 				settings: defaultUserPassword: secret: {name: "events-password", key: "password"}
+				externalSecret: {name: "events-password", policy: "Manage"}
 				dataVolumeClaimSpec: {accessModes: ["ReadWriteOnce"], resources: requests: storage: "10Gi"}
 				containerTemplate: resources: {requests: {cpu: "500m", memory: "2Gi"}, limits: memory: "2Gi"}
 			}
@@ -49,6 +50,11 @@ _cluster: {
 		}
 		outputs: keeper: spec: replicas: 3
 	}
+}
+
+"the operator's keys can go in a Secret of their own": test.#ComponentRender & _cluster & {
+	parameter: keysSecret: "events-keys"
+	expect: output: spec: externalSecret: {name: "events-keys", policy: "Manage"}
 }
 
 "refuses an even number of Keepers, which can't keep a quorum any better than one fewer": test.#ComponentRender & _cluster & {
