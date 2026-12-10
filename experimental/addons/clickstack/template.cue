@@ -22,7 +22,7 @@ _install: {
 	}
 	// ClickHouse's operator and MongoDB's come from the clickhouse and mongodb addons.
 	charts: [{
-		name: "clickstack"
+		name:   "clickstack"
 		values: _values
 		// The passwords, which Argo CD can't read from a Secret: there the addon's own steps write them in.
 		valuesFrom: ["clickstack-values"]
@@ -34,7 +34,9 @@ _install: {
 // _stack is whether ClickStack installs, with its credentials and owners.
 _stack: parameter.chartInstall
 
-_teams: list.SortStrings([for t, _ in parameter.teamViews {t}])
+// None when teamViews is left out.
+_teamViews: *parameter.teamViews | {}
+_teams: list.SortStrings([for t, _ in _teamViews {t}])
 
 // _user is a team's ClickHouse user: its namespace, with underscores for hyphens.
 #User: {
@@ -120,7 +122,7 @@ _logsSource: [{
 						{name: "HYPERDX_APP_PORT", value: "3000"},
 						{name: "HYPERDX_API_PORT", value: "8000"},
 						{name: "HYPERDX_LOG_LEVEL", value: "info"},
-						{name: "FRONTEND_URL", value: parameter.teamViews[_t].frontendURL},
+						{name: "FRONTEND_URL", value: _teamViews[_t].frontendURL},
 						{name: "USAGE_STATS_ENABLED", value: "false"},
 						{name: "OTEL_SDK_DISABLED", value: "true"},
 						{name: "HDX_EXPORTER_ENABLED", value: "false"},

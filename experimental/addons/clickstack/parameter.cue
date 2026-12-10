@@ -14,7 +14,7 @@ parameter: {
 
 	// +usage=A HyperDX view per team, keyed by the namespace whose logs it shows. Each team's view reads ClickHouse as a user of its own, limited by a row policy to logs from that namespace
 	// +ui:label=Team Views
-	teamViews: [=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: {
+	teamViews?: [=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: {
 		// +usage=The address the team opens its view at. Leave it for a port-forward to port 3000
 		// +ui:label=Address
 		frontendURL: *"http://localhost:3000" | string
