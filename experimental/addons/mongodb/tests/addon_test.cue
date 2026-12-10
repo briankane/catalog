@@ -5,7 +5,7 @@ import "vela/test"
 	expect: components: mongodb: {
 		type: "helmchart"
 		properties: {
-			chart: {source: "oci://quay.io/mongodb/helm-charts/mongodb-kubernetes", version: "1.7.0"}
+			chart: {source: "oci://quay.io/mongodb/helm-charts/mongodb-kubernetes", version: "1.17.0"}
 			release: {name: "mongodb", namespace: "mongodb"}
 			values: operator: {watchNamespace: "*", watchedResources: ["mongodbcommunity"]}
 		}

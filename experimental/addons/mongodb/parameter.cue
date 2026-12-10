@@ -1,9 +1,9 @@
 parameter: {
-	// +usage=MongoDB Controllers for Kubernetes chart version, exact, at 1.7.0 or later
+	// +usage=MongoDB Controllers for Kubernetes chart version, exact, at 1.17.0 or later
 	// +ui:label=Version
-	// +ui:placeholder=1.7.0
+	// +ui:placeholder=1.17.0
 	// +ui:optionsFrom=chart:oci://quay.io/mongodb/helm-charts/mongodb-kubernetes
-	version: *"1.7.0" | string
+	version: *"1.17.0" | string
 
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
