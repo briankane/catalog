@@ -14,10 +14,10 @@ import (
 	"vela/multicluster"
 )
 
-"clickstack-install-check": {
+"clickhouse-install-check": {
 	type: "workflow-step"
 	labels: "custom.definition.oam.dev/ui-hidden": "true"
-	description: "Checks the clickstack addon's chart install: that nothing else manages its releases, then that Flux or Argo CD has it up."
+	description: "Checks the clickhouse addon's chart install: that nothing else manages its releases, then that Flux or Argo CD has it up."
 }
 template: {
 	let NS = parameter.namespace
@@ -130,7 +130,7 @@ template: {
 			let M = [if d.metadata.managedFields != _|_ for f in d.metadata.managedFields if f.manager != _|_ {f.manager}]
 			if list.Contains(M, "argocd-controller") {d.metadata.name}]
 		if _listed && len(_problems) == 0 && len(_left)+len(_managed) > 0 {
-			let Name = "clickstack-adopt-crds"
+			let Name = "clickhouse-adopt-crds"
 			let Pairs = strings.Join([for d in _left {"\(d.name)=\(d.release)"}], " ")
 			let Candidates = strings.Join(_managed, " ")
 			// helmchart reads an OCI chart as one reference, and any other through its repository's index.
