@@ -214,6 +214,9 @@ _values: {
 	clickhouse: {
 		keeper: spec: dataVolumeClaimSpec: resources: requests: storage: parameter.clickhouse.keeperStorage
 		cluster: spec: {
+			// The operator's keys, Keeper's identity among them, in a Secret kept on disable: Keeper's kept volume
+			// refuses any other identity.
+			externalSecret: {name: _keys, policy: "Manage"}
 			containerTemplate: resources: {
 				requests: {cpu: parameter.clickhouse.cpu, memory: parameter.clickhouse.memory}
 				limits: memory: parameter.clickhouse.memory
@@ -238,8 +241,23 @@ _values: {
 		(#Fence & {_name: "clickstack-otel-collector", _pods: {"app.kubernetes.io/name": "otel-collector", "app.kubernetes.io/instance": "clickstack"}}).out,
 		(#Fence & {_name: "clickstack-clickhouse", _pods: {"app.kubernetes.io/name": "clickhouse-server"}}).out,
 		for t in _teams for o in (#TeamView & {_t: t}).out {o},
+		{
+			apiVersion: "v1"
+			kind:       "Secret"
+			metadata: {
+				name: _keys
+				// Kept on uninstall by Helm and Argo CD; the vela installer keeps it by the keep-clickhouse-keys rule.
+				annotations: {
+					"helm.sh/resource-policy":         "keep"
+					"argocd.argoproj.io/sync-options": "Delete=false"
+				}
+			}
+		},
 	]
 }
+
+// _keys is the Secret the ClickHouse operator keeps its keys in, filled in by the operator.
+_keys: "clickstack-clickhouse-keys"
 
 // The credentials Job runs in vela-system, where the Secrets are: it makes any that is missing with random passwords,
 // waits for a key missing from one made by hand, then writes clickstack-values, the chart's passwords as values. On
@@ -501,6 +519,14 @@ output: {
 				properties: rules: [{
 					selector: componentNames: ["ck-operator", "ck-dashboard", "grafana-dashboard-clickhouse-operator"]
 					propagation: "orphan"
+				}]
+			},
+			if _stack {
+				name: "keep-clickhouse-keys"
+				type: "garbage-collect"
+				properties: rules: [{
+					selector: {componentNames: [_install.name], resourceTypes: ["Secret"], resourceNames: [_keys]}
+					strategy: "never"
 				}]
 			},
 			{

@@ -50,6 +50,9 @@ template: {
 			shards:   parameter.shards
 			keeperClusterRef: name: "\(context.name)-keeper"
 			settings: defaultUserPassword: secret: {name: parameter.passwordSecret.name, key: parameter.passwordSecret.key}
+			// The operator's keys, Keeper's identity among them, in a Secret that outlives the Application, as the
+			// volumes do: a cluster made again on them must present the same identity to its Keeper.
+			externalSecret: {name: [if parameter.keysSecret != _|_ {parameter.keysSecret}, parameter.passwordSecret.name][0], policy: "Manage"}
 			dataVolumeClaimSpec: #Volume & {_size: parameter.storage.size}
 			containerTemplate: {
 				if parameter.version != _|_ {image: tag: parameter.version}
@@ -86,6 +89,10 @@ template: {
 			// +ui:label=Key
 			key: *"password" | string
 		}
+		// +usage=The Secret in the Application's namespace the operator keeps the cluster's own keys in, adding any that are missing: Keeper's identity, the interserver password. Keep it with the volumes. Default: the password Secret
+		// +ui:advanced
+		// +ui:label=Keys Secret
+		keysSecret?: string
 		// +usage=ClickHouse version, as the image tag. Default: the operator's
 		// +ui:label=Version
 		// +ui:placeholder=25.8
