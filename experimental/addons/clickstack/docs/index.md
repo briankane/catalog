@@ -18,6 +18,15 @@ ClickStack runs on two operators, each an addon of its own, which `vela addon en
 the [clickhouse addon](/addons/catalog/clickhouse) (ClickHouse's operator) and the [mongodb addon](/addons/catalog/mongodb)
 (MongoDB's, for HyperDX's own data). Applications can use both for databases of their own too.
 
+Where either operator already runs on the cluster, enable its addon first with `chartInstall=false`, so the addon uses
+it rather than installing another:
+
+```shell
+vela addon enable clickhouse chartInstall=false
+vela addon enable mongodb chartInstall=false
+vela addon enable clickstack
+```
+
 ## Install
 
 The addon is in the catalog's experimental registry, which the first command below adds.

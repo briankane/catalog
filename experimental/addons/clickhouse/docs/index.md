@@ -42,6 +42,18 @@ overrides what the parameters set. Nothing checks them, so use it at your own ri
 installs it as an Argo CD Application, and needs the argocd addon 1.0.0 or later. See
 [Already running](./already-running.md) for taking over an operator installed another way.
 
+### With the operator already installed
+
+Where ClickHouse's operator already runs on the cluster, installed some other way, enable the addon with
+`chartInstall=false`. It installs the `cluster` component alone and leaves the operator where it is:
+
+```shell
+vela addon enable clickhouse chartInstall=false
+```
+
+The component needs ClickHouse's own operator, 0.0.8 or later, watching the Application's namespace. The Altinity
+operator serves different kinds, so it can't run the component's clusters.
+
 ## An Application's own ClickHouse
 
 The `clickhouse/v1alpha1/cluster` component makes a ClickHouse cluster in the Application's namespace, with the
