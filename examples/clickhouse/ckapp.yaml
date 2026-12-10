@@ -5,15 +5,9 @@ metadata:
 spec:
   components:
     - name: my-ck
-      type: clickhouse
+      type: clickhouse/v1alpha1/cluster
       properties:
+        passwordSecret:
+          name: my-ck-password
         storage:
-          size: "10Gi"
-      traits:
-        - type: gateway
-          properties:
-            class: traefik
-            domain: 47.251.8.82.nip.io
-            http:
-              "/play": 8123
-              "/": 8123
+          size: 10Gi

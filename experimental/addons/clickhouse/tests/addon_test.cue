@@ -125,3 +125,36 @@ import "vela/test"
 		}
 	}
 }
+
+"logs=false installs ClickHouse's operator alone, for Applications' own clusters": test.#AddonRender & {
+	addon: ".."
+	parameter: logs: false
+	expect: components: {
+		"clickstack-operators": properties: chart: {source: "clickstack-operators", version: "1.1.1"}
+		clickstack?:          _|_
+		"clickstack-access"?: _|_
+		"clickstack-owner"?:  _|_
+	}
+}
+
+"logs=false on Argo CD has no workflow steps of its own": test.#AddonRender & {
+	addon: ".."
+	parameter: {logs: false, installWith: "argo"}
+	expect: application: spec: {
+		policies: [{name: "clickstack-credentials"}] @contains() @not()
+		workflow: steps: [{name: "read-values"}] @contains() @not()
+	}
+}
+
+"an upgrade from 1.x leaves the Altinity operator and its CRDs running, and takes 1.x's parameters": test.#AddonRender & {
+	addon: ".."
+	parameter: {name: "addon-clickhouse", serviceType: "ClusterIP", grafanaDashbord: false}
+	expect: application: spec: policies: [{
+		name: "keep-1x-operator"
+		type: "garbage-collect"
+		properties: rules: [{
+			selector: componentNames: ["ck-operator", "ck-dashboard", "grafana-dashboard-clickhouse-operator"]
+			propagation: "orphan"
+		}]
+	}] @contains()
+}

@@ -1,6 +1,6 @@
-## Already running clickstack?
+## Already running clickhouse?
 
-If clickstack is already on the cluster, how the addon takes it on depends on what put it there. The addon installs a
+If clickhouse is already on the cluster, how the addon takes it on depends on what put it there. The addon installs a
 Helm release for each of its charts, named after the chart (or `releaseName`), in its namespace, so the question is
 whether something else already holds one of those releases.
 
@@ -11,7 +11,7 @@ whether something else already holds one of those releases.
 | Your own Flux HelmRelease | Refused: [let the HelmRelease go](#your-own-flux-helmrelease) first | Refused: [let the HelmRelease go](#your-own-flux-helmrelease) first |
 | Something else (an operator, your cloud provider) | Enable with `chartInstall=false`, which installs the definitions alone and leaves the install where it is | The same |
 
-Once the addon has taken a release over it owns it: disabling the addon uninstalls clickstack, the same as one the
+Once the addon has taken a release over it owns it: disabling the addon uninstalls clickhouse, the same as one the
 addon installed itself. The CRDs stay, as they do for every install.
 
 CRDs the addon's own Argo CD Application created stay when the addon is disabled, with none of Helm's marks, and Helm
@@ -42,7 +42,7 @@ The check reads HelmRelease v2, which Flux serves from 2.3 on. On an older Flux,
 ### Your own Argo CD Application
 
 Let the Application go without deleting what it installed, then enable the addon. Do it in this order: an Application
-deleted with its finalizer has Argo CD delete everything it applied, clickstack included. And do it with no sync
+deleted with its finalizer has Argo CD delete everything it applied, clickhouse included. And do it with no sync
 running, since Argo CD runs a chart's Helm hooks as sync hooks: one still running when the Application goes keeps
 Argo CD's hook finalizer for good, and the addon's install of the same hook waits on it until it times out.
 
@@ -51,7 +51,7 @@ app=my-app   # your Application
 kubectl -n argocd get applications.argoproj.io "$app" -o jsonpath='{.status.operationState.phase}'   # not Running
 kubectl -n argocd patch applications.argoproj.io "$app" --type=json \
   -p '[{"op":"remove","path":"/metadata/finalizers"}]'
-kubectl -n argocd delete applications.argoproj.io "$app"   # clickstack keeps running
+kubectl -n argocd delete applications.argoproj.io "$app"   # clickhouse keeps running
 ```
 
 If it went mid-sync anyway, clear the hook finalizer from what Argo CD left in the addon's namespace:
@@ -84,7 +84,7 @@ kubectl -n argocd get applications.argoproj.io "$app" -o json |
 ### Your own Flux HelmRelease
 
 Suspend the HelmRelease, then delete it and its source, then enable the addon. Do it in this order: a HelmRelease
-deleted while it isn't suspended has Flux uninstall the release, clickstack with it.
+deleted while it isn't suspended has Flux uninstall the release, clickhouse with it.
 
 ```shell
 ns=my-namespace hr=my-release repo=my-repository   # your HelmRelease and its HelmRepository
