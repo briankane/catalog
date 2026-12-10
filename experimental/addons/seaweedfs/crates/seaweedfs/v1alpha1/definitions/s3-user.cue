@@ -98,13 +98,13 @@ template: {
 			// +ui:label=Namespace
 			namespace?: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		}
-		// +usage=The user's name on the store, as buckets' access and policies name it. Unique on the store; can't change once made. Default: <namespace>-<component>
+		// +usage=The user's name on the store, as buckets' access and policies name it. Unique on the store; can't change once made. Default: the namespace and the component name, joined by a hyphen
 		// +ui:label=User
 		user?: string & =~"^[A-Za-z0-9+=,.@_-]{1,256}$"
 		// +usage=A key for the user, which the operator makes and writes into a Secret in the Application's namespace, as accessKey and secretKey. Set false for none
 		// +ui:label=Key
 		key: *{
-			// +usage=The Secret the operator writes the key into. Default: <component>-s3
+			// +usage=The Secret the operator writes the key into. Default: the component name with -s3 after it
 			// +ui:label=Secret
 			secret?: string & =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 		} | false

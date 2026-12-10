@@ -180,7 +180,7 @@ template: {
 			// +ui:label=Memory
 			memory: *"256Mi" | string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
-		// +usage=The S3 gateway, on port 8333 of the <name>-s3 Service
+		// +usage=The S3 gateway, on port 8333 of a Service named for the component, with -s3 after it
 		// +ui:label=S3 Gateway
 		s3: {
 			// +usage=Gateway replicas

@@ -156,10 +156,10 @@ template: {
 		// +usage=The Application's own key to the bucket, which the operator makes and writes into a Secret in the Application's namespace, as accessKey and secretKey. Set false for none
 		// +ui:label=Key
 		key: *{
-			// +usage=The Secret the operator writes the key into. Default: <component>-s3
+			// +usage=The Secret the operator writes the key into. Default: the component name with -s3 after it
 			// +ui:label=Secret
 			secret?: string & =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
-			// +usage=The key's user on the store, which owns the bucket. Unique on the store. Default: <namespace>-<component>
+			// +usage=The key's user on the store, which owns the bucket. Unique on the store. Default: the namespace and the component name, joined by a hyphen
 			// +ui:advanced
 			// +ui:label=User
 			user?: string & =~"^[A-Za-z0-9+=,.@_-]{1,256}$"
