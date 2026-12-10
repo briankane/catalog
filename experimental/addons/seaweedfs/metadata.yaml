@@ -1,0 +1,13 @@
+name: seaweedfs
+version: 1.0.0
+description: SeaweedFS's operator, and components for an Application's own S3-compatible store, its buckets and keys.
+icon: https://raw.githubusercontent.com/seaweedfs/seaweedfs/master/note/seaweedfs.svg
+url: https://github.com/seaweedfs/seaweedfs-operator
+
+tags:
+  - Non-CNCF
+  - Cloud Native Storage
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.30.0"
