@@ -1,0 +1,13 @@
+name: clickstack
+version: 1.0.0
+description: Keep the platform's logs in ClickHouse, searched with HyperDX, with a view per team limited to its own namespace's logs. Pairs with the vector addon's opentelemetry and clickhouse sinks.
+icon: https://raw.githubusercontent.com/hyperdxio/hyperdx/main/packages/app/public/favicons/clickstack/favicon.svg
+url: https://clickhouse.com/docs/use-cases/observability/clickstack
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.30.0"
