@@ -211,7 +211,9 @@ template: {
 					type:   "aws_s3"
 					inputs: In
 					bucket: s.bucket
-					region: *s.region | "us-east-1"
+					// Vector's default prefix has no slash, which runs the date into each object's name.
+					key_prefix: "date=%F/"
+					region:     *s.region | "us-east-1"
 					if s.endpoint != _|_ {
 						endpoint:         s.endpoint
 						force_path_style: true

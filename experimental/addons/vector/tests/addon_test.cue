@@ -746,3 +746,9 @@ for w in ["flux", "argo"] {
 		] @exact()
 	}}]
 }
+
+"keeps each day's archive in a folder of its own": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "archive", type: "s3", bucket: "platform-logs", region: "eu-west-1"}]
+	expect: components: "vector-relay": properties: values: customConfig: sinks: archive: key_prefix: "date=%F/"
+}

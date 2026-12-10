@@ -513,7 +513,9 @@ _clickhouseRow: _otelFields + """
 			type:   "aws_s3"
 			inputs: In
 			bucket: _s.bucket
-			region: *_s.region | "us-east-1"
+			// Vector's default prefix has no slash, which runs the date into each object's name.
+			key_prefix: "date=%F/"
+			region:     *_s.region | "us-east-1"
 			if _s.endpoint != _|_ {
 				endpoint:         _s.endpoint
 				force_path_style: true
