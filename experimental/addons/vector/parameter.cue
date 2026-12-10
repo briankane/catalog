@@ -406,11 +406,11 @@ values?: {...}
 	name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	// +usage=Kind of sink
 	// +ui:label=Type
-	type: "loki" | "elasticsearch" | "http" | "s3" | "datadog" | "console"
-	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint
+	type: "loki" | "elasticsearch" | "http" | "s3" | "datadog" | "opentelemetry" | "console"
+	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, or the OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), such as ClickStack's http://clickstack-otel-collector.clickstack:4318
 	// +ui:label=Endpoint
 	// +ui:placeholder=http://loki.o11y:3100
-	// +ui:showWhen=type in ["loki", "elasticsearch", "http"]
+	// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry"]
 	endpoint?: string
 	// +usage=S3 bucket
 	// +ui:label=Bucket
@@ -440,7 +440,7 @@ values?: {...}
 		// +usage=Key holding the secret access key, for S3
 		// +ui:label=Secret Access Key Key
 		secretAccessKey?: string
-		// +usage=Key holding the API key, for Datadog
+		// +usage=Key holding the API key, for Datadog, or the Authorization header for OpenTelemetry (ClickStack's ingestion key)
 		// +ui:label=API Key Key
 		apiKey?: string
 	}

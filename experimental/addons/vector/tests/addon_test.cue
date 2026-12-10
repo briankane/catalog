@@ -536,6 +536,51 @@ for w in ["flux", "argo"] {
 	}
 }
 
+"sends OTLP records to an OpenTelemetry endpoint from the relay, with the key from the credentials Secret": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "clickstack", type: "opentelemetry", endpoint: "http://clickstack-otel-collector.clickstack:4318", credentials: apiKey: "clickstack-key"}]
+	expect: components: "vector-relay": properties: values: {
+		extraVolumes: [{name: "sink-credentials", projected: sources: [{secret: {name: "vector-sink-credentials", items: [{key: "clickstack-key", path: "VECTOR_SINK_CLICKSTACK_API_KEY"}]}}]}]
+		customConfig: {
+			// Each event becomes an OTLP log record, its namespace the one the agents stamped.
+			transforms: vector_otlp_clickstack: {
+				type: "remap"
+				inputs: ["vector_pick.clickstack"]
+				source: =~"\"k8s.namespace.name\", \"value\": \\{\"stringValue\": string\\(.vector_namespace\\)"
+			}
+			sinks: clickstack: {
+				type: "opentelemetry"
+				inputs: ["vector_otlp_clickstack"]
+				protocol: {
+					type:   "http"
+					uri:    "http://clickstack-otel-collector.clickstack:4318/v1/logs"
+					method: "post"
+					encoding: codec: "otlp"
+					request: headers: authorization: "SECRET[credentials.VECTOR_SINK_CLICKSTACK_API_KEY]"
+				}
+			}
+		}
+	}
+}
+
+"sends to an OpenTelemetry endpoint with no key, and keeps a path already ending in /v1/logs": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "otel", type: "opentelemetry", endpoint: "https://otel.example.com/v1/logs"}]
+	expect: components: "vector-relay": properties: values: {
+		extraVolumes?: _|_
+		customConfig: sinks: otel: protocol: {
+			uri:      "https://otel.example.com/v1/logs"
+			request?: _|_
+		}
+	}
+}
+
+"refuses an OpenTelemetry sink with no endpoint": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "otel", type: "opentelemetry"}]
+	expect: error: =~"sink otel needs an endpoint"
+}
+
 "refuses a Datadog sink with no API key": test.#AddonRender & {
 	addon: ".."
 	parameter: sinks: [{name: "datadog", type: "datadog"}]
