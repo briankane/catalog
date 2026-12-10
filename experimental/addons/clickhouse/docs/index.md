@@ -1,11 +1,16 @@
 ---
-title: ClickStack
+title: ClickHouse
 ---
 
-The ClickStack addon installs [ClickStack](https://clickhouse.com/docs/use-cases/observability/clickstack), ClickHouse's
-observability stack, as a home for the platform's logs: ClickHouse stores them, compressed and columnar, and HyperDX
-searches them. It pairs with the [vector addon](/addons/catalog/vector), whose relay sends logs to it, and gives each
-team a view of its own that shows its own namespace's logs and nobody else's.
+The ClickHouse addon runs [ClickHouse](https://clickhouse.com) on ClickHouse's own operator, for two things:
+
+| For | What it installs | Section |
+| --- | --- | --- |
+| The platform's logs | [ClickStack](https://clickhouse.com/docs/use-cases/observability/clickstack), ClickHouse's observability stack: ClickHouse stores the logs, compressed and columnar, and HyperDX searches them | [Logs](#logs) |
+| An Application's own database | Nothing more: the Application asks for a cluster with the `clickhouse/v1alpha1/cluster` component | [An Application's own ClickHouse](#an-applications-own-clickhouse) |
+
+For the logs, it pairs with the [vector addon](/addons/catalog/vector), whose relay sends logs to it, and gives each
+team a view of its own that shows its own namespace's logs and nobody else's:
 
 | Who | Gets | Sees |
 | --- | --- | --- |
@@ -14,13 +19,15 @@ team a view of its own that shows its own namespace's logs and nobody else's.
 
 Logs are kept for `retention`, 30 days by default, then ClickHouse drops them.
 
+Version 2.0.0 replaces 1.x, which ran the Altinity operator. See [Upgrading from 1.x](./upgrading.md).
+
 ## Install
 
 The addon is in the catalog's experimental registry, which the first command below adds.
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
-vela addon enable clickstack
+vela addon enable clickhouse
 ```
 
 This installs two charts from `https://clickhouse.github.io/ClickStack-helm-charts` into the `clickstack` namespace:
@@ -28,11 +35,17 @@ This installs two charts from `https://clickhouse.github.io/ClickStack-helm-char
 (ClickHouse and its Keeper, MongoDB for HyperDX's own data, the collector and HyperDX). Check it is running:
 
 ```shell
-vela status addon-clickstack -n vela-system
+vela status addon-clickhouse -n vela-system
 ```
 
 The addon needs KubeVela 1.12 or later. Everything it installs goes in the `clickstack` namespace, which can't be
 changed: the vector addon's sinks and the addon's network policies name it.
+
+For Applications' own clusters alone, without ClickStack, set `logs=false`. Only the operators chart installs then.
+
+```shell
+vela addon enable clickhouse logs=false
+```
 
 ### Parameters
 
@@ -48,7 +61,9 @@ so use it at your own risk.
 installs them as Argo CD Applications, and needs the argocd addon 1.0.0 or later. See
 [Already running](./already-running.md) for taking over a ClickStack installed another way.
 
-## Passwords
+## Logs
+
+### Passwords
 
 ClickStack's internal passwords, and the sign-in of the owner of the platform's HyperDX, live in one Secret in
 `vela-system`, `clickstack-credentials` (or the one `credentialsSecret` names):
@@ -82,7 +97,7 @@ Read a password the addon made with:
 kubectl -n vela-system get secret clickstack-credentials -o jsonpath='{.data.owner-password}' | base64 -d
 ```
 
-### How they reach ClickStack
+#### How they reach ClickStack
 
 ClickStack's chart takes its passwords only as Helm values. A Job in `vela-system` turns the Secret into
 `clickstack-values`, the passwords as chart values, beside it. The vela installer and Flux read that with `valuesFrom`,
@@ -93,10 +108,10 @@ After changing a password, run the Job again: delete it, then restart the addon'
 
 ```shell
 kubectl -n vela-system delete $(kubectl -n vela-system get jobs -o name | grep clickstack-credentials)
-vela workflow restart addon-clickstack -n vela-system
+vela workflow restart addon-clickhouse -n vela-system
 ```
 
-### What else holds them
+#### What else holds them
 
 Helm values go where Helm's installer puts them, and the addon can't change that:
 
@@ -109,7 +124,7 @@ Helm values go where Helm's installer puts them, and the addon can't change that
 Anyone who can read those can read the passwords. ResourceTrackers are cluster-scoped, so keep `get` on
 `resourcetrackers.core.oam.dev` to the platform team.
 
-## Sending logs to it
+### Sending logs to it
 
 The vector addon sends to ClickStack from its relay, in either of two ways. Both write the same columns, so the HyperDX
 search works the same either way.
@@ -142,7 +157,7 @@ Only the `clickstack` namespace and the vector addon's (`vectorNamespace`) reach
 policies refuse every other namespace. A team's own aggregator sends to ClickStack through the relay, with a `platform`
 sink, rather than straight to it.
 
-## Team views
+### Team views
 
 HyperDX has one team per instance and no roles: whoever is signed in reads whatever its ClickHouse user can. So a team
 view is a HyperDX of its own, reading ClickHouse as a user of its own that a row policy limits to logs from the team's
@@ -170,21 +185,77 @@ The view filters on the namespace the vector addon records for each log. Its nod
 path, which a team can't change. A team's own aggregator stamps its own namespace, so a team could send logs that
 appear in another team's view. Nothing is read across teams that way; the gap is who a log is attributed to.
 
-## Owners
+### Owners
 
 Whoever signs up first on a fresh HyperDX owns it, and HyperDX has no setting to stop that. So as soon as each HyperDX
 answers, a Job in `vela-system` signs its owner up from the owner keys of its Secret: the platform's from
 `clickstack-credentials`, each team's from its own. A HyperDX that has an owner already is left as it is.
 
-## Size
+### Size
 
 ClickStack idles at about 1.4 GiB of memory: ClickHouse about 0.5 GiB (it asks for `clickhouse.memory`, 2 GiB by
 default), HyperDX 0.35 GiB, MongoDB 0.15 GiB, the collector 0.15 GiB, Keeper 0.1 GiB and the operators 0.05 GiB. Size
 ClickHouse's data volume, `clickhouse.storage`, for `retention` days of logs: ClickHouse often compresses logs ten
 times or more.
 
+## An Application's own ClickHouse
+
+The `clickhouse/v1alpha1/cluster` component makes a ClickHouse cluster in the Application's namespace, with the
+Keeper it coordinates its replicas through. The default user's password comes from a Secret in the same namespace,
+which you make first:
+
+```shell
+kubectl -n shop create secret generic events-password --from-literal=password='...'
+```
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: events
+  namespace: shop
+spec:
+  components:
+    - name: events
+      type: clickhouse/v1alpha1/cluster
+      properties:
+        passwordSecret:
+          name: events-password
+        storage:
+          size: 100Gi
+```
+
+That is one replica on one shard, asking for 500m of CPU and 2 GiB of memory, with a single Keeper. `replicas`, `shards`,
+`cpu`, `memory`, `storage.class`, `keeper.replicas` (1, 3 or 5) and `version` (the ClickHouse image tag) change that.
+Every parameter is on the [Parameters](/addons/catalog/clickhouse/parameters) page.
+
+The component is healthy once ClickHouse and its Keeper both report Ready. Its details name where to connect:
+
+```shell
+vela status events -n shop --detail
+```
+
+| Detail | Example |
+| --- | --- |
+| `host` | `events-clickhouse-headless.shop` |
+| `http` | `8123` |
+| `native` | `9000` |
+| `version` | `26.11.15.10` |
+
+### The cluster's own keys
+
+The operator keeps the cluster's own keys beside the password, adding them to the password Secret: Keeper's identity,
+the interserver password and others. Its volumes outlive the Application, and so must these keys: a cluster made again on
+the same volumes has to show its Keeper the identity it had before. So keep the Secret while you keep the volumes. To
+keep the keys apart from the password, name a Secret of their own with `keysSecret`; the operator fills it in.
+
+If External Secrets writes the password Secret, set its `creationPolicy` to `Merge`, so it leaves the operator's keys
+alone.
+
 ## Disabling
 
-`vela addon disable clickstack` uninstalls both charts. Their CRDs stay, and so do the data volumes in `clickstack` and
-the Secrets in `vela-system`, so enabling it again picks up where it left off. Delete the `clickstack` namespace, and
-the `clickstack-*` Secrets in `vela-system`, to start over.
+`vela addon disable clickhouse` uninstalls the charts, and is refused while an Application still uses
+`clickhouse/v1alpha1/cluster` or 1.x's `clickhouse` component. The CRDs stay, and so do the data volumes in
+`clickstack`, the `clickstack-clickhouse-keys` Secret there (the operator's keys, which Keeper's volume needs), and the
+Secrets in `vela-system`, so enabling it again picks up where it left off. Delete the `clickstack` namespace, and the
+`clickstack-*` Secrets in `vela-system`, to start over.
