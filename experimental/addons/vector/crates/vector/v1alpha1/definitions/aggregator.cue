@@ -326,8 +326,10 @@ template: {
 		for s in parameter.sinks if strings.HasPrefix(s.name, "vector_") {"sink \(s.name): vector_ is kept for the aggregator's own steps"},
 		for i, s in parameter.sinks if list.Contains(list.Slice(Names, 0, i), s.name) {"sinks names \(s.name) more than once"},
 		for s in parameter.sinks if s.type == "platform" if len(*s.platformSinks | []) == 0 {"sink \(s.name): platformSinks names none of the platform's sinks"},
-		for s in parameter.sinks if list.Contains(["loki", "elasticsearch", "http"], s.type) if s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
-		for s in parameter.sinks if s.type == "s3" if s.bucket == _|_ || (s.region == _|_ && s.endpoint == _|_) {"sink \(s.name) needs a bucket, and a region or an endpoint"},
+		// Admission stands in for a $( ) expression with its bare type, which `== _|_` reads as absent, so these
+		// test which fields are set by key.
+		for s in parameter.sinks let set = {for k, _ in s {(k): true}} if list.Contains(["loki", "elasticsearch", "http"], s.type) if set.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
+		for s in parameter.sinks let set = {for k, _ in s {(k): true}} if s.type == "s3" if set.bucket == _|_ || (set.region == _|_ && set.endpoint == _|_) {"sink \(s.name) needs a bucket, and a region or an endpoint"},
 	]
 
 	output: {
