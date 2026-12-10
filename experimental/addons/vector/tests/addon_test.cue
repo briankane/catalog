@@ -546,7 +546,7 @@ for w in ["flux", "argo"] {
 			transforms: vector_otlp_clickstack: {
 				type: "remap"
 				inputs: ["vector_pick.clickstack"]
-				source: =~"\"k8s.namespace.name\", \"value\": \\{\"stringValue\": string\\(.vector_namespace\\)"
+				source: =~"\"k8s.namespace.name\": string\\(.vector_namespace\\)(.|\n)*\"resourceLogs\""
 			}
 			sinks: clickstack: {
 				type: "opentelemetry"
@@ -579,6 +579,41 @@ for w in ["flux", "argo"] {
 	addon: ".."
 	parameter: sinks: [{name: "otel", type: "opentelemetry"}]
 	expect: error: =~"sink otel needs an endpoint"
+}
+
+"writes to ClickHouse from the relay, in the OpenTelemetry logs table's columns, with basic auth from the credentials Secret": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "clickhouse", type: "clickhouse", endpoint: "http://clickstack-clickhouse-clickhouse-headless.clickstack:8123", credentials: {user: "ch-user", password: "ch-password"}}]
+	expect: components: "vector-relay": properties: values: {
+		extraVolumes: [{name: "sink-credentials", projected: sources: [{secret: {name: "vector-sink-credentials", items: [{key: "ch-password", path: "VECTOR_SINK_CLICKHOUSE_PASSWORD"}, {key: "ch-user", path: "VECTOR_SINK_CLICKHOUSE_USER"}]}}]}]
+		customConfig: {
+			transforms: vector_ch_clickhouse: {
+				type: "remap"
+				inputs: ["vector_pick.clickhouse"]
+				source: =~"\"ResourceAttributes\": res"
+			}
+			sinks: clickhouse: {
+				type: "clickhouse"
+				inputs: ["vector_ch_clickhouse"]
+				endpoint:              "http://clickstack-clickhouse-clickhouse-headless.clickstack:8123"
+				database:              "default"
+				table:                 "otel_logs"
+				skip_unknown_fields:   true
+				date_time_best_effort: true
+				auth: {strategy: "basic", user: "SECRET[credentials.VECTOR_SINK_CLICKHOUSE_USER]", password: "SECRET[credentials.VECTOR_SINK_CLICKHOUSE_PASSWORD]"}
+			}
+		}
+	}
+}
+
+"writes to a ClickHouse database and table of the platform's choosing": test.#AddonRender & {
+	addon: ".."
+	parameter: sinks: [{name: "ch", type: "clickhouse", endpoint: "http://ch:8123", database: "logs", table: "team_logs"}]
+	expect: components: "vector-relay": properties: values: customConfig: sinks: ch: {
+		database: "logs"
+		table:    "team_logs"
+		auth?:    _|_
+	}
 }
 
 "refuses a Datadog sink with no API key": test.#AddonRender & {

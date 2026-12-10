@@ -125,12 +125,15 @@ sinks:
 | `s3` | `bucket`, `region` | `accessKeyId`, `secretAccessKey`; leave them out to use the node's or the pod's own identity |
 | `datadog` | nothing; `site` for a Datadog site other than `datadoghq.com`, such as `datadoghq.eu` | `apiKey`, required |
 | `opentelemetry` | `endpoint`, the collector's OTLP/HTTP address (`/v1/logs` is added) | `apiKey`, sent as the `Authorization` header, if the collector wants one |
+| `clickhouse` | `endpoint`, ClickHouse's HTTP address; `database` (`default`) and `table` (`otel_logs`) | `user`, `password` |
 | `console` | nothing | none: it prints each event in the relay's log, for trying things out |
 
 An `opentelemetry` sink sends each event as an OTLP log record: `k8s.namespace.name` is the namespace the agents
 stamped, `service.name` the pod's `app.kubernetes.io/name` or `app.oam.dev/name` label (its container's name
 otherwise), the pod, container and node are resource attributes, `level` or `severity` is the severity, `message` the
-body, and the event's other fields its attributes. ClickStack's collector takes it as it is.
+body, and the event's other fields its attributes. ClickStack's collector takes it as it is. A `clickhouse` sink
+writes the same, as a row of the OpenTelemetry ClickHouse exporter's logs table (`Timestamp`, `SeverityText`,
+`ServiceName`, `Body`, `ResourceAttributes`, `LogAttributes`), which is the table ClickStack reads.
 
 `credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, on every cluster the relay
 runs on. Enabling the addon doesn't wait for it, so it can be made before or after, by hand or by GitOps:

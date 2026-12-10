@@ -406,12 +406,22 @@ values?: {...}
 	name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	// +usage=Kind of sink
 	// +ui:label=Type
-	type: "loki" | "elasticsearch" | "http" | "s3" | "datadog" | "opentelemetry" | "console"
-	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, or the OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), such as ClickStack's http://clickstack-otel-collector.clickstack:4318
+	type: "loki" | "elasticsearch" | "http" | "s3" | "datadog" | "opentelemetry" | "clickhouse" | "console"
+	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, the OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), such as ClickStack's http://clickstack-otel-collector.clickstack:4318, or ClickHouse's HTTP address, such as http://clickstack-clickhouse-clickhouse-headless.clickstack:8123
 	// +ui:label=Endpoint
 	// +ui:placeholder=http://loki.o11y:3100
-	// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry"]
+	// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry", "clickhouse"]
 	endpoint?: string
+	// +usage=ClickHouse database. Default: default
+	// +ui:label=Database
+	// +ui:placeholder=default
+	// +ui:showWhen=type == "clickhouse"
+	database?: string
+	// +usage=ClickHouse table, in the OpenTelemetry ClickHouse exporter's logs columns (Timestamp, SeverityText, ServiceName, Body, ResourceAttributes, LogAttributes). Default: otel_logs, ClickStack's
+	// +ui:label=Table
+	// +ui:placeholder=otel_logs
+	// +ui:showWhen=type == "clickhouse"
+	table?: string
 	// +usage=S3 bucket
 	// +ui:label=Bucket
 	// +ui:showWhen=type == "s3"
@@ -428,7 +438,7 @@ values?: {...}
 	// +usage=Keys of the Secret vector-sink-credentials in the vector namespace holding the sink's credentials
 	// +ui:label=Credentials
 	credentials?: {
-		// +usage=Key holding the user name, for basic auth on Loki, Elasticsearch or HTTP
+		// +usage=Key holding the user name, for basic auth on Loki, Elasticsearch, HTTP or ClickHouse
 		// +ui:label=User Key
 		user?: string
 		// +usage=Key holding the password, for basic auth
