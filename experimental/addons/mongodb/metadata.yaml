@@ -1,0 +1,13 @@
+name: mongodb
+version: 1.0.0
+description: MongoDB's own operator (MongoDB Controllers for Kubernetes), and a component for an Application's own MongoDB replica set.
+icon: https://raw.githubusercontent.com/mongodb/mongo/master/docs/leaf.svg
+url: https://github.com/mongodb/mongodb-kubernetes
+
+tags:
+  - Non-CNCF
+  - Database
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.30.0"

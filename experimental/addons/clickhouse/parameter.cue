@@ -1,71 +1,9 @@
 parameter: {
-	// +usage=ClickStack chart version, exact, at 3.9.0 or later
+	// +usage=ClickHouse operator chart version, exact, at 0.0.8 or later
 	// +ui:label=Version
-	// +ui:placeholder=3.9.0
-	// +ui:optionsFrom=chart:https://clickhouse.github.io/ClickStack-helm-charts/clickstack
-	version: *"3.9.0" | string
-	// +usage=ClickStack operators chart version (the ClickHouse and MongoDB operators), exact
-	// +ui:label=Operators Version
-	// +ui:advanced
-	// +ui:optionsFrom=chart:https://clickhouse.github.io/ClickStack-helm-charts/clickstack-operators
-	operatorsVersion: *"1.1.1" | string
-
-	// +usage=Install ClickStack, for the platform's logs. Set false for ClickHouse's operator alone, for Applications' own clusters
-	// +ui:label=ClickStack
-	logs: *true | bool
-
-	// +usage=How long ClickHouse keeps logs, traces and metrics: hours or days, such as 720h or 30d. A change applies to the tables already there too
-	// +ui:label=Retention
-	retention: *"720h" | =~"^[1-9][0-9]*[hd]$"
-
-	// +usage=The address people open HyperDX at, for its links and sign-in. Leave it for a port-forward to port 3000
-	// +ui:label=HyperDX Address
-	frontendURL: *"http://localhost:3000" | string
-
-	// +usage=A HyperDX view per team, keyed by the namespace whose logs it shows. Each team's view reads ClickHouse as a user of its own, limited by a row policy to logs from that namespace
-	// +ui:label=Team Views
-	teamViews: [=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]: {
-		// +usage=The address the team opens its view at. Leave it for a port-forward to port 3000
-		// +ui:label=Address
-		frontendURL: *"http://localhost:3000" | string
-	}
-
-	// +usage=The Secret in vela-system holding ClickStack's passwords and its owner's sign-in: keys api-key, clickhouse-password (the collector's, and the vector addon's clickhouse sink's), clickhouse-app-password, mongodb-password, owner-email and owner-password. Made with random passwords when missing
-	// +ui:advanced
-	// +ui:section=Credentials
-	// +ui:label=Credentials Secret
-	credentialsSecret: *"clickstack-credentials" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-	// +usage=The owner's email, for credentials made by the addon. Signs in to the platform's HyperDX with the owner-password key
-	// +ui:advanced
-	// +ui:section=Credentials
-	// +ui:label=Owner Email
-	ownerEmail: *"owner@clickstack.local" | =~"^[^@ ]+@[^@ ]+$"
-
-	// +usage=ClickHouse's size
-	// +ui:advanced
-	// +ui:section=ClickHouse
-	// +ui:label=ClickHouse
-	clickhouse: {
-		// +usage=CPU it asks for
-		// +ui:type=CPU
-		// +ui:label=CPU
-		cpu: *"500m" | string
-		// +usage=Memory it asks for, and its limit
-		// +ui:type=Memory
-		// +ui:label=Memory
-		memory: *"2Gi" | string
-		// +usage=Its data volume
-		// +ui:label=Storage
-		storage: *"10Gi" | string
-		// +usage=Keeper's data volume
-		// +ui:label=Keeper Storage
-		keeperStorage: *"5Gi" | string
-	}
-
-	// +usage=Namespace the vector addon's relay runs in, the only one beside ClickStack's own that may send to its collector and ClickHouse
-	// +ui:advanced
-	// +ui:label=Vector Namespace
-	vectorNamespace: *"vector" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	// +ui:placeholder=0.0.8
+	// +ui:optionsFrom=chart:oci://ghcr.io/clickhouse/clickhouse-operator-helm
+	version: *"0.0.8" | string
 
 	// +usage=Ignored since 2.0.0. 1.x named its Application with it
 	// +ui:hidden
