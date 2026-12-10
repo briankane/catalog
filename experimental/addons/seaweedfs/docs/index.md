@@ -186,7 +186,9 @@ in the store's namespace.
 
 The `csi-driver` component mounts a store as volumes through a StorageClass. It needs the operator's CSI controller,
 which is off by default: enable the addon with `csi=true`. That also grants the operator cluster-wide rights to manage
-the CSI driver's RBAC, including `bind` and `escalate` on roles, so turn it on only where you'll use it.
+the CSI driver's RBAC, including `bind` and `escalate` on roles, so turn it on only where you'll use it. The addon also grants
+the operator `deletecollection` on ClusterRoles and their bindings, which the chart leaves out and the operator needs to
+clean up a deleted CSI driver; without it the driver never goes.
 
 ## Backups
 

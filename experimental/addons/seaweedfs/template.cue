@@ -24,11 +24,31 @@ _install: {
 	}
 }
 
+// The chart's CSI rules grant delete but not deletecollection, which the operator's CSI clean-up calls on the
+// ClusterRoles and bindings it made, so a SeaweedCSIDriver is never released from its finalizer without this grant.
+_csiCleanup: {
+	let Name = "\(_install._values.fullnameOverride)-csi-cleanup"
+	name: "csi-cleanup"
+	type: "k8s-objects"
+	properties: objects: [{
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "ClusterRole"
+		metadata: name: Name
+		rules: [{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles", "clusterrolebindings"], verbs: ["deletecollection"]}]
+	}, {
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "ClusterRoleBinding"
+		metadata: name: Name
+		roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: Name}
+		subjects: [{kind: "ServiceAccount", name: _install._values.fullnameOverride, namespace: _install.namespace}]
+	}]
+}
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}]
+		components: [for c in _install.components {c}, if parameter.chartInstall && parameter.csi {_csiCleanup}]
 		policies: [for p in _install.policies {p}]
 	}
 }

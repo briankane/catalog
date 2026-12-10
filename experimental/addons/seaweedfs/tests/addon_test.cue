@@ -101,11 +101,46 @@ import "vela/test"
 
 "leaves the CSI controller off by default": test.#AddonRender & {
 	addon: ".."
-	expect: components: seaweedfs: properties: values: csiDriver: enabled: false
+	expect: components: {
+		seaweedfs: properties: values: csiDriver: enabled: false
+		"csi-cleanup"?: _|_
+	}
 }
 
 "csi turns on the operator's CSI controller, for the csi-driver component": test.#AddonRender & {
 	addon: ".."
 	parameter: csi: true
 	expect: components: seaweedfs: properties: values: csiDriver: enabled: true
+}
+
+"csi grants the operator the deletecollection its CSI clean-up needs, which the chart leaves out": test.#AddonRender & {
+	addon: ".."
+	parameter: csi: true
+	expect: components: "csi-cleanup": {
+		type: "k8s-objects"
+		properties: objects: [{
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRole"
+			metadata: name: "seaweedfs-operator-csi-cleanup"
+			rules: [{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterroles", "clusterrolebindings"], verbs: ["deletecollection"]}] @exact()
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRoleBinding"
+			metadata: name: "seaweedfs-operator-csi-cleanup"
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "seaweedfs-operator-csi-cleanup"}
+			subjects: [{kind: "ServiceAccount", name: "seaweedfs-operator", namespace: "seaweedfs"}] @exact()
+		}] @exact()
+	}
+}
+
+"the clean-up grant follows a renamed operator": test.#AddonRender & {
+	addon: ".."
+	parameter: {csi: true, values: fullnameOverride: "swop"}
+	expect: components: "csi-cleanup": properties: objects: [_, {subjects: [{name: "swop"}]}]
+}
+
+"no clean-up grant for an operator the addon didn't install": test.#AddonRender & {
+	addon: ".."
+	parameter: {csi: true, chartInstall: false}
+	expect: components: {"crate-seaweedfs": _} @exact()
 }
