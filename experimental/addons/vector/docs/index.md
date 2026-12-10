@@ -133,7 +133,8 @@ stamped, `service.name` the pod's `app.kubernetes.io/name` or `app.oam.dev/name`
 otherwise), the pod, container and node are resource attributes, `level` or `severity` is the severity, `message` the
 body, and the event's other fields its attributes. ClickStack's collector takes it as it is. A `clickhouse` sink
 writes the same, as a row of the OpenTelemetry ClickHouse exporter's logs table (`Timestamp`, `SeverityText`,
-`ServiceName`, `Body`, `ResourceAttributes`, `LogAttributes`), which is the table ClickStack reads.
+`ServiceName`, `Body`, `ResourceAttributes`, `LogAttributes`), which is the table ClickStack reads. The
+[clickstack addon](/addons/catalog/clickstack#sending-logs-to-it) installs ClickStack, with a view per team.
 
 `credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, on every cluster the relay
 runs on. Enabling the addon doesn't wait for it, so it can be made before or after, by hand or by GitOps:
