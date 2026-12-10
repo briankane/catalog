@@ -108,6 +108,40 @@ keep the keys apart from the password, name a Secret of their own with `keysSecr
 If External Secrets writes the password Secret, set its `creationPolicy` to `Merge`, so it leaves the operator's keys
 alone.
 
+## From another Application
+
+The `clickhouse/v1alpha1/connection` source reads a cluster another Application made, such as a platform's shared one, so
+a team's components take its address from it rather than having it typed in:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: dashboards
+  namespace: team-a
+  annotations: {app.oam.dev/cel-expressions: "true"}
+spec:
+  sources:
+    - name: events
+      type: clickhouse/v1alpha1/connection
+      properties:
+        name: events
+        namespace: shop
+  components:
+    - name: dashboards
+      type: webservice
+      properties:
+        image: ghcr.io/example/dashboards:1.0.0
+        env:
+          - name: CLICKHOUSE_URL
+            value: 'http://$(source.events.host):$(source.events.http)'
+```
+
+It gives the cluster's `host`, its `http` and `native` ports, its `version`, and `ready`. It reads no passwords: give the
+team a user of its own, in a Secret in its own namespace. It caches for five minutes and keeps serving the last good read
+if the cluster can't be read. Under KubeVela's authentication, it reads as the Application's user, who needs `get` on
+`clickhouseclusters.clickhouse.com` in the cluster's namespace.
+
 ## Disabling
 
 `vela addon disable clickhouse` uninstalls the operator, and is refused while an Application still uses
