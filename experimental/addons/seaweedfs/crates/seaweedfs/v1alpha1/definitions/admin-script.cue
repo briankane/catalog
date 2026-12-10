@@ -14,12 +14,15 @@
 			customStatus: #"""
 				_s: *context.output.status | {}
 				_ready: [if _s.conditions != _|_ for c in _s.conditions if c.type == "Ready" {c}]
+				// Before the operator sets Ready, the conditions it did set say why.
+				_why: [if len(_ready) == 0 if _s.conditions != _|_ for c in _s.conditions if c.message != _|_ if c.message != "" {c.message}]
 				message: [
 					for c in _ready if c.status == "True" if _s.phase != _|_ if _s.phase == "Suspended" {"Suspended"},
 					for c in _ready if c.status == "True" if _s.active != _|_ if _s.active > 0 {"Running"},
 					for c in _ready if c.status == "True" {"Scheduled"},
 					for c in _ready if c.message != _|_ if c.message != "" {c.message},
 					for c in _ready if c.reason != _|_ {c.reason},
+					for m in _why {m},
 					"Waiting for the SeaweedFS operator",
 				][0]
 				"""#

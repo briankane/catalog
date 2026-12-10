@@ -15,10 +15,13 @@ import "strings"
 				"""#
 			customStatus: #"""
 				_ready: [if context.output.status != _|_ if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.type == "Ready" {c}]
+				// Before the operator sets Ready, the conditions it did set say why.
+				_why: [if len(_ready) == 0 if context.output.status != _|_ if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.message != _|_ if c.message != "" {c.message}]
 				message: [
 					for c in _ready if c.status == "True" {"Ready"},
 					for c in _ready if c.message != _|_ if c.message != "" {c.message},
 					for c in _ready if c.reason != _|_ {c.reason},
+					for m in _why {m},
 					"Waiting for the SeaweedFS operator",
 				][0]
 				"""#

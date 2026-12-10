@@ -21,11 +21,14 @@ bucket: {
 				_notReady: [for n in _named if n.o.status != _|_ if n.o.status.conditions != _|_ for c in n.o.status.conditions if c.type == "Ready" if c.status != "True" {
 					[if c.message != _|_ if c.message != "" {n.what + c.message}, if c.reason != _|_ {n.what + c.reason}, n.what + "not ready"][0]
 				}]
-				_waiting: [for n in _named if n.o.status == _|_ || n.o.status.conditions == _|_ {n}]
+				// Before the operator sets Ready on an object, the conditions it did set say why.
+				_blocked: [for n in _named if n.o.status != _|_ if n.o.status.conditions != _|_ if len([for c in n.o.status.conditions if c.type == "Ready" {c}]) == 0 for c in n.o.status.conditions if c.message != _|_ if c.message != "" {n.what + c.message}]
+				_readyCount: len([for n in _named if n.o.status != _|_ if n.o.status.conditions != _|_ for c in n.o.status.conditions if c.type == "Ready" if c.status == "True" {c}])
 				message: [
 					for m in _notReady {m},
-					if len(_waiting) > 0 {"Waiting for the SeaweedFS operator"},
-					"Ready",
+					for m in _blocked {m},
+					if _readyCount == len(_named) {"Ready"},
+					"Waiting for the SeaweedFS operator",
 				][0]
 				"""#
 			details: #"""

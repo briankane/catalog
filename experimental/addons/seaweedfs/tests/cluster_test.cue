@@ -130,3 +130,10 @@ import "vela/test"
 	observed: output: status: {}
 	expect: {healthy: false, message: "Waiting for the SeaweedFS operator"}
 }
+
+"before Ready, says what the operator reports": test.#ComponentStatus & {
+	definition: "seaweedfs/v1alpha1/cluster"
+	context: {name: "files", namespace: "shop"}
+	observed: output: status: conditions: [{type: "Progressing", status: "True", reason: "Rolling", message: "masters 0/1 ready"}]
+	expect: {healthy: false, message: "masters 0/1 ready"}
+}

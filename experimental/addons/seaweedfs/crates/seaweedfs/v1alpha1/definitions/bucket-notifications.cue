@@ -12,12 +12,15 @@
 			customStatus: #"""
 				_conds: [if context.outputs.notifications.status != _|_ if context.outputs.notifications.status.conditions != _|_ for c in context.outputs.notifications.status.conditions {c}]
 				_ready: [for c in _conds if c.type == "Ready" {c}]
+				// Before the operator sets Ready, the conditions it did set say why.
+				_why: [if len(_ready) == 0 for c in _conds if c.message != _|_ if c.message != "" {c.message}]
 				_conflict: [for c in _conds if c.type == "RuleConflict" if c.status == "True" if c.message != _|_ {c.message}]
 				message: [
 					for c in _ready if c.status == "True" {"Ready"},
 					for m in _conflict {m},
 					for c in _ready if c.message != _|_ if c.message != "" {c.message},
 					for c in _ready if c.reason != _|_ {c.reason},
+					for m in _why {m},
 					"Waiting for the SeaweedFS operator",
 				][0]
 				"""#

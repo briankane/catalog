@@ -14,6 +14,8 @@
 				"""#
 			customStatus: #"""
 				_policy: [if context.output.status != _|_ if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.type == "Ready" {c}]
+				// Before the operator sets Ready, the conditions it did set say why.
+				_why: [if len(_policy) == 0 if context.output.status != _|_ if context.output.status.conditions != _|_ for c in context.output.status.conditions if c.message != _|_ if c.message != "" {c.message}]
 				_binding: [if context.outputs != _|_ if context.outputs.binding != _|_ if context.outputs.binding.status != _|_ if context.outputs.binding.status.conditions != _|_ for c in context.outputs.binding.status.conditions if c.type == "Ready" {c}]
 				_bound: len([if context.outputs != _|_ if context.outputs.binding != _|_ {true}]) > 0
 				message: [
@@ -23,6 +25,7 @@
 					for c in _binding if c.status != "True" if c.reason != _|_ {"Binding: \(c.reason)"},
 					if !_bound for c in _policy if c.status == "True" {"Ready"},
 					for c in _policy if c.status == "True" for b in _binding if b.status == "True" {"Ready"},
+					for m in _why {m},
 					if len(_policy) > 0 {"Waiting for the binding"},
 					"Waiting for the SeaweedFS operator",
 				][0]

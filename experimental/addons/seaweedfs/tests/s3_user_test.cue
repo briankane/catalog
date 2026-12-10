@@ -83,3 +83,12 @@ _user: {
 	observed: {output: status: {}, outputs: key: status: {}}
 	expect: {healthy: false, message: "Waiting for the SeaweedFS operator"}
 }
+
+"on a store not shared with it, says so rather than Ready": test.#ComponentStatus & _user & {
+	parameter: cluster: {name: "shared", namespace: "storage"}
+	observed: {
+		output: status: {phase: "Pending", conditions: [{type: "ReferenceGranted", status: "False", reason: "ReferenceGrantMissing", message: "cross-namespace seaweedRef to Seaweed \"shared\" in namespace \"storage\" is not permitted"}]}
+		outputs: key: status: {phase: "Pending", conditions: [{type: "ReferenceGranted", status: "False", reason: "ReferenceGrantMissing", message: "cross-namespace seaweedRef to Seaweed \"shared\" in namespace \"storage\" is not permitted"}]}
+	}
+	expect: {healthy: false, message: "cross-namespace seaweedRef to Seaweed \"shared\" in namespace \"storage\" is not permitted"}
+}

@@ -133,5 +133,5 @@ _csi: {
 "waits for the operator, which runs CSI drivers only with its switch on": test.#ComponentStatus & _csi & {
 	parameter: mount: cluster: name: "files"
 	observed: output: status: {}
-	expect: {healthy: false, message: "Waiting for the SeaweedFS operator, with its csiDriver switch on"}
+	expect: {healthy: false, message: "Waiting for the SeaweedFS operator, with the addon's csi switch on"}
 }

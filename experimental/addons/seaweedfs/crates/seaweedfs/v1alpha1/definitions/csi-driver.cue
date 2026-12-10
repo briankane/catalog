@@ -1,6 +1,6 @@
 "csi-driver": {
 	type:        "component"
-	description: "The SeaweedFS CSI driver, so pods mount a store's filer as volumes: a controller, a node plugin on every node and, optionally, a StorageClass. Needs the addon's csiDriver switch on, and is cluster-wide: one driver per driver name."
+	description: "The SeaweedFS CSI driver, so pods mount a store's filer as volumes: a controller, a node plugin on every node and, optionally, a StorageClass. Needs the addon's csi switch on, and is cluster-wide: one driver per driver name."
 	attributes: {
 		workload: {
 			definition: {apiVersion: "seaweed.seaweedfs.com/v1", kind: "SeaweedCSIDriver"}
@@ -14,6 +14,8 @@
 			customStatus: #"""
 				_s: *context.output.status | {}
 				_ready: [if _s.conditions != _|_ for c in _s.conditions if c.type == "Ready" {c}]
+				// Before the operator sets Ready, the conditions it did set say why.
+				_why: [if len(_ready) == 0 if _s.conditions != _|_ for c in _s.conditions if c.message != _|_ if c.message != "" {c.message}]
 				_false: [if _s.conditions != _|_ for c in _s.conditions if c.type != "Ready" if c.type != "DriverNameConflict" if c.status == "False" if c.message != _|_ if c.message != "" {c.message}]
 				_conflict: [if _s.conditions != _|_ for c in _s.conditions if c.type == "DriverNameConflict" if c.status == "True" {c}]
 				message: [
@@ -22,7 +24,8 @@
 					for m in _false {m},
 					for c in _ready if c.message != _|_ if c.message != "" {c.message},
 					for c in _ready if c.reason != _|_ {c.reason},
-					"Waiting for the SeaweedFS operator, with its csiDriver switch on",
+					for m in _why {m},
+					"Waiting for the SeaweedFS operator, with the addon's csi switch on",
 				][0]
 				"""#
 			details: #"""
