@@ -51,7 +51,7 @@ import "vela/test"
 	expect: components: {
 		clickstack: properties: values: {
 			clickhouse: cluster: spec: settings: extraUsersConfig: users: team_a: {
-				password: "{{ index .Values.kubevela.teams \"team-a\" \"clickhousePassword\" }}"
+				password: "{{ dig \"kubevela\" \"teams\" \"team-a\" \"clickhousePassword\" \"\" .Values.AsMap }}"
 				grants: [{query: "GRANT SELECT ON default.otel_logs"}]
 				databases: default: otel_logs: filter: "ResourceAttributes['k8s.namespace.name'] = 'team-a'"
 			}
@@ -61,7 +61,7 @@ import "vela/test"
 			additionalManifests: [_, _, {
 				kind: "Secret"
 				metadata: name:        "clickstack-team-team-a"
-				stringData: MONGO_URI: "mongodb://clickstack-team-team-a:{{ index .Values.kubevela.teams \"team-a\" \"mongodbPassword\" | urlquery }}@clickstack-mongodb-svc:27017/clickstack-team-team-a?authSource=admin"
+				stringData: MONGO_URI: "mongodb://clickstack-team-team-a:{{ dig \"kubevela\" \"teams\" \"team-a\" \"mongodbPassword\" \"\" .Values.AsMap | urlquery }}@clickstack-mongodb-svc:27017/clickstack-team-team-a?authSource=admin"
 			}, {
 				kind: "Deployment"
 				spec: template: spec: containers: [{env: [{name: "FRONTEND_URL", value: "https://logs.team-a.example.com"}] @contains()}]

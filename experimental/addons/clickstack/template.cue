@@ -48,7 +48,8 @@ _teams: list.SortStrings([for t, _ in parameter.teamViews {t}])
 #Secret: {
 	_t:   string
 	_key: string
-	out:  "{{ index .Values.kubevela.teams \(json.Marshal(_t)) \(json.Marshal(_key)) }}"
+	// dig, as the values are missing when the admission webhook renders the chart ahead of the credentials Job.
+	out: "{{ dig \"kubevela\" \"teams\" \(json.Marshal(_t)) \(json.Marshal(_key)) \"\" .Values.AsMap }}"
 }
 
 // The logs source HyperDX's team views offer, on the platform's ClickHouse.
@@ -91,6 +92,7 @@ _logsSource: [{
 				[{"name": "Platform ClickHouse", "host": "http://clickstack-clickhouse-clickhouse-headless:8123", "port": 8123, "username": \(json.Marshal((#User & {_t: T}).out)), "password": \(strings.Replace((#Secret & {_t: T, _key: "clickhousePassword"}).out, " }}", " | toJson }}", 1))}]
 				"""
 			HYPERDX_API_KEY: (#Secret & {_t: T, _key: "apiKey"}).out
+			EXPRESS_SESSION_SECRET: (#Secret & {_t: T, _key: "sessionSecret"}).out
 		}
 	}, {
 		apiVersion: "apps/v1"
@@ -101,6 +103,14 @@ _logsSource: [{
 			selector: matchLabels: Labels
 			template: {
 				metadata: labels: Labels
+				// A HyperDX started before the MongoDB operator has made its user stays unable to sign anyone in.
+				spec: initContainers: [{
+					name:  "wait-for-mongodb-user"
+					image: "quay.io/mongodb/mongodb-community-server:{{ .Values.mongodb.spec.version }}-ubi8"
+					envFrom: [{secretRef: name: N}]
+					env: [{name: "HOME", value: "/tmp"}]
+					command: ["sh", "-c", "until mongosh --quiet \"$MONGO_URI\" --eval 'db.runCommand({ping: 1})' >/dev/null 2>&1; do echo waiting for the MongoDB user of this view; sleep 5; done"]
+				}]
 				spec: containers: [{
 					name:  "app"
 					image: "{{ .Values.clickstack.deployment.image.repository }}:{{ .Values.clickstack.deployment.image.tag | default .Chart.AppVersion }}"
@@ -114,6 +124,7 @@ _logsSource: [{
 						{name: "HYPERDX_LOG_LEVEL", value: "info"},
 						{name: "FRONTEND_URL", value: parameter.teamViews[_t].frontendURL},
 						{name: "USAGE_STATS_ENABLED", value: "false"},
+						{name: "OTEL_SDK_DISABLED", value: "true"},
 						{name: "HDX_EXPORTER_ENABLED", value: "false"},
 						{name: "ENABLE_PROMQL", value: "false"},
 						{name: "NEXT_PUBLIC_ENABLE_PROMQL", value: "false"},
@@ -314,15 +325,17 @@ _credentials: (#Job & {
 		get() { kubectl get secret "$1" -n vela-system -o json | jq -r --arg k "$2" '.data[$k] | @base64d'; }
 
 		ensure "$SECRET" "$OWNER_EMAIL" api-key clickhouse-password clickhouse-app-password mongodb-password owner-email owner-password
+		# HyperDX's session secret, kept stable across runs without a key of its own.
+		session() { printf 'session:%s' "$(get "$1" mongodb-password)" | sha256sum | cut -c1-64; }
 		values=$(jq -cn --arg a "$(get "$SECRET" api-key)" --arg c "$(get "$SECRET" clickhouse-password)" \\
-			--arg p "$(get "$SECRET" clickhouse-app-password)" --arg m "$(get "$SECRET" mongodb-password)" \\
-			'{clickstack: {secrets: {HYPERDX_API_KEY: $a, CLICKHOUSE_PASSWORD: $c, CLICKHOUSE_APP_PASSWORD: $p, MONGODB_PASSWORD: $m}}, kubevela: {teams: {}}}')
+			--arg p "$(get "$SECRET" clickhouse-app-password)" --arg m "$(get "$SECRET" mongodb-password)" --arg s "$(session "$SECRET")" \\
+			'{clickstack: {secrets: {HYPERDX_API_KEY: $a, CLICKHOUSE_PASSWORD: $c, CLICKHOUSE_APP_PASSWORD: $p, MONGODB_PASSWORD: $m, EXPRESS_SESSION_SECRET: $s}}, kubevela: {teams: {}}}')
 		for t in $TEAMS; do
 			s=clickstack-team-$t
 			ensure "$s" "owner@$t.clickstack.local" api-key clickhouse-password mongodb-password owner-email owner-password
 			values=$(printf '%s' "$values" | jq -c --arg t "$t" --arg a "$(get "$s" api-key)" \\
-				--arg c "$(get "$s" clickhouse-password)" --arg m "$(get "$s" mongodb-password)" \\
-				'.kubevela.teams[$t] = {apiKey: $a, clickhousePassword: $c, mongodbPassword: $m}')
+				--arg c "$(get "$s" clickhouse-password)" --arg m "$(get "$s" mongodb-password)" --arg x "$(session "$s")" \\
+				'.kubevela.teams[$t] = {apiKey: $a, clickhousePassword: $c, mongodbPassword: $m, sessionSecret: $x}')
 		done
 		set -- --from-literal=values.yaml="$values"
 		if [ -n "${CHART_VALUES:-}" ]; then
