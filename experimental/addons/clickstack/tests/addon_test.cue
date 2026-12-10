@@ -169,3 +169,16 @@ import "vela/test"
 	parameter: chartInstall: false
 	expect: components: {} @exact()
 }
+
+"installs with no team views when teamViews is left out, so VelaUX's form can enable it as it is": test.#AddonRender & {
+	addon: ".."
+	parameter: {}
+	expect: components: {
+		"clickstack-credentials-b9552311": properties: {
+			env: [_, _, _, {name: "TEAMS", value: ""}] @exact()
+		}
+		clickstack: properties: values: mongodb: spec: {
+			users: [{name: "hyperdx"}] @exact()
+		}
+	}
+}
