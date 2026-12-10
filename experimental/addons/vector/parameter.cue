@@ -36,6 +36,19 @@ parameter: {
 	// +ui:itemLabel=name
 	sinks?: [...#Sink]
 
+	// +usage=Send the logs of the platform's own namespaces, such as vela-system and the addons' namespaces, to platform sinks. No team's logs trait or aggregator covers them, so without this they reach no sink
+	// +ui:label=Platform Logs
+	platformLogs?: {
+		// +usage=Namespaces whose every pod's logs are sent. Leave out a namespace a team's logs trait or aggregator already sends from, or its logs go twice
+		// +ui:label=Namespaces
+		// +ui:placeholder=vela-system
+		namespaces: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"] & [_, ...]
+		// +usage=Platform sinks to send them to, by name
+		// +ui:label=Sinks
+		// +ui:placeholder=archive
+		sinks: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"] & [_, ...]
+	}
+
 	// +usage=Most events a second each namespace may send, at the node agent (or the collector) and again at the relay. A ceiling for a noisy namespace, not a quota: what passes it is dropped. Leave empty for no limit
 	// +ui:label=Namespace Rate Limit
 	// +ui:placeholder=2000
@@ -397,8 +410,8 @@ values?: {...}
 	// --- end shared install parameters ---
 }
 
-// A platform sink. Credentials are keys of the Secret vector-sink-credentials in the vector namespace, which the
-// platform team creates before enabling the addon.
+// A platform sink. Credentials are keys of a Secret in the vector namespace: vector-sink-credentials, which the platform
+// team creates before enabling the addon, unless the sink names another.
 #Sink: {
 	// +usage=Name teams send to it by: in a logs trait's sinks, or an aggregator's platform sink
 	// +ui:label=Name
@@ -407,10 +420,10 @@ values?: {...}
 	// +usage=Kind of sink
 	// +ui:label=Type
 	type: "loki" | "elasticsearch" | "http" | "s3" | "datadog" | "opentelemetry" | "clickhouse" | "console"
-	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, the OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), such as ClickStack's http://clickstack-otel-collector.clickstack:4318, or ClickHouse's HTTP address, such as http://clickstack-clickhouse-clickhouse-headless.clickstack:8123
+	// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, an S3-compatible store's (path-style, such as SeaweedFS's http://shared-s3.storage:8333), Datadog's when not a site's own (a proxy), the OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), such as ClickStack's http://clickstack-otel-collector.clickstack:4318, or ClickHouse's HTTP address, such as http://clickstack-clickhouse-clickhouse-headless.clickstack:8123
 	// +ui:label=Endpoint
 	// +ui:placeholder=http://loki.o11y:3100
-	// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry", "clickhouse"]
+	// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry", "clickhouse", "s3", "datadog"]
 	endpoint?: string
 	// +usage=ClickHouse database. Default: default
 	// +ui:label=Database
@@ -426,7 +439,7 @@ values?: {...}
 	// +ui:label=Bucket
 	// +ui:showWhen=type == "s3"
 	bucket?: string
-	// +usage=S3 region
+	// +usage=S3 region. Default with an endpoint: us-east-1
 	// +ui:label=Region
 	// +ui:showWhen=type == "s3"
 	region?: string
@@ -435,9 +448,17 @@ values?: {...}
 	// +ui:placeholder=datadoghq.com
 	// +ui:showWhen=type == "datadog"
 	site?: string
-	// +usage=Keys of the Secret vector-sink-credentials in the vector namespace holding the sink's credentials
+	// +usage=Keep only the events this VRL condition holds for, at this sink alone, whoever sent them, such as .level == "error" || .level == "warn"
+	// +ui:label=Only Events Matching
+	// +ui:placeholder=.level == "error"
+	only?: =~"^[^\n]+$"
+	// +usage=Keys of a Secret in the vector namespace holding the sink's credentials
 	// +ui:label=Credentials
 	credentials?: {
+		// +usage=The Secret. Default: vector-sink-credentials
+		// +ui:label=Secret
+		// +ui:placeholder=vector-sink-credentials
+		secret?: =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
 		// +usage=Key holding the user name, for basic auth on Loki, Elasticsearch, HTTP or ClickHouse
 		// +ui:label=User Key
 		user?: string

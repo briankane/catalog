@@ -122,8 +122,8 @@ sinks:
 | `loki` | `endpoint` | `user`, `password`, for basic auth |
 | `elasticsearch` | `endpoint` | `user`, `password` |
 | `http` | `endpoint` | `user`, `password` |
-| `s3` | `bucket`, `region` | `accessKeyId`, `secretAccessKey`; leave them out to use the node's or the pod's own identity |
-| `datadog` | nothing; `site` for a Datadog site other than `datadoghq.com`, such as `datadoghq.eu` | `apiKey`, required |
+| `s3` | `bucket`, and `region` or `endpoint`: an S3-compatible store's address, such as SeaweedFS's `http://shared-s3.storage:8333`, read path-style (`region` is then `us-east-1` unless set) | `accessKeyId`, `secretAccessKey`; leave them out to use the node's or the pod's own identity |
+| `datadog` | nothing; `site` for a Datadog site other than `datadoghq.com`, such as `datadoghq.eu`, or `endpoint` for a proxy in front of it | `apiKey`, required |
 | `opentelemetry` | `endpoint`, the collector's OTLP/HTTP address (`/v1/logs` is added) | `apiKey`, sent as the `Authorization` header, if the collector wants one |
 | `clickhouse` | `endpoint`, ClickHouse's HTTP address; `database` (`default`) and `table` (`otel_logs`) | `user`, `password` |
 | `console` | nothing | none: it prints each event in the relay's log, for trying things out |
@@ -137,7 +137,21 @@ writes the same, as a row of the OpenTelemetry ClickHouse exporter's logs table 
 [clickstack addon](/addons/catalog/clickstack#sending-logs-to-it) installs ClickStack, with a view per team.
 
 `credentials` names keys of one Secret, `vector-sink-credentials` in the `vector` namespace, on every cluster the relay
-runs on. Enabling the addon doesn't wait for it, so it can be made before or after, by hand or by GitOps:
+runs on, unless the sink names another with `credentials.secret`. A bucket made in the `vector` namespace by the
+[seaweedfs addon](/addons/catalog/seaweedfs) writes its key into a Secret of its own, which a sink reads as it is:
+
+```yaml
+    - name: archive
+      type: s3
+      endpoint: http://shared-s3.storage:8333
+      bucket: platform-logs
+      credentials:
+        secret: platform-logs-s3
+        accessKeyId: accessKey
+        secretAccessKey: secretKey
+```
+
+The rest of this section is about `vector-sink-credentials`. Enabling the addon doesn't wait for it, so it can be made before or after, by hand or by GitOps:
 
 ```shell
 kubectl create namespace vector
@@ -164,6 +178,38 @@ The relay reads the credentials as it starts, so after changing them, restart it
 
 The relay stamps each Loki stream with `vector_namespace`, the namespace the logs came from, so a Loki query can keep
 teams apart.
+
+A sink's `only` keeps only the events its VRL condition holds for, at that sink alone, whichever team or namespace sent
+them. Two sinks over the same events make a cheap store of everything and a costly one of what matters:
+
+```yaml
+sinks:
+  - name: clickstack
+    type: clickhouse
+    endpoint: http://clickstack-clickhouse-clickhouse-headless.clickstack:8123
+  - name: alerts
+    type: datadog
+    only: .level == "error" || .level == "warn"
+    credentials:
+      apiKey: datadog-api-key
+```
+
+A team sending to both keeps every line searchable in ClickStack, and pays Datadog for its warnings and errors alone.
+
+### The platform's own logs
+
+A team's `logs` trait or aggregator sends its own namespace's logs; the platform's namespaces, such as `vela-system`
+and the addons' own, have neither. `platformLogs` sends every pod's logs in the namespaces it lists to the platform
+sinks it names, stamped with their namespace like a team's:
+
+```yaml
+platformLogs:
+  namespaces: [vela-system, vector, clickstack, seaweedfs, datadog]
+  sinks: [archive]
+```
+
+Leave out a namespace a team's trait or aggregator already sends from, or its logs go twice. The agents' and the
+relay's own logs are never collected, wherever they run.
 
 ### Rate limits
 
@@ -358,7 +404,8 @@ kubectl -n team-payments create secret generic grafana-cloud \
 ```
 
 The aggregator takes the same `loki`, `elasticsearch`, `http`, `s3`, `opentelemetry`, `clickhouse` and `console`
-sinks as the platform, plus `datadog_logs`, and `platform`, which sends through the relay to the platform's own sinks.
+sinks as the platform, with the same `endpoint` for an S3-compatible store, plus `datadog_logs` (with `site`, or
+`endpoint` for a proxy), and `platform`, which sends through the relay to the platform's own sinks.
 Its `opentelemetry` and `clickhouse` sinks name the aggregator's namespace for every event, pushed ones included:
 
 ```yaml
@@ -370,7 +417,8 @@ sinks:
 
 A sink's `credentials.secret` names a Secret in the namespace. Its keys are `username` and `password` (Loki,
 Elasticsearch, HTTP), `api-key` (Datadog) or `access-key-id` and `secret-access-key` (S3); name others with the same
-keys, such as `password: token`. A sink's own `only` keeps only the events its VRL condition holds for, at that sink
+keys, such as `password: token`, or for a seaweedfs bucket's key Secret, `access-key-id: accessKey` and
+`secret-access-key: secretKey`. A sink's own `only` keeps only the events its VRL condition holds for, at that sink
 alone.
 
 Sink names can't start with `vector_`, which the aggregator keeps for its own steps.

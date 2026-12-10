@@ -205,12 +205,17 @@ template: {
 					inputs: In
 					if s.site != _|_ {site: s.site}
 					default_api_key: (#Var & {sink: s.name, key: "API_KEY"}).out
+					if s.endpoint != _|_ {endpoint: s.endpoint}
 				}
 				if s.type == "s3" {
 					type:   "aws_s3"
 					inputs: In
 					bucket: s.bucket
-					region: s.region
+					region: *s.region | "us-east-1"
+					if s.endpoint != _|_ {
+						endpoint:         s.endpoint
+						force_path_style: true
+					}
 					encoding: codec: "json"
 					if s.credentials != _|_ {
 						auth: {access_key_id: (#Var & {sink: s.name, key: "ACCESS_KEY_ID"}).out, secret_access_key: (#Var & {sink: s.name, key: "SECRET_ACCESS_KEY"}).out}
@@ -322,7 +327,7 @@ template: {
 		for i, s in parameter.sinks if list.Contains(list.Slice(Names, 0, i), s.name) {"sinks names \(s.name) more than once"},
 		for s in parameter.sinks if s.type == "platform" if len(*s.platformSinks | []) == 0 {"sink \(s.name): platformSinks names none of the platform's sinks"},
 		for s in parameter.sinks if list.Contains(["loki", "elasticsearch", "http"], s.type) if s.endpoint == _|_ {"sink \(s.name) needs an endpoint"},
-		for s in parameter.sinks if s.type == "s3" if s.bucket == _|_ || s.region == _|_ {"sink \(s.name) needs a bucket and a region"},
+		for s in parameter.sinks if s.type == "s3" if s.bucket == _|_ || (s.region == _|_ && s.endpoint == _|_) {"sink \(s.name) needs a bucket, and a region or an endpoint"},
 	]
 
 	output: {
@@ -433,9 +438,9 @@ template: {
 			// +usage=Kind of sink. platform sends through the vector addon's relay to the platform's own sinks
 			// +ui:label=Type
 			type: "loki" | "elasticsearch" | "datadog_logs" | "http" | "s3" | "opentelemetry" | "clickhouse" | "console" | "platform"
-			// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, an OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), or ClickHouse's HTTP address
+			// +usage=Where to send: the Loki, Elasticsearch or HTTP endpoint, an OpenTelemetry collector's OTLP/HTTP address (/v1/logs is added), ClickHouse's HTTP address, an S3-compatible store's (path-style, such as SeaweedFS's), or Datadog's when not a site's own
 			// +ui:label=Endpoint
-			// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry", "clickhouse"]
+			// +ui:showWhen=type in ["loki", "elasticsearch", "http", "opentelemetry", "clickhouse", "s3", "datadog_logs"]
 			endpoint?: string
 			// +usage=ClickHouse database. Default: default
 			// +ui:label=Database
@@ -453,7 +458,7 @@ template: {
 			// +ui:label=Bucket
 			// +ui:showWhen=type == "s3"
 			bucket?: string
-			// +usage=S3 region
+			// +usage=S3 region. Default with an endpoint: us-east-1
 			// +ui:label=Region
 			// +ui:showWhen=type == "s3"
 			region?: string
