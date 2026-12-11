@@ -82,3 +82,9 @@ _pinned: [
 	parameter: {policies: [{name: "require-team"}], reason: "x"}
 	expect: message: "Excepts orders from require-team. Counts only where the kyverno addon has policyExceptions on"
 }
+
+// Kyverno refuses the component's own objects until the exception exists, so the exception dispatches first.
+"the exception dispatches before the component's own objects": test.#CrateRender & {
+	crate: "../crates/kyverno"
+	expect: definitions: TraitDefinition: "kyverno-v1alpha1-policy-exception": spec: stage: "PreDispatch"
+}
