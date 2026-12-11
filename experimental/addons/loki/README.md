@@ -9,6 +9,7 @@ vela addon registry add experimental --type helm --endpoint=https://kubevela.git
 vela addon enable loki
 ```
 
-Needs KubeVela 1.12 or later and Kubernetes 1.25 or later.
+Needs KubeVela 1.12 or later and Kubernetes 1.25 or later. Upgrading from the verified 0.3.2 needs
+`migration.enabled=true`: see `docs/upgrading.md`.
 
 The full guide is in [docs/index.md](docs/index.md), and on [kubevela.io](https://kubevela.io/addons/catalog/loki/).
