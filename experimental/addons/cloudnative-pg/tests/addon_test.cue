@@ -114,6 +114,7 @@ _catalog: {
 				{type: "topology", name: "deploy-cloudnative-pg", properties: {clusterLabelSelector: {}, clusters?: _|_}},
 				{name: "cloudnative-pg-keep-crds", type: "garbage-collect"},
 				{name: "cloudnative-pg-keep-images", type: "garbage-collect", properties: rules: [{selector: componentNames: ["cloudnative-pg-images"], strategy: "never"}]},
+				{name: "cloudnative-pg-adopt-images", type: "take-over", properties: rules: [{selector: componentNames: ["cloudnative-pg-images"]}]},
 			] @contains()
 		}
 		plan: {

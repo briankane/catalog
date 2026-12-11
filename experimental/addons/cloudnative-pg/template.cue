@@ -120,6 +120,11 @@ output: {
 			type: "garbage-collect"
 			name: "cloudnative-pg-keep-images"
 			properties: rules: [{selector: componentNames: [_catalog.name], strategy: "never"}]
+		}, {
+			// So the catalog a disabled addon left behind is taken on again.
+			type: "take-over"
+			name: "cloudnative-pg-adopt-images"
+			properties: rules: [{selector: componentNames: [_catalog.name]}]
 		}]
 	}
 }
