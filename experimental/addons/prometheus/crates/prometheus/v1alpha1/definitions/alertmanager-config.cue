@@ -36,8 +36,8 @@ import (
 				_to: *context.output.spec.route.receiver | ""
 				message: [
 					if len(_no) > 0 {"Rejected by \(strings.Join(_no, "; "))"},
-					if len(_yes) > 0 {"Routes \(context.namespace)'s alerts to \(_to), loaded by \(strings.Join(_yes, ", "))"},
-					"Routes \(context.namespace)'s alerts to \(_to). No Alertmanager reports selecting it: check that the addon runs Alertmanager, or that the operator runs with StatusForConfigurationResources",
+					if len(_yes) > 0 {"Routes its namespace's alerts to \(_to), loaded by \(strings.Join(_yes, ", "))"},
+					"Routes its namespace's alerts to \(_to). No Alertmanager reports selecting it: check that the addon runs Alertmanager, or that the operator runs with StatusForConfigurationResources",
 				][0]
 				"""#
 			details: #"""
