@@ -1,0 +1,12 @@
+name: kyverno
+version: 1.0.0
+description: Kyverno checks every object written to the cluster against policies written in CEL, auditing or refusing what breaks them, verifying image signatures, and reporting what it finds per resource.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kyverno/icon/color/kyverno-icon-color.svg
+url: https://kyverno.io/
+
+tags:
+  - Graduated
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
