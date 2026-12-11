@@ -1,7 +1,7 @@
 pooler: {
 	type:        "trait"
 	alias:       "PgBouncer Pooler"
-	description: "PgBouncer in front of a Postgres cluster, so many short-lived connections share a few to Postgres: a Pooler, reached at its own Service, <cluster>-pooler-<rw|ro>."
+	description: "PgBouncer in front of a Postgres cluster, so many short-lived connections share a few to Postgres: a Pooler, reached at its own Service, named for the cluster with -pooler-rw or -pooler-ro after it."
 	attributes: {
 		appliesToWorkloads: ["clusters.postgresql.cnpg.io"]
 		podDisruptive: false
