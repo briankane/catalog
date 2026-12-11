@@ -1,6 +1,7 @@
 package main
 
 import (
+	"list"
 	"regexp"
 	"strconv"
 	"strings"
@@ -65,6 +66,9 @@ _kyverno: {
 	config: {
 		webhooks: namespaceSelector: *{matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "NotIn", values: _excluded}]} | _
 		resourceFiltersIncludeNamespaces: *parameter.excludeNamespaces | _
+		// ResourceTrackers are cluster scoped, so no namespace exclusion reaches them, and a policy refusing one stops
+		// every Application, vela-system's addons included.
+		if list.Contains(parameter.excludeNamespaces, "vela-system") {resourceFiltersInclude: *["[ResourceTracker,*,*]"] | _}
 	}
 	features: policyExceptions: {
 		enabled: *parameter.policyExceptions | _
