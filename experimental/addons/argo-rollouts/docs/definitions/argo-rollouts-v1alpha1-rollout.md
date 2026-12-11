@@ -15,8 +15,10 @@ counts.
 
 ## Example
 
-A canary moving traffic through the Gateway API, on the envoy-gateway addon's Gateway, with an analysis before it
-goes past a fifth:
+A canary moving traffic through the Gateway API, checking the new version answers before it goes past a fifth. The
+Gateway comes from the envoy-gateway addon's `gateway` component in the same Application, so enable that addon too,
+and the check is an [`analysis-template`](/addons/catalog/argo-rollouts/definitions/argo-rollouts-v1alpha1-analysis-template)
+beside it, since a Rollout naming a template that doesn't exist is refused as invalid:
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -26,6 +28,21 @@ metadata:
   namespace: default
 spec:
   components:
+    - name: eg
+      type: envoy-gateway/v1alpha1/gateway
+    - name: canary-answers
+      type: argo-rollouts/v1alpha1/analysis-template
+      properties:
+        metrics:
+          - name: answers
+            interval: 10s
+            count: 3
+            successCondition: result != ""
+            failureLimit: 0
+            provider:
+              web:
+                url: http://storefront-canary.default.svc:8080/color
+                jsonPath: "{$}"
     - name: storefront
       type: webservice
       properties:
@@ -42,17 +59,13 @@ spec:
                 - setWeight: 20
                 - analysis:
                     templates:
-                      - name: success-rate
-                    args:
-                      - name: service
-                        value: storefront
+                      - name: canary-answers
                 - setWeight: 50
                 - pause:
                     duration: 5m
               trafficRouting:
                 gatewayAPI:
                   gateway: eg
-                  gatewayNamespace: envoy-gateway-system
                   hostnames:
                     - shop.example.com
                   port: 8080
