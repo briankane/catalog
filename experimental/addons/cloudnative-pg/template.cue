@@ -72,6 +72,7 @@ _install: {
 		name:    "plugin-barman-cloud"
 		version: parameter.backupPluginVersion
 		after: ["cloudnative-pg"]
+		health: [{resource: {kind: "Deployment", name: "plugin-barman-cloud"}, condition: type: "Available"}]
 		values: {
 			_pods
 			if parameter.imageRegistry != _|_ {
