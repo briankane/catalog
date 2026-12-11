@@ -30,5 +30,5 @@ _owner: {
 _foreign: [for k, n in _owner if n != "addon-loki" {"\(k) loki is not the 0.3.2 addon's"}]
 
 if len(_read) == len(_objects) if len(_foreign) > 0 {
-	stop: builtin.#Fail & {$params: message: "loki 0.3.2's Loki in \(context.namespace) shares its names with objects it didn't make, so clearing it for the chart would delete them: \(strings.Join(_foreign, "; ")). Set namespace to where 0.3.2 runs Loki, or move them, and the upgrade carries on"}
+	stop: builtin.#Fail & {$params: message: "loki 0.3.2's Loki in \(context.namespace) shares its names with objects it didn't make, so clearing it for the chart would delete them: \(strings.Join(_foreign, "; ")). Set namespace to where 0.3.2 runs Loki, or move them, and the upgrade carries on, or run it again if it has stopped"}
 }

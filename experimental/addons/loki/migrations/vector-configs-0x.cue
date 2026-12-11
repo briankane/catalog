@@ -18,5 +18,5 @@ _items: [if _l.$returns != _|_ if _l.$returns.err == _|_ for o in *_l.$returns.v
 _named: [for o in _items {(#Named & {"o": o}).out}]
 
 if _l.$returns != _|_ if len(_named) > 0 {
-	stop: builtin.#Fail & {$params: message: "the upgrade removes vector-controller and its Config CRD, which would delete these vector Configs and stop the logs they collect: \(strings.Join(_named, "; ")). Move each to the vector addon (the vector/v1alpha1/logs trait in place of stdout-logs, log-metrics in place of vector-config's log2metric) or delete it, and the upgrade carries on"}
+	stop: builtin.#Fail & {$params: message: "the upgrade removes vector-controller and its Config CRD, which would delete these vector Configs and stop the logs they collect: \(strings.Join(_named, "; ")). Move each to the vector addon (the vector/v1alpha1/logs trait in place of stdout-logs, log-metrics in place of vector-config's log2metric) or delete it, and the upgrade carries on, or run it again if it has stopped"}
 }

@@ -34,7 +34,8 @@ installs no Loki: the `file-logs` trait and the alert rules definition alone, fo
 a major every few weeks, so an upgrade to any later version is allowed; going back is refused, as Loki's index and
 write-ahead log only move forward.
 
-If Loki is already on the cluster, see [Already running Loki?](/addons/catalog/loki/already-running).
+If Loki is already on the cluster, see [Already running Loki?](/addons/catalog/loki/already-running). Upgrading from
+the verified loki addon, 0.3.2? See [Upgrading from 0.3.2](/addons/catalog/loki/upgrading).
 
 ## Send logs to it
 
@@ -50,6 +51,20 @@ carries the label `vector_namespace`, so `{vector_namespace="shop"}` is one name
 
 Log agents on other clusters need to reach the hub's Loki: set `serviceType=LoadBalancer` (or `NodePort`) and give
 their sink that address. Loki has no authentication here, so only do that on a network you trust.
+
+## Kubernetes events
+
+The addon keeps the cluster's Kubernetes events in Loki, with no log agent: a small [Grafana
+Alloy](https://grafana.com/docs/alloy/latest/) beside Loki watches the API and pushes each event to it, as JSON. They
+are `{job="kubernetes-events"}`, and each carries the namespace it happened in as `namespace`, and as the label
+per-namespace retention reads (`vector_namespace`, or `retention.namespaceLabel`), so a namespace's events are kept as
+long as its logs:
+
+```logql
+{job="kubernetes-events", namespace="shop"} | json | type="Warning"
+```
+
+Alloy runs wherever Loki does, so `clusters` decides which clusters' events are kept. `events=false` turns it off.
 
 ## Read them in Grafana
 

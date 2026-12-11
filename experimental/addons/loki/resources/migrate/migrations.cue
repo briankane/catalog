@@ -86,7 +86,7 @@ _migrate: entries: {
 		  _foreign: [for k, n in _owner if n != "addon-loki" {"\(k) loki is not the 0.3.2 addon's"}]
 
 		  if len(_read) == len(_objects) if len(_foreign) > 0 {
-		  	stop: builtin.#Fail & {$params: message: "loki 0.3.2's Loki in \(context.namespace) shares its names with objects it didn't make, so clearing it for the chart would delete them: \(strings.Join(_foreign, "; ")). Set namespace to where 0.3.2 runs Loki, or move them, and the upgrade carries on"}
+		  	stop: builtin.#Fail & {$params: message: "loki 0.3.2's Loki in \(context.namespace) shares its names with objects it didn't make, so clearing it for the chart would delete them: \(strings.Join(_foreign, "; ")). Set namespace to where 0.3.2 runs Loki, or move them, and the upgrade carries on, or run it again if it has stopped"}
 		  }
 		"""#
 	"vector-configs-0x": #"""
@@ -114,7 +114,7 @@ _migrate: entries: {
 		  _named: [for o in _items {(#Named & {"o": o}).out}]
 
 		  if _l.$returns != _|_ if len(_named) > 0 {
-		  	stop: builtin.#Fail & {$params: message: "the upgrade removes vector-controller and its Config CRD, which would delete these vector Configs and stop the logs they collect: \(strings.Join(_named, "; ")). Move each to the vector addon (the vector/v1alpha1/logs trait in place of stdout-logs, log-metrics in place of vector-config's log2metric) or delete it, and the upgrade carries on"}
+		  	stop: builtin.#Fail & {$params: message: "the upgrade removes vector-controller and its Config CRD, which would delete these vector Configs and stop the logs they collect: \(strings.Join(_named, "; ")). Move each to the vector addon (the vector/v1alpha1/logs trait in place of stdout-logs, log-metrics in place of vector-config's log2metric) or delete it, and the upgrade carries on, or run it again if it has stopped"}
 		  }
 		"""#
 }
