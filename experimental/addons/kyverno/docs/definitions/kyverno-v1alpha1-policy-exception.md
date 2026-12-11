@@ -1,5 +1,7 @@
 The trait makes a Kyverno PolicyException letting the component's own objects through the policies it names, with
-the `reason` kept on it for whoever reviews it, and an optional `expiresAt` after which it stops counting.
+the `reason` kept on it for whoever reviews it, and an optional `expiresAt` after which it stops counting. The
+exception goes in before the component's own objects, so a policy already refusing them lets them through on the first
+deploy.
 
 Kyverno honours exceptions only where the kyverno addon was enabled with `policyExceptions=true`; it's off by
 default, so a platform team decides whether app teams may opt out of its policies at all. `exceptionNamespace` then

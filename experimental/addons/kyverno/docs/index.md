@@ -151,7 +151,8 @@ kubectl -n shop get policyreports
 
 The exception only counts with `policyExceptions=true` on the addon, which is off by default: a platform team turns
 it on when app teams may opt out of policies, and `exceptionNamespace` limits where exceptions count. Each exception
-the trait makes reaches only its own component's objects.
+the trait makes reaches only its own component's objects, and goes in ahead of them, so `orders` gets through a
+policy that is already in place.
 
 ```shell
 vela addon enable kyverno policyExceptions=true
