@@ -71,7 +71,7 @@ import "vela/test"
 		sidecar: rules: {enabled: false} @exact()
 		rbac?: _|_
 		loki: rulerConfig?: _|_
-		extraObjects: [{kind: "ClusterRole"}] @contains() @not()
+		extraObjects: [{kind: "ClusterRole", metadata: name: "o11y-system-loki-rules"}] @contains() @not()
 	}
 }
 
@@ -88,7 +88,7 @@ import "vela/test"
 "grafanaDatasource false leaves it out": test.#AddonRender & {
 	addon: ".."
 	parameter: grafanaDatasource: false
-	expect: components: loki: properties: values: extraObjects: [{kind: "ConfigMap"}] @contains() @not()
+	expect: components: loki: properties: values: extraObjects: [{kind: "ConfigMap", metadata: name: "loki-grafana-datasource"}] @contains() @not()
 }
 
 "namespace moves Loki and the address the data source names": test.#AddonRender & {
@@ -315,4 +315,103 @@ import "vela/test"
 		loki: image: {pullPolicy: "IfNotPresent"} @exact()
 		singleBinary: extraEnv?: _|_
 	}
+}
+
+// Kubernetes events, carried forward from 0.3.2's event logger.
+
+"events: an Alloy beside Loki pushes the cluster's Kubernetes events to it, with no agent": test.#AddonRender & {
+	addon: ".."
+	expect: components: loki: properties: values: extraObjects: [{
+		apiVersion: "v1"
+		kind:       "ServiceAccount"
+		metadata: name: "loki-events"
+	}, {
+		kind: "ClusterRole"
+		metadata: name: "o11y-system-loki-events"
+		rules: [{apiGroups: [""], resources: ["events"], verbs: ["get", "list", "watch"]}] @exact()
+	}, {
+		kind: "ClusterRoleBinding"
+		metadata: name: "o11y-system-loki-events"
+		roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "o11y-system-loki-events"}
+		subjects: [{kind: "ServiceAccount", name: "loki-events", namespace: "o11y-system"}]
+	}, {
+		kind: "ConfigMap"
+		metadata: name: "loki-events"
+		data: "config.alloy": =~#"(?s)loki\.source\.kubernetes_events "events" \{\n  job_name   = "kubernetes-events"\n  log_format = "json".*url = "http://loki\.o11y-system:3100/loki/api/v1/push""#
+	}, {
+		apiVersion: "apps/v1"
+		kind:       "Deployment"
+		metadata: name: "loki-events"
+		spec: {
+			replicas: 1
+			strategy: type: "Recreate"
+			template: spec: {
+				serviceAccountName: "loki-events"
+				securityContext: {runAsNonRoot: true, runAsUser: 473, runAsGroup: 473, fsGroup: 473, seccompProfile: type: "RuntimeDefault"}
+				containers: [{
+					name:  "alloy"
+					image: "grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9"
+					args: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data", "--server.http.listen-addr=0.0.0.0:12345"]
+					imagePullPolicy: "IfNotPresent"
+					securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
+				}]
+			}
+		}
+	}] @contains()
+}
+
+"events copy each event's namespace into the label per-namespace retention reads": test.#AddonRender & {
+	addon: ".."
+	expect: components: loki: properties: values: extraObjects: [{
+		kind: "ConfigMap"
+		metadata: name: "loki-events"
+		data: "config.alloy": =~#"source_labels = \["namespace"\]\n    target_label  = "vector_namespace""#
+	}] @contains()
+}
+
+"events follow namespaceLabel, and copy nothing when it is namespace itself": test.#AddonRender & {
+	addon: ".."
+	parameter: retention: namespaceLabel: "namespace"
+	expect: components: loki: properties: values: extraObjects: [{
+		kind: "ConfigMap"
+		metadata: name: "loki-events"
+		data: "config.alloy": !~"loki.relabel"
+	}] @contains()
+}
+
+"events false leaves the collector out": test.#AddonRender & {
+	addon: ".."
+	parameter: events: false
+	expect: components: loki: properties: values: extraObjects: [{metadata: name: =~"^loki-events$|-loki-events$"}] @contains() @not()
+}
+
+"events pull from imageRegistry, with Loki's pull secrets and priority": test.#AddonRender & {
+	addon: ".."
+	parameter: {
+		imageRegistry: "registry.example.com/"
+		imagePullSecrets: ["pull"]
+		priorityClassName: "high"
+		imagePullPolicy:   "Always"
+	}
+	expect: components: loki: properties: values: extraObjects: [{
+		kind: "Deployment"
+		spec: template: spec: {
+			imagePullSecrets: [{name: "pull"}]
+			priorityClassName: "high"
+			containers: [{image: =~"^registry.example.com/grafana/alloy:v1.22.1@", imagePullPolicy: "Always"}]
+		}
+	}] @contains()
+}
+
+"events follow namespace and the release": test.#AddonRender & {
+	addon: ".."
+	parameter: {namespace: "logging", releaseName: "logs"}
+	expect: components: loki: properties: values: extraObjects: [{
+		kind: "ClusterRoleBinding"
+		metadata: name: "logging-logs-loki-events"
+		subjects: [{name: "logs-loki-events", namespace: "logging"}]
+	}, {
+		kind: "ConfigMap"
+		data: "config.alloy": =~"http://logs-loki.logging:3100/loki/api/v1/push"
+	}] @contains()
 }

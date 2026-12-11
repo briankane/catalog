@@ -1,6 +1,11 @@
 package main
 
-import "strings"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"list"
+	"strings"
+)
 
 // The chart names its objects after the release, or the release alone when it holds "loki".
 _release: [if parameter.releaseName != _|_ {parameter.releaseName}, "loki"][0]
@@ -13,6 +18,39 @@ _store: [if parameter.objectStorage != _|_ {"s3"}, "filesystem"][0]
 // With auth off every stream is the tenant fake, and Loki's local rule store reads <directory>/<tenant>/.
 _rulesDir: "/rules"
 _rulerRole: "\(parameter.namespace)-\(_fullname)-rules"
+
+// Kubernetes events go to Loki from Grafana Alloy, which watches the API and pushes straight to Loki, so they need
+// no log agent. A ClusterRole is cluster-wide, so its name carries the namespace.
+_events: "\(_fullname)-events"
+_eventsRole: "\(parameter.namespace)-\(_events)"
+_alloyImage: "grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9"
+// Each event keeps the namespace it happened in, copied into the label per-namespace retention selects on.
+_eventsRelabel: [if parameter.retention.namespaceLabel != "namespace" {"""
+	  forward_to = [loki.relabel.events.receiver]
+	}
+
+	loki.relabel "events" {
+	  rule {
+	    source_labels = ["namespace"]
+	    target_label  = "\(parameter.retention.namespaceLabel)"
+	  }
+	  forward_to = [loki.write.loki.receiver]
+	}
+	"""}, """
+	  forward_to = [loki.write.loki.receiver]
+	}
+	"""][0]
+_eventsConfig: """
+	loki.source.kubernetes_events "events" {
+	  job_name   = "kubernetes-events"
+	  log_format = "json"
+	\(_eventsRelabel)
+	loki.write "loki" {
+	  endpoint {
+	    url = "\(_internal)/loki/api/v1/push"
+	  }
+	}
+	"""
 
 // What the chart applies beside Loki, in its namespace and with its lifecycle.
 _chartObjects: [
@@ -39,6 +77,64 @@ _chartObjects: [
 			    access: proxy
 			    url: \(_internal)
 			"""
+	},
+	if parameter.events {
+		apiVersion: "v1"
+		kind:       "ServiceAccount"
+		metadata: name: _events
+	},
+	if parameter.events {
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "ClusterRole"
+		metadata: name: _eventsRole
+		rules: [{apiGroups: [""], resources: ["events"], verbs: ["get", "list", "watch"]}]
+	},
+	if parameter.events {
+		apiVersion: "rbac.authorization.k8s.io/v1"
+		kind:       "ClusterRoleBinding"
+		metadata: name: _eventsRole
+		roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: _eventsRole}
+		subjects: [{kind: "ServiceAccount", name: _events, namespace: parameter.namespace}]
+	},
+	if parameter.events {
+		apiVersion: "v1"
+		kind:       "ConfigMap"
+		metadata: name: _events
+		data: "config.alloy": _eventsConfig
+	},
+	if parameter.events {
+		apiVersion: "apps/v1"
+		kind:       "Deployment"
+		metadata: name: _events
+		spec: {
+			// One watcher, or every event lands twice.
+			replicas: 1
+			strategy: type: "Recreate"
+			selector: matchLabels: "app.kubernetes.io/name": _events
+			template: {
+				metadata: {
+					labels: "app.kubernetes.io/name": _events
+					// A changed config restarts Alloy.
+					annotations: "loki.addons.oam.dev/config": hex.Encode(sha256.Sum256(_eventsConfig))
+				}
+				spec: {
+					serviceAccountName: _events
+					securityContext: {runAsNonRoot: true, runAsUser: 473, runAsGroup: 473, fsGroup: 473, seccompProfile: type: "RuntimeDefault"}
+					if parameter.imagePullSecrets != _|_ {imagePullSecrets: [for n in parameter.imagePullSecrets {name: n}]}
+					if parameter.priorityClassName != _|_ {priorityClassName: parameter.priorityClassName}
+					containers: [{
+						name:  "alloy"
+						image: [if _registry != "" {"\(_registry)/\(_alloyImage)"}, _alloyImage][0]
+						args: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data", "--server.http.listen-addr=0.0.0.0:12345"]
+						imagePullPolicy: parameter.imagePullPolicy
+						resources: requests: {cpu: "10m", memory: "64Mi"}
+						securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
+						volumeMounts: [{name: "config", mountPath: "/etc/alloy"}, {name: "data", mountPath: "/var/lib/alloy/data"}]
+					}]
+					volumes: [{name: "config", configMap: name: _events}, {name: "data", emptyDir: {}}]
+				}
+			}
+		}
 	},
 ]
 
@@ -186,6 +282,26 @@ _install: {
 	}
 }
 
+_migrate: {
+	topology: "deploy-loki"
+	// The migrations clear what 0.3.2 ran as raw manifests, with no chart.
+	from: major: 0
+	if _migrate.fromEarlier if parameter.chartInstall if !parameter.migration.enabled {
+		_refuse: "upgrading from loki 0.3.2, which ran Loki itself: the chart can't install over it. The logs 0.3.2 kept aren't carried over, and none are collected for the minute the chart's Loki takes to start. Set migration.enabled=true for the addon to delete 0.3.2's Loki and install the chart's, or disable 0.3.2 first and enable this version fresh": true & false
+	}
+	// 0.3.2's clusters placed its agents, and Loki ran on the hub; now they place Loki.
+	if _migrate.fromEarlier if parameter.chartInstall if parameter.clusters != _|_ if !list.Contains(parameter.clusters, "local") {
+		_refuse: "upgrading from loki 0.3.2: clusters now names where Loki runs, not where 0.3.2's agents ran, so \(strings.Join(parameter.clusters, ", ")) would move Loki off the hub. To keep Loki on the hub, add local or leave clusters out, and collect the other clusters' logs with the vector addon's agents": true & false
+	}
+
+	access: [
+		{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["loki"], verbs: ["get", "delete"]},
+		{apiGroups: [""], resources: ["services", "configmaps"], resourceNames: ["loki"], verbs: ["get", "delete"]},
+		// The vector Configs check lists them in every namespace, so it can't name them.
+		{apiGroups: ["vector.oam.dev"], resources: ["configs"], verbs: ["list"]},
+	]
+}
+
 // Addon templates take no errs, so a refusal is a conflict whose path is the message.
 _problems: [
 	if parameter.replicas > 1 if parameter.objectStorage == _|_ {"replicas above 1 need objectStorage: each Loki pod's volume is its own, so a second one on the filesystem would keep half the logs"},
@@ -198,8 +314,20 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}]
-		policies: [for p in _install.policies {p}, {
+		components: [for c in _install.components {c}, for c in _migrate.components {c}]
+		if _migrate.run {
+			workflow: steps: _migrate.steps
+		}
+		policies: [for p in _install.policies {p}, for p in _migrate.policies {p}, {
+			// 0.3.2 applied these components: its namespace, which holds Loki, and the volume that held its logs. Orphan,
+			// not strategy never: a strategy is fixed when a resource is dispatched, so only propagation is read at deletion.
+			type: "garbage-collect"
+			name: "loki-keep-0x"
+			properties: rules: [{
+				selector: componentNames: ["addon-loki-ns", "loki-storage"]
+				propagation: "orphan"
+			}]
+		}, {
 			type: "topology"
 			name: "deploy-loki"
 			properties: clusters: [if parameter.clusters != _|_ {parameter.clusters}, ["local"]][0]

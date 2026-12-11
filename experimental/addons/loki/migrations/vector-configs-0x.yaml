@@ -1,0 +1,3 @@
+kind: guard
+description: Refuses while any vector-controller Config (configs.vector.oam.dev) remains, naming each with its Application, since the upgrade removes vector-controller and its CRD, and every Config with it
+from: {major: 0}

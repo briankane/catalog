@@ -1,0 +1,3 @@
+kind: migration
+description: Deletes 0.3.2's Loki (its Deployment, Service and ConfigMap loki), whose names the chart takes, so the chart installs. The logs 0.3.2 kept aren't carried over, and none are collected until the chart's Loki starts
+from: {major: 0}
