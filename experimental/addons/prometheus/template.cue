@@ -82,6 +82,10 @@ _install: {
 		}
 		grafana: {
 			enabled: *parameter.grafana | _
+			// Ships the data source and dashboards as labelled ConfigMaps even with the chart's Grafana off, so the
+			// grafana addon's sidecars load them.
+			forceDeployDatasources: *true | _
+			forceDeployDashboards:  *true | _
 			_pods
 		}
 		nodeExporter: enabled: *parameter.nodeExporter | _

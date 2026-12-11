@@ -95,7 +95,8 @@ and needs `replicas` of 2 or more.
 keeps those out of reach, and k3s runs them in one process, so turn it off there, or their down alerts fire for good.
 
 Grafana is off by default. `grafana=true` runs the chart's, with its Kubernetes dashboards and this Prometheus as
-its data source.
+its data source. Either way, the addon ships that data source and those dashboards as labelled ConfigMaps, so the
+[grafana addon](/addons/catalog/grafana/), enabled beside it, shows them with nothing to set up.
 
 Already running kube-prometheus-stack, from a `helm install`, your own Argo CD Application or a Flux HelmRelease?
 [Already running prometheus?](/addons/catalog/prometheus/already-running) has what the addon does with it, what it
