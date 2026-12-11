@@ -198,7 +198,7 @@ had `storage`. It leaves, on every installer:
   namespace picks them up again. To let them go:
 
   ```shell
-  kubectl -n monitoring delete pvc -l operator.prometheus.io/name=prometheus-prometheus
+  kubectl -n monitoring delete pvc -l operator.prometheus.io/name=prometheus
   ```
 
 - The namespace. Once nothing else of yours is in it, on each cluster the addon ran on:
