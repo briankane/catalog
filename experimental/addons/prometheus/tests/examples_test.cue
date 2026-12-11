@@ -45,7 +45,7 @@ _alert_rulesPage: yaml.Unmarshal(#"""
 	  namespace: default
 	spec:
 	  components:
-	    - name: orders-alerts
+	    - name: orders-slo
 	      type: prometheus/v1alpha1/alert-rules
 	      properties:
 	        alerts:
@@ -109,18 +109,21 @@ _pod_monitorPage: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
 	metadata:
-	  name: shop
+	  name: billing
 	  namespace: default
 	spec:
 	  components:
-	    - name: billing-worker
-	      type: worker
+	    - name: billing
+	      type: webservice
 	      properties:
 	        image: quay.io/brancz/prometheus-example-app:v0.5.0
+	        ports:
+	          - port: 8080
+	            name: metrics
 	      traits:
 	        - type: prometheus/v1alpha1/pod-monitor
 	          properties:
-	            port: 8080
+	            port: metrics
 	"""#)
 
 _scrape_configPage: yaml.Unmarshal(#"""
@@ -147,11 +150,11 @@ _service_monitorPage: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
 	metadata:
-	  name: shop
+	  name: storefront
 	  namespace: default
 	spec:
 	  components:
-	    - name: orders
+	    - name: catalog
 	      type: webservice
 	      properties:
 	        image: quay.io/brancz/prometheus-example-app:v0.5.0
@@ -203,11 +206,11 @@ _trait: {
 	expect: outputs: monitor: spec: endpoints: [{port: "port-8080", interval: "15s"}]
 }
 
-"the pod-monitor page's worker is scraped on 8080 by number": test.#TraitRender & _trait & {
+"the pod-monitor page's service is scraped on its named port": test.#TraitRender & _trait & {
 	_page: _pod_monitorPage
 	expect: outputs: monitor: spec: {
-		selector: matchLabels: "app.oam.dev/component": "billing-worker"
-		podMetricsEndpoints: [{portNumber: 8080, port?: _|_}]
+		selector: matchLabels: "app.oam.dev/component": "billing"
+		podMetricsEndpoints: [{port: "metrics", portNumber?: _|_}]
 	}
 }
 

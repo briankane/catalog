@@ -17,11 +17,11 @@ port with no `/metrics` behind it is accepted, and shows as down on Prometheus's
 apiVersion: core.oam.dev/v1beta1
 kind: Application
 metadata:
-  name: shop
+  name: storefront
   namespace: default
 spec:
   components:
-    - name: orders
+    - name: catalog
       type: webservice
       properties:
         image: quay.io/brancz/prometheus-example-app:v0.5.0

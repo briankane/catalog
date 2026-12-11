@@ -86,19 +86,19 @@ _am: {
 
 "the status names the namespace and the receiver": test.#ComponentStatus & _am & {
 	parameter: {receivers: [{name: "team-slack", slack: secret: "s"}], route: receiver: "team-slack"}
-	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "alertmanagers", name: "prometheus-alertmanager", namespace: "monitoring", conditions: [{type: "Accepted", status: "True", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
+	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "alertmanagers", name: "prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "True", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
 	expect: {
 		healthy: true
-		message: "Routes its namespace's alerts to team-slack, loaded by Alertmanager monitoring/prometheus-alertmanager"
+		message: "Routes its namespace's alerts to team-slack, loaded by Alertmanager monitoring/prometheus"
 		details: {receiver: "team-slack", receivers: "team-slack"}
 	}
 }
 
 "unhealthy when Alertmanager can't find the Secret's key": test.#ComponentStatus & _am & {
 	parameter: {receivers: [{name: "team-slack", slack: secret: "s"}], route: receiver: "team-slack"}
-	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "alertmanagers", name: "prometheus-alertmanager", namespace: "monitoring", conditions: [{type: "Accepted", status: "False", reason: "InvalidConfiguration", message: "failed to get secret key \"url\" from secret \"s\"", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
+	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "alertmanagers", name: "prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "False", reason: "InvalidConfiguration", message: "failed to get secret key \"url\" from secret \"s\"", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
 	expect: {
 		healthy: false
-		message: "Rejected by Alertmanager monitoring/prometheus-alertmanager: failed to get secret key \"url\" from secret \"s\""
+		message: "Rejected by Alertmanager monitoring/prometheus: failed to get secret key \"url\" from secret \"s\""
 	}
 }

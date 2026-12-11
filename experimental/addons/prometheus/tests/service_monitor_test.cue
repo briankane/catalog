@@ -47,7 +47,7 @@ _sm: {
 	expect: error: =~"path"
 }
 
-_binding: {group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus-prometheus", namespace: "monitoring", conditions: [...]}
+_binding: {group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus", namespace: "monitoring", conditions: [...]}
 _accepted: _binding & {conditions: [{type: "Accepted", status: "True", reason: "Accepted", lastTransitionTime: "2026-12-11T10:00:00Z"}]}
 
 "healthy once a Prometheus takes it, naming it": test.#TraitStatus & _sm & {
@@ -55,8 +55,8 @@ _accepted: _binding & {conditions: [{type: "Accepted", status: "True", reason: "
 	observed: outputs: monitor: status: bindings: [_accepted]
 	expect: {
 		healthy: true
-		message: "Scraped on port port-8080 at /metrics by Prometheus monitoring/prometheus-prometheus"
-		details: {port: "port-8080", path: "/metrics", scrapedBy: "monitoring/prometheus-prometheus"}
+		message: "Scraped on port port-8080 at /metrics by Prometheus monitoring/prometheus"
+		details: {port: "port-8080", path: "/metrics", scrapedBy: "monitoring/prometheus"}
 	}
 }
 
@@ -65,7 +65,7 @@ _accepted: _binding & {conditions: [{type: "Accepted", status: "True", reason: "
 	observed: outputs: monitor: status: bindings: [_binding & {conditions: [{type: "Accepted", lastTransitionTime: "2026-12-11T10:00:00Z", status: "False", reason: "InvalidConfiguration", message: "scrapeTimeout 30s greater than scrapeInterval 10s"}]}]
 	expect: {
 		healthy: false
-		message: "Rejected by Prometheus monitoring/prometheus-prometheus: scrapeTimeout 30s greater than scrapeInterval 10s"
+		message: "Rejected by Prometheus monitoring/prometheus: scrapeTimeout 30s greater than scrapeInterval 10s"
 	}
 }
 

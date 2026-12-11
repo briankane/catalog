@@ -77,19 +77,19 @@ _errorRate: {
 
 "the status counts the rules and names the Prometheus that loaded them": test.#ComponentStatus & _rules & {
 	parameter: {alerts: [_errorRate], records: [{name: "job:x:rate5m", expr: "x"}]}
-	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus-prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "True", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
+	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "True", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
 	expect: {
 		healthy: true
-		message: "1 alerts, 1 recording rules, loaded by Prometheus monitoring/prometheus-prometheus"
+		message: "1 alerts, 1 recording rules, loaded by Prometheus monitoring/prometheus"
 		details: {alerts: "OrdersErrorRate", records: "job:x:rate5m"}
 	}
 }
 
 "unhealthy when Prometheus can't parse a query": test.#ComponentStatus & _rules & {
 	parameter: alerts: [{name: "Down", expr: "up =="}]
-	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus-prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "False", reason: "InvalidConfiguration", message: "group \"orders-alerts\", rule 1, \"Down\": could not parse expression", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
+	observed: output: status: bindings: [{group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "False", reason: "InvalidConfiguration", message: "group \"orders-alerts\", rule 1, \"Down\": could not parse expression", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
 	expect: {
 		healthy: false
-		message: =~"^Rejected by Prometheus monitoring/prometheus-prometheus: group \"orders-alerts\", rule 1, \"Down\": could not parse expression"
+		message: =~"^Rejected by Prometheus monitoring/prometheus: group \"orders-alerts\", rule 1, \"Down\": could not parse expression"
 	}
 }

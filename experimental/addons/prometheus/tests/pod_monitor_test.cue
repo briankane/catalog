@@ -36,10 +36,10 @@ _pm: {
 
 "the status names a port number too": test.#TraitStatus & _pm & {
 	parameter: port: 9090
-	observed: outputs: monitor: status: bindings: [{group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus-prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "True", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
+	observed: outputs: monitor: status: bindings: [{group: "monitoring.coreos.com", resource: "prometheuses", name: "prometheus", namespace: "monitoring", conditions: [{type: "Accepted", status: "True", lastTransitionTime: "2026-12-11T10:00:00Z"}]}]
 	expect: {
 		healthy: true
-		message: "Scraped on port 9090 at /metrics by Prometheus monitoring/prometheus-prometheus"
+		message: "Scraped on port 9090 at /metrics by Prometheus monitoring/prometheus"
 		details: port: "9090"
 	}
 }
