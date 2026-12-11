@@ -4,6 +4,8 @@
 	description: "A Kyverno PolicyException letting this component's objects through the named policies, with the reason recorded and an optional expiry. Kyverno honours it only where the kyverno addon has policyExceptions on."
 	attributes: {
 		appliesToWorkloads: ["*"]
+		// Kyverno checks the component's own objects against the policy on admission, so the exception goes in first.
+		stage: "PreDispatch"
 		status: {
 			customStatus: #"""
 				import "strings"
