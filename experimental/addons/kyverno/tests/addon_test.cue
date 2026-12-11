@@ -62,7 +62,7 @@ _controllers: ["admissionController", "backgroundController", "cleanupController
 	expect: {
 		components: kyverno: {
 			type: "helmchart"
-			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$"] @exact()
+			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$", "kyverno-webhook-owner"] @exact()
 			properties: {
 				chart: {source: "kyverno", repoURL: "https://kyverno.github.io/kyverno", version: "3.10.0"}
 				release: {name: "kyverno", namespace: "kyverno"}
@@ -105,6 +105,7 @@ _controllers: ["admissionController", "backgroundController", "cleanupController
 			policies: [
 				{type: "topology", name: "deploy-kyverno", properties: {clusterLabelSelector: {}, clusters?: _|_}},
 				{name: "kyverno-crds-clean-up", type: "garbage-collect"},
+				{name: "kyverno-webhook-owner-last", type: "garbage-collect", properties: {order: "dependency"} @exact()},
 			] @contains()
 		}
 		plan: scenarios: {"pod-security": false, "kyverno-chart": true}
@@ -364,7 +365,7 @@ for c, a in _pairs {
 	expect: {
 		components: kyverno: {
 			type: "k8s-objects"
-			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$"] @exact()
+			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$", "kyverno-webhook-owner"] @exact()
 			properties: objects: [{
 				kind: "HelmRepository"
 				spec: url: "https://kyverno.github.io/kyverno"
@@ -397,7 +398,7 @@ for c, a in _pairs {
 	parameter: installWith: "argo"
 	expect: {
 		components: kyverno: {
-			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$"] @exact()
+			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$", "kyverno-webhook-owner"] @exact()
 			properties: objects: [{
 				kind: "Application"
 				metadata: name: "kyverno"
@@ -419,7 +420,7 @@ for c, a in _pairs {
 		components: "crate-kyverno": _crateDefs
 		application: spec: {
 			components: [{type: "helmchart" | "task"}] @contains() @not()
-			policies: [{name: "kyverno-crds-clean-up"}] @contains() @not()
+			policies: [{name: "kyverno-crds-clean-up" | "kyverno-webhook-owner-last"}] @contains() @not()
 		}
 		components: "kyverno-crds-access"?:   _|_
 		components: kyverno?:                 _|_
