@@ -81,7 +81,7 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Where backups and WAL go: s3://bucket/path, gs://bucket/path, or an Azure Blob Storage URL, https://<account>.blob.core.windows.net/<container>/path. Each cluster archives under a folder of its own name
+		// +usage=Where backups and WAL go: s3://bucket/path, gs://bucket/path, or an Azure Blob Storage URL, https://ACCOUNT.blob.core.windows.net/CONTAINER/path. Each cluster archives under a folder of its own name
 		// +ui:label=Destination Path
 		// +ui:placeholder=s3://backups/postgres
 		destinationPath: =~"^(s3|gs)://[^/]+|^https://[^/]+/[^/]+"

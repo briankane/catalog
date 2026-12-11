@@ -204,7 +204,7 @@ template: {
 		// +ui:oneOf
 		// +ui:label=Bootstrap
 		bootstrap: *close({initdb: {database: "app", owner: "app"}}) | close({
-			// +usage=Start empty, with one database and the role that owns it. The operator keeps the role's credentials in the Secret <name>-app
+			// +usage=Start empty, with one database and the role that owns it. The operator keeps the role's credentials in a Secret named for the cluster with -app after it
 			// +ui:label=New Database
 			initdb: {
 				// +usage=The database to create. Default: app
@@ -245,7 +245,7 @@ template: {
 			// +ui:label=Server Name
 			serverName?: string
 		}
-		// +usage=Let the postgres superuser sign in over the network, with a password the operator keeps in the Secret <name>-superuser. Off, the superuser has no password
+		// +usage=Let the postgres superuser sign in over the network, with a password the operator keeps in a Secret named for the cluster with -superuser after it. Off, the superuser has no password
 		// +ui:advanced
 		// +ui:label=Superuser Access
 		superuserAccess: *false | bool
