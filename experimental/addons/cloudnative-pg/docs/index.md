@@ -197,8 +197,8 @@ for it, which Prometheus picks up. The addon's own `monitoring` does the same fo
 
 The operator, and the image catalog, install on every cluster the addon runs on, so a cluster component deploys to
 whichever cluster its Application's topology names. A `database` must be in the same namespace, and on the same
-Kubernetes cluster, as the Postgres cluster it goes in. The `connection` source reads the hub unless its `cluster`
-names another.
+Kubernetes cluster, as the Postgres cluster it goes in. The `connection` source reads the hub, so it finds a Postgres
+cluster running there.
 
 ## Disabling
 
