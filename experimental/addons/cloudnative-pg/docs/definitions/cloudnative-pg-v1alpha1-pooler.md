@@ -7,7 +7,8 @@ PgBouncer comes from the addon's image catalog, so it moves with the addon. `poo
 but breaks what lives in a session, such as `SET` and, with some drivers, prepared statements.
 
 Its status gives the pool mode, the instances and the host once the pooler is active, and the operator's reason when
-it isn't.
+it isn't. It reads healthy once PgBouncer is running; whether Postgres is ready behind it is on the cluster
+component's status.
 
 ## Example
 
