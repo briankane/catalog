@@ -4,6 +4,9 @@ a ConfigMap in the app's namespace. `folder` names the Grafana folder to put it 
 `folderRef` names a [`folder`](/addons/catalog/grafana-operator/definitions/grafana-operator-v1alpha1-folder)
 component of the same app.
 
+A dashboard keeps the uid in its JSON, so two components with the same dashboard, such as one grafana.com id in two
+apps, are one dashboard in Grafana, each moving it to its own folder in turn. Give one its own `uid` to keep both.
+
 A dashboard exported for sharing asks for its data sources as inputs, listed in its `__inputs`, such as
 `DS_PROMETHEUS`. `datasources` answers each by the name of a data source in Grafana.
 
@@ -28,7 +31,7 @@ spec:
       type: grafana-operator/v1alpha1/folder
       properties:
         title: Shop
-    - name: node-exporter-full
+    - name: node-exporter
       type: grafana-operator/v1alpha1/dashboard
       properties:
         source:

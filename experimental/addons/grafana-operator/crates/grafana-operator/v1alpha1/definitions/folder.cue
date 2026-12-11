@@ -13,7 +13,7 @@ folder: {
 		status: {
 			healthPolicy: #"""
 				_c: *context.output.status.conditions | []
-				_problems: [for c in _c if c.status == "True" if c.type == "NoMatchingInstance" || c.type == "NoMatchingFolder" || c.type == "InvalidSpec" {c}]
+				_problems: [for c in _c if c.status == "True" if c.type == "NoMatchingInstance" || c.type == "NoMatchingFolder" || c.type == "FolderUIDMismatch" || c.type == "InvalidSpec" {c}]
 				isHealth: len(_problems) == 0 && len([for c in _c if c.type == "FolderSynchronized" && c.status == "True" {c}]) > 0
 				"""#
 			customStatus: #"""
@@ -23,7 +23,7 @@ folder: {
 				_labels: *context.output.spec.instanceSelector.matchLabels | {}
 				_selector: strings.Join([for k, v in _labels {"\(k)=\(v)"}], ",")
 				_none: [for c in _c if c.status == "True" if c.type == "NoMatchingInstance" {c}]
-				_problems: [for c in _c if c.status == "True" if c.type == "NoMatchingFolder" || c.type == "InvalidSpec" {"\(c.type): \(*c.message | c.reason)"}]
+				_problems: [for c in _c if c.status == "True" if c.type == "NoMatchingFolder" || c.type == "FolderUIDMismatch" || c.type == "InvalidSpec" {"\(c.type): \(*c.message | c.reason)"}]
 				_sync: [for c in _c if c.type == "FolderSynchronized" {*c.message | c.reason}]
 				message: [
 					if len(_none) > 0 {"No Grafana matches its instance selector \(_selector): is the grafana addon enabled with operator, or an instance labelled so?"},
