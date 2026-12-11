@@ -46,6 +46,7 @@ _from0x: {
 			}
 		}]
 		application: spec: workflow: steps: [
+			{name: "migrate-record", type: "loki-install-check", properties: check: "record"},
 			{name: "migrate-pre", properties: policies: ["deploy-loki", "loki-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-loki", "loki-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-loki", "loki-migrate-post"]},
