@@ -1,0 +1,4 @@
+kind: migration
+description: Deletes 0.4.4's Grafana Deployment, whose selector the chart changes, so the chart creates it again. Nothing is lost, as 0.4.4 kept Grafana's database on an emptyDir
+from: {major: 0}
+after: rotate-default-password-0x

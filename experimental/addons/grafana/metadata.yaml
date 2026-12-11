@@ -1,0 +1,12 @@
+name: grafana
+version: 1.0.0
+description: Grafana, the dashboards for your metrics and logs, from the Grafana community chart. It loads dashboards and data sources other addons ship as ConfigMaps, links itself in VelaUX, and with the grafana-operator addon lets applications ship their own.
+icon: https://raw.githubusercontent.com/grafana/grafana/main/public/img/grafana_icon.svg
+url: https://grafana.com
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
