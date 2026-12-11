@@ -252,7 +252,7 @@ _catalog: {
 "refuses the system images, which carry the in-tree Barman Cloud": test.#AddonRender & {
 	addon: ".."
 	parameter: postgresImages: "system"
-	expect: error:             =~"system"
+	expect: error:             =~"parameter postgresImages: conflicting values"
 }
 
 "resources reach the operator and the plugin": test.#AddonRender & {
