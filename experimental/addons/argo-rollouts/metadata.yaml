@@ -1,0 +1,12 @@
+name: argo-rollouts
+version: 1.0.0
+description: Argo Rollouts takes a webservice from one version to the next a step at a time, as a canary or blue-green, checking each step against metrics and moving traffic through the Gateway API, so a bad release stops before it reaches everyone.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/argo/icon/color/argo-icon-color.svg
+url: https://github.com/argoproj/argo-helm
+
+tags:
+  - Graduated
+  - Continuous Integration & Delivery
+
+system:
+  vela: ">=1.12.0"
