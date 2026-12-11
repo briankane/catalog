@@ -41,3 +41,15 @@ _folder: {
 		message: "NoMatchingFolder: parent folder teams not found"
 	}
 }
+
+"unhealthy when it took over a folder Grafana already had, as its children can't follow it": test.#ComponentStatus & _folder & {
+	parameter: title: "Shop"
+	observed: output: status: conditions: [
+		{type: "FolderSynchronized", status: "True", reason: "ApplySuccessful", message: "Folder was successfully applied to 1 instances", lastTransitionTime: "2026-12-11T10:00:00Z"},
+		{type: "FolderUIDMismatch", status: "True", reason: "FolderUIDInferred", message: "UID was inferred for 1 out of 1 instances: \n- o11y-system/grafana: inferred 993af6f3", lastTransitionTime: "2026-12-11T10:00:00Z"},
+	]
+	expect: {
+		healthy: false
+		message: =~"^FolderUIDMismatch: UID was inferred for 1 out of 1 instances"
+	}
+}

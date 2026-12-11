@@ -5,7 +5,7 @@ the component in its `folderRef`.
 
 ## Example
 
-A team folder with a folder for one service inside it:
+A folder for the teams, with one for the orders service inside it:
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -15,13 +15,13 @@ metadata:
   namespace: default
 spec:
   components:
-    - name: shop
+    - name: teams
       type: grafana-operator/v1alpha1/folder
       properties:
-        title: Shop
+        title: Teams
     - name: shop-orders
       type: grafana-operator/v1alpha1/folder
       properties:
         title: Orders
-        parent: shop
+        parent: teams
 ```

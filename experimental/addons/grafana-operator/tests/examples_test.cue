@@ -33,7 +33,7 @@ _dashboard0: yaml.Unmarshal(#"""
 	      type: grafana-operator/v1alpha1/folder
 	      properties:
 	        title: Shop
-	    - name: node-exporter-full
+	    - name: node-exporter
 	      type: grafana-operator/v1alpha1/dashboard
 	      properties:
 	        source:
@@ -120,15 +120,15 @@ _folder0: yaml.Unmarshal(#"""
 	  namespace: default
 	spec:
 	  components:
-	    - name: shop
+	    - name: teams
 	      type: grafana-operator/v1alpha1/folder
 	      properties:
-	        title: Shop
+	        title: Teams
 	    - name: shop-orders
 	      type: grafana-operator/v1alpha1/folder
 	      properties:
 	        title: Orders
-	        parent: shop
+	        parent: teams
 	"""#)
 
 _instance0: yaml.Unmarshal(#"""
@@ -149,7 +149,7 @@ _instance0: yaml.Unmarshal(#"""
 	          apiKey:
 	            secretRef:
 	              name: grafana-cloud
-	    - name: node-exporter-full
+	    - name: cloud-node-exporter
 	      type: grafana-operator/v1alpha1/dashboard
 	      properties:
 	        source:
@@ -214,10 +214,10 @@ _comp: {
 	}
 }
 
-"the folder page nests Orders in Shop": test.#ComponentRender & _comp & {
+"the folder page nests Orders in Teams": test.#ComponentRender & _comp & {
 	_page: _folder0
 	_i:    1
-	expect: output: spec: {title: "Orders", parentFolderRef: "shop"}
+	expect: output: spec: {title: "Orders", parentFolderRef: "teams"}
 }
 
 "the instance page registers Grafana Cloud by token": test.#ComponentRender & _comp & {

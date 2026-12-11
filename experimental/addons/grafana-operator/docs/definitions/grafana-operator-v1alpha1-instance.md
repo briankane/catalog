@@ -28,7 +28,7 @@ spec:
           apiKey:
             secretRef:
               name: grafana-cloud
-    - name: node-exporter-full
+    - name: cloud-node-exporter
       type: grafana-operator/v1alpha1/dashboard
       properties:
         source:
