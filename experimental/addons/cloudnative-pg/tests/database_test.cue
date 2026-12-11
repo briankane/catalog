@@ -52,8 +52,8 @@ _db: {
 			name:                  "orders"
 			owner:                 "orders_owner"
 			databaseReclaimPolicy: "delete"
-			extensions: [{name: "pg_trgm", ensure: "present"} @exact(), {name: "vector", version: "0.8.0", ensure: "present"} @exact()] @exact()
-			schemas: [{name: "billing", owner: "orders_owner", ensure: "present"} @exact()] @exact()
+			extensions: [{name: "pg_trgm", ensure: "present", version?: _|_}, {name: "vector", version: "0.8.0", ensure: "present"}] @exact()
+			schemas: [{name: "billing", owner: "orders_owner", ensure: "present"}] @exact()
 		}
 		outputs: owner: spec: {
 			name:                      "orders_owner"

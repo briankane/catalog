@@ -37,16 +37,20 @@ _store: {
 		destinationPath: "s3://backups/shop"
 		credentials: s3: {secret: "bucket-shop", accessKeyId: "accessKey", secretAccessKey: "secretKey", region: "region"}
 	}
-	expect: output: spec: configuration: s3Credentials: {
-		accessKeyId: {name: "bucket-shop", key: "accessKey"}
-		secretAccessKey: {name: "bucket-shop", key: "secretKey"}
-		region: {name: "bucket-shop", key: "region"}
-	} @exact()
+	expect: output: spec: configuration: {
+		s3Credentials: {
+			accessKeyId: {name: "bucket-shop", key: "accessKey"}
+			secretAccessKey: {name: "bucket-shop", key: "secretKey"}
+			region: {name: "bucket-shop", key: "region"}
+		} @exact()
+	}
 }
 
 "iamRole takes credentials from the pod's identity": test.#ComponentRender & _store & {
 	parameter: {destinationPath: "s3://backups/shop", credentials: iamRole: true}
-	expect: output: spec: configuration: s3Credentials: {inheritFromIAMRole: true} @exact()
+	expect: output: spec: configuration: {
+		s3Credentials: {inheritFromIAMRole: true} @exact()
+	}
 }
 
 "azure takes a connection string from a Secret": test.#ComponentRender & _store & {
@@ -59,12 +63,16 @@ _store: {
 
 "google takes a service account key from a Secret": test.#ComponentRender & _store & {
 	parameter: {destinationPath: "gs://backups/shop", credentials: google: secret: "gcs-backup"}
-	expect: output: spec: configuration: googleCredentials: {applicationCredentials: {name: "gcs-backup", key: "credentials.json"} @exact()} @exact()
+	expect: output: spec: configuration: {
+		googleCredentials: {applicationCredentials: {name: "gcs-backup", key: "credentials.json"} @exact()} @exact()
+	}
 }
 
 "google workload identity takes no Secret": test.#ComponentRender & _store & {
 	parameter: {destinationPath: "gs://backups/shop", credentials: googleWorkloadIdentity: true}
-	expect: output: spec: configuration: googleCredentials: {gkeEnvironment: true} @exact()
+	expect: output: spec: configuration: {
+		googleCredentials: {gkeEnvironment: true} @exact()
+	}
 }
 
 "retention, compression and a CA": test.#ComponentRender & _store & {
