@@ -91,7 +91,11 @@ _selectorsOpen: {
 						podDisruptionBudget: enabled: false
 						alertmanagerSpec: replicas?: _|_
 					}
-					grafana: enabled:          false
+					grafana: {
+						enabled:                false
+						forceDeployDatasources: true
+						forceDeployDashboards:  true
+					}
 					nodeExporter: enabled:     true
 					kubeStateMetrics: enabled: true
 					kubeEtcd: enabled:              true
@@ -217,6 +221,12 @@ _selectorsOpen: {
 	addon: ".."
 	parameter: {alertmanager: false, grafana: true}
 	expect: components: prometheus: properties: values: {alertmanager: enabled: false, grafana: enabled: true}
+}
+
+"grafana's dashboards and data source can be turned off": test.#AddonRender & {
+	addon: ".."
+	parameter: values: grafana: {forceDeployDatasources: false, forceDeployDashboards: false}
+	expect: components: prometheus: properties: values: grafana: {enabled: false, forceDeployDatasources: false, forceDeployDashboards: false}
 }
 
 "nodeExporter and kubeStateMetrics off": test.#AddonRender & {
