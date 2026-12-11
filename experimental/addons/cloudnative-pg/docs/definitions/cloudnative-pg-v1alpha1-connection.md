@@ -5,8 +5,7 @@ app takes that from the Secret, by name.
 
 Reading it from the cluster, rather than writing the host by hand, stops the Application before it deploys when the
 cluster isn't there, or is in another namespace than `namespace` says. A read is cached for a minute, and a failed
-read serves the last good one. Sources read the hub unless `cluster` names another Kubernetes cluster; the hosts it
-gives resolve on the cluster the Postgres runs on. Reading a source needs the Application's
+read serves the last good one. Sources read the hub, so the Postgres cluster must run there. Reading a source needs the Application's
 `app.oam.dev/cel-expressions` annotation.
 
 ## Example

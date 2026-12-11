@@ -181,7 +181,6 @@ _observed: {
 			{type: "Ready", status: _ready, reason: "ClusterIsReady", message: "Cluster is Ready", lastTransitionTime: "2026-12-11T10:00:00Z"},
 			if _archiving != "" {type: "ContinuousArchiving", status: _archiving, reason: "ContinuousArchivingFailing", message: "unexpected failure invoking barman-cloud-wal-archive: exit status 4", lastTransitionTime: "2026-12-11T10:00:00Z"},
 		]
-		if _archiving == "True" {lastSuccessfulBackup: "2026-12-11T09:00:00Z"}
 	}
 }
 
@@ -225,12 +224,12 @@ _observed: {
 	}
 }
 
-"the last backup shows once archiving works": test.#ComponentStatus & _cluster & {
+"healthy while archiving works, naming the store; its backups are on the store's status": test.#ComponentStatus & _cluster & {
 	parameter: backup: objectStore: "s3-store"
 	observed: _observed & {_archiving: "True"}
 	expect: {
 		healthy: true
-		details: lastBackup: "2026-12-11T09:00:00Z"
+		details: {objectStore: "s3-store", lastBackup?: _|_}
 	}
 }
 
