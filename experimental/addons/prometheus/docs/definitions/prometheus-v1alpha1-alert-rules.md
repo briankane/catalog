@@ -19,7 +19,7 @@ metadata:
   namespace: default
 spec:
   components:
-    - name: orders-alerts
+    - name: orders-slo
       type: prometheus/v1alpha1/alert-rules
       properties:
         alerts:

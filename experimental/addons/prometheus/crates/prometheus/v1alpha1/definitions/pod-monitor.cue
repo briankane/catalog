@@ -67,7 +67,7 @@ template: {
 	}
 
 	parameter: {
-		// +usage=The container port to scrape: its name, or its number
+		// +usage=The container port to scrape, by its name or its number. The container must declare it, as a webservice's ports do: a worker declares none, so isn't scraped
 		// +ui:label=Port
 		// +ui:placeholder=metrics or 9090
 		port: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | int & >=1 & <=65535
