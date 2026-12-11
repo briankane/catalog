@@ -206,6 +206,7 @@ cluster running there.
 vela addon disable cloudnative-pg
 ```
 
+It's refused while Applications use the addon's definitions; `--force` disables it anyway.
 Disabling uninstalls the operator, and the plugin with backups on. The Postgres clusters keep running, and serving,
 with no one to fail them over or change them until the operator is back. It leaves, on every installer:
 
