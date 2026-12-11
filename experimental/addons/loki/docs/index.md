@@ -105,6 +105,8 @@ vela addon enable loki objectStorage.endpoint=http://shared-s3.storage:8333 obje
 On AWS, leave `endpoint` out and set `region`; without `secretRef`, Loki uses its pod's own identity (IAM roles for
 service accounts). Credentials only ever come from a Secret by reference, never as a parameter.
 
+Each replica runs on a node of its own, so `replicas=3` needs three nodes.
+
 `caches=true` adds Loki's memcached caches for chunks and query results. They help with a bucket, and need a few GiB of
 memory.
 
