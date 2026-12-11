@@ -180,8 +180,9 @@ writes with nothing behind it. It leaves, on every installer:
   kubectl get crd -o name | grep -E 'kyverno\.io|wgpolicyk8s\.io' | xargs kubectl delete
   ```
 
-- The webhook configurations for Kyverno's own kinds: exceptions, cleanup policies, global context entries and the
-  cleanup TTL label. They only cover those kinds, so they get in the way of nothing but writing them. To remove them:
+- On the vela installer, the webhook configurations for Kyverno's own kinds: exceptions, cleanup policies, global
+  context entries and the cleanup TTL label. They only cover those kinds, so they get in the way of nothing but
+  writing them. Flux and Argo CD stop Kyverno while it can still remove them, so it does. To remove them:
 
   ```shell
   kubectl delete validatingwebhookconfiguration,mutatingwebhookconfiguration -l webhook.kyverno.io/managed-by=kyverno
