@@ -3,7 +3,8 @@ import "vela/test"
 _ro: {
 	definition: "../crates/argo-rollouts/v1alpha1/definitions/rollout"
 	context: {name: "shop", namespace: "prod", appName: "shop"}
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "shop"}
+	// As webservice renders it: KubeVela names the Deployment after rendering.
+	workload: {apiVersion: "apps/v1", kind: "Deployment", spec: template: metadata: labels: "app.oam.dev/component": "shop"}
 }
 
 _ref: {apiVersion: "apps/v1", kind: "Deployment", name: "shop", scaleDown: "progressively"}

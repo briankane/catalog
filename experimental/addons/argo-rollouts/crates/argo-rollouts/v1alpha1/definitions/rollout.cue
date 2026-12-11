@@ -103,7 +103,7 @@ template: {
 				workloadRef: {
 					apiVersion: "apps/v1"
 					kind:       "Deployment"
-					name:       context.output.metadata.name
+					name:       context.name
 					scaleDown:  parameter.scaleDown
 				}
 				if parameter.progressDeadlineSeconds != _|_ {progressDeadlineSeconds: parameter.progressDeadlineSeconds}
