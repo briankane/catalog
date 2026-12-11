@@ -39,7 +39,7 @@ cluster: {
 				secret: *$initdb.secret.name | "\($n)-app"
 				if context.output.status.currentPrimary != _|_ {primary: context.output.status.currentPrimary}
 				if context.output.status.image != _|_ {image: context.output.status.image}
-				if context.output.status.lastSuccessfulBackup != _|_ {lastBackup: context.output.status.lastSuccessfulBackup}
+				for p in *context.output.spec.plugins | [] if p.isWALArchiver != _|_ if p.isWALArchiver {objectStore: p.parameters.barmanObjectName}
 				"""#
 		}
 	}

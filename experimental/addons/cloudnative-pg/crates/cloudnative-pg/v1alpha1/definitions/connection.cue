@@ -35,17 +35,12 @@ template: {
 		// +usage=Its namespace. Default: the Application's
 		// +ui:label=Namespace
 		namespace?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-		// +usage=The Kubernetes cluster it runs on, read through the cluster gateway. Default: the hub. The hosts it gives resolve only on that cluster
-		// +ui:advanced
-		// +ui:label=Kubernetes Cluster
-		// +ui:type=ClusterSelect
-		cluster: *"" | string
 	}
 
 	_ns: *parameter.namespace | context.namespace
 	_get: kube.#Get & {
+		// Sources read the hub: the controller's source reads don't route to other clusters.
 		$params: {
-			cluster: parameter.cluster
 			resource: {
 				apiVersion: "postgresql.cnpg.io/v1"
 				kind:       "Cluster"

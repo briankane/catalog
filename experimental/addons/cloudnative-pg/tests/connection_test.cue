@@ -47,7 +47,7 @@ _pg: {
 			ready:     true
 			primary:   "orders-db-1"
 		} @exact()
-		calls: "vela/kube": "#Get": [{$params: {cluster: "", resource: {kind: "Cluster", metadata: {name: "orders-db", namespace: "shop"}}}}]
+		calls: "vela/kube": "#Get": [{$params: {resource: {kind: "Cluster", metadata: {name: "orders-db", namespace: "shop"}}}}]
 	}
 }
 
