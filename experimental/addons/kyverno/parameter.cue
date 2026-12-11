@@ -31,11 +31,11 @@ parameter: {
 		enabled: *false | bool
 		// +usage=baseline stops the known privilege escalations; restricted adds the hardening Kubernetes advises for every Pod
 		// +ui:label=Level
-		// +ui:showWhen=podSecurity.enabled
+		// +ui:showWhen=enabled
 		level: *"baseline" | "restricted"
 		// +usage=Audit reports a Pod that breaks a control and lets it run; Enforce refuses it
 		// +ui:label=Action
-		// +ui:showWhen=podSecurity.enabled
+		// +ui:showWhen=enabled
 		action: *"Audit" | "Enforce"
 	}
 	// +usage=Let PolicyExceptions exempt objects from policies, as the kyverno/v1alpha1/policy-exception trait writes them. Off by default: whoever can write a PolicyException can then switch a policy off for what it matches
