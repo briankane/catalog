@@ -57,7 +57,7 @@ parameter: {
 			secretAccessKeyKey: *"secretKey" | =~"^[-._a-zA-Z0-9]+$"
 		}
 	}
-	// +usage=How many Loki pods. More than one needs objectStorage; at three or more each write goes to three of them, so one can go without losing anything. Default: 1
+	// +usage=How many Loki pods. More than one needs objectStorage; at three or more each write goes to three of them, so one can go without losing anything. Each runs on a node of its own. Default: 1
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
 	// +usage=How long Loki keeps logs
