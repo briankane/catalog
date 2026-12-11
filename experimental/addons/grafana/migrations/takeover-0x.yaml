@@ -1,0 +1,3 @@
+kind: migration
+description: Stamps Helm's ownership on 0.4.4's Service and ServiceAccount, so the chart adopts them in place and Grafana keeps its address
+from: {major: 0}

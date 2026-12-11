@@ -1,0 +1,4 @@
+kind: migration
+phase: post
+description: Deletes grafana.grafana-vela, the copy of the admin's password 0.4.4's VelaUX Config left beside Grafana through vela-prism, which nothing reads. With another configName, delete its copy, grafana and a dot before the name, yourself
+from: {major: 0}

@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 0.4.4 while Grafana's Deployment is still the 0.4.4 addon's, as 0.4.4 installed no chart to read a version from
