@@ -214,11 +214,13 @@ experiments, and their pods, under the Rollout.
 vela addon disable argo-rollouts
 ```
 
-Disabling uninstalls the controller and the dashboard. With the controller gone, nothing moves a Rollout on, and the
-pods keep running as they were. It leaves, on every installer:
+Disabling is refused while an Application still uses one of the addon's definitions: take the `rollout` trait off
+first (see [Taking the trait off](#taking-the-trait-off)). `--force` disables it anyway; the controller goes, nothing
+moves a Rollout on, and its pods keep running as they were.
 
-- The CRDs, and every Rollout, AnalysisTemplate and AnalysisRun in them. Take the `rollout` trait off every app first
-  (see [Taking the trait off](#taking-the-trait-off)), then, once nothing uses them:
+Disabling uninstalls the controller and the dashboard. It leaves, on every installer:
+
+- The CRDs, and every Rollout, AnalysisTemplate and AnalysisRun in them. To remove them, once nothing uses them:
 
   ```shell
   kubectl get crd -o name | grep argoproj.io | grep -E 'rollouts|analysis|experiments' | xargs kubectl delete
