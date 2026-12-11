@@ -1,0 +1,3 @@
+kind: guard
+description: Refuses while an object under the chart's names in Loki's namespace (the Deployment, Service or ConfigMap loki) isn't the 0.3.2 addon's, naming each, since clearing it would delete someone else's
+from: {major: 0}
