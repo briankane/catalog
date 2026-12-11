@@ -133,6 +133,7 @@ _catalog: {
 			properties: {
 				chart: {source: "plugin-barman-cloud", repoURL: "https://cloudnative-pg.io/charts", version: "0.9.0"}
 				release: {name: "plugin-barman-cloud", namespace: "cnpg-system"}
+				healthStatus: [{resource: {kind: "Deployment", name: "plugin-barman-cloud"}}]
 				values: {
 					replicaCount:      1
 					image?:            _|_
