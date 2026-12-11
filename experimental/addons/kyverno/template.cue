@@ -119,10 +119,10 @@ _install: {
 }
 
 // Kyverno makes a ClusterRole named *:webhook, labelled app.kubernetes.io/component: kyverno, the owner of its
-// resource, policy and verify webhook configurations. Deleting it on disable deletes them, which nothing else does on
-// the vela installer: KubeVela removes the chart's objects without running its pre-delete hooks, and Kyverno can't
-// remove them itself once its own access has gone with the rest. Left behind, they refuse every write a policy on
-// Fail covered.
+// resource, policy and verify webhook configurations, so deleting it deletes them. Nothing else does on the vela
+// installer, which removes the chart's objects without its pre-delete hooks, and Kyverno can't once its own access has
+// gone. Left behind, they refuse every write a policy on Fail covered. The chart waits for it, so that on disable it
+// goes last: a Kyverno still running when it goes writes the webhook configurations again, with no owner.
 _webhookOwner: {
 	name: "kyverno-webhook-owner"
 	type: "k8s-objects"
@@ -141,8 +141,23 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, if parameter.chartInstall {_webhookOwner}]
-		policies: [for p in _install.policies {p}, {
+		components: [
+			if parameter.chartInstall {_webhookOwner},
+			for c in _install.components {
+				[
+					if c.name == _install.name {
+						{for k, v in c if k != "dependsOn" {(k): v}}
+						dependsOn: [if c.dependsOn != _|_ for d in c.dependsOn {d}, _webhookOwner.name]
+					},
+					c,
+				][0]
+			},
+		]
+		policies: [for p in _install.policies {p}, if parameter.chartInstall {
+			name: "kyverno-webhook-owner-last"
+			type: "garbage-collect"
+			properties: order: "dependency"
+		}, {
 			type: "topology"
 			name: "deploy-kyverno"
 			properties: {
