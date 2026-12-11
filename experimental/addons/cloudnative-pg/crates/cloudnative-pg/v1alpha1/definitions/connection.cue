@@ -52,6 +52,8 @@ template: {
 	_s: *_get.$returns.status | {}
 	// A cluster restored from backups gets the app database and owner, unless it had them already.
 	_initdb: *_spec.bootstrap.initdb | {}
+	// Picked from a list: a default naming another output field (`*_initdb.owner | database`) resolves to null.
+	_database: [if _initdb.database != _|_ {_initdb.database}, "app"][0]
 
 	output: {
 		name:      parameter.name
@@ -59,9 +61,9 @@ template: {
 		host:      "\(parameter.name)-rw.\(_ns).svc"
 		readHost:  "\(parameter.name)-ro.\(_ns).svc"
 		port:      5432
-		database:  *_initdb.database | "app"
-		owner:     *_initdb.owner | database
-		secret:    *_initdb.secret.name | "\(parameter.name)-app"
+		database:  _database
+		owner: [if _initdb.owner != _|_ {_initdb.owner}, _database][0]
+		secret: *_initdb.secret.name | "\(parameter.name)-app"
 		version: [if _s.pgDataImageInfo.majorVersion != _|_ {_s.pgDataImageInfo.majorVersion}, if _spec.imageCatalogRef.major != _|_ {_spec.imageCatalogRef.major}, 0][0]
 		ready: len([for c in *_s.conditions | [] if c.type == "Ready" && c.status == "True" {c}]) > 0
 		primary: *_s.currentPrimary | ""

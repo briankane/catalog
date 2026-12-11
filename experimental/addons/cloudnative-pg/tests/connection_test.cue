@@ -89,3 +89,15 @@ _pg: {
 	}]
 	expect: output: {database: "app", owner: "app", secret: "orders-db-app"}
 }
+
+"a cluster as the operator stores it, its database and owner both set": test.#SourceExec & _conn & {
+	parameter: name: "orders-db"
+	resources: [(_pg & {_initdb: {database: "orders", owner: "orders", encoding: "UTF8", localeCType: "C", localeCollate: "C"}}).out]
+	expect: output: {database: "orders", owner: "orders", secret: "orders-db-app"}
+}
+
+"an owner left out is the database's": test.#SourceExec & _conn & {
+	parameter: name: "orders-db"
+	resources: [(_pg & {_initdb: {database: "orders"}}).out]
+	expect: output: {database: "orders", owner: "orders"}
+}
