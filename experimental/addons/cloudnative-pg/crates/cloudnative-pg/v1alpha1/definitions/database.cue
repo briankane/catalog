@@ -103,7 +103,7 @@ template: {
 		// +usage=The database's name. Default: the component's name, with hyphens as underscores
 		// +ui:label=Name
 		name?: =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-		// +usage=The role that owns the database, which the app connects as. CloudNativePG generates its password into the Secret <component>-owner-password, with username, password and pgpass keys
+		// +usage=The role that owns the database, which the app connects as. CloudNativePG generates its password into a Secret named for the component with -owner-password after it, with username, password and pgpass keys
 		// +ui:label=Owner
 		owner?: {
 			// +usage=The role's name. Default: the database's name
