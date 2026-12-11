@@ -1,0 +1,12 @@
+name: loki
+version: 1.0.0
+description: Grafana Loki stores every cluster's logs, sent by the vector addon's agents, keeps them for as long as each namespace needs, and serves them to the grafana addon and LogQL alert rules.
+icon: https://grafana.com/static/img/logos/logo-loki.svg
+url: https://grafana-community.github.io/helm-charts
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
