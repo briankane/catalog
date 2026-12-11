@@ -1,0 +1,12 @@
+name: grafana-operator
+version: 1.0.0
+description: grafana-operator keeps Grafana dashboards, data sources and folders as Kubernetes objects, so an app ships its own beside its workloads, in the grafana addon's Grafana or any other you point it at.
+icon: https://raw.githubusercontent.com/grafana/grafana/main/public/img/grafana_icon.svg
+url: https://grafana.github.io/grafana-operator/
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
