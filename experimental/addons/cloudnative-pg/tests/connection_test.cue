@@ -8,10 +8,10 @@ _conn: {
 
 // _pg is a Cluster another Application made, as the operator reports it.
 _pg: {
-	_name:   *"orders-db" | string
-	_ns:     *"shop" | string
+	_name: *"orders-db" | string
+	_ns:   *"shop" | string
 	_initdb: *{database: "app", owner: "app"} | {...}
-	_ready:  *"True" | string
+	_ready: *"True" | string
 	out: {
 		apiVersion: "postgresql.cnpg.io/v1"
 		kind:       "Cluster"
@@ -19,7 +19,7 @@ _pg: {
 		spec: {
 			instances: 3
 			imageCatalogRef: {apiGroup: "postgresql.cnpg.io", kind: "ClusterImageCatalog", name: "cloudnative-pg", major: 18}
-			storage: size: "10Gi"
+			storage: size:     "10Gi"
 			bootstrap: initdb: _initdb
 		}
 		status: {

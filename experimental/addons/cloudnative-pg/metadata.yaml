@@ -1,0 +1,12 @@
+name: cloudnative-pg
+version: 1.0.0
+description: CloudNativePG runs PostgreSQL on Kubernetes, with streaming replicas, failover, connection pooling and backups to object storage, from Postgres clusters, databases and poolers written beside the apps that use them.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/cloudnativepg/icon/color/cloudnativepg-icon-color.svg
+url: https://cloudnative-pg.io
+
+tags:
+  - Incubating
+  - Database
+
+system:
+  vela: ">=1.12.0"
