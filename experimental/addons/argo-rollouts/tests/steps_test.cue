@@ -49,13 +49,14 @@ _jobName: {
 
 _cliJob: {
 	_verb: string
+	let V = _verb
 	_from: *"1" | string
 	_status: {...}
 	out: {
 		apiVersion: "batch/v1"
 		kind:       "Job"
 		metadata: {
-			name: (_jobName & {"_verb": _verb}).out
+			name: (_jobName & {_verb: V}).out
 			namespace: "prod"
 			annotations: "rollouts.oam.dev/from-step": _from
 		}
@@ -163,7 +164,7 @@ _failed: {failed: 3}
 	expect: {
 		phase:   "running"
 		message: "Waiting for Rollout shop to pause before promoting it: more replicas need to be updated"
-		resources: [{apiVersion: "batch/v1", kind: "Job", metadata: name: _promoteJob, spec?: _|_}]
+		calls: "vela/kube": "#Apply"?: _|_
 	}
 }
 
@@ -173,7 +174,7 @@ _failed: {failed: 3}
 	expect: {
 		phase:   "succeeded"
 		message: "Rollout shop is healthy: nothing to promote"
-		resources: [{apiVersion: "batch/v1", kind: "Job", metadata: name: _promoteJob, spec?: _|_}]
+		calls: "vela/kube": "#Apply"?: _|_
 	}
 }
 
@@ -244,7 +245,7 @@ _failed: {failed: 3}
 
 "promote: refuses a component name that can't name a Rollout": test.#WorkflowStepExec & _promote & {
 	parameter: component: "Shop_1"
-	expect: error:        =~"Shop_1"
+	expect: {phase: "failed", message: =~"Shop_1"}
 }
 
 // abort

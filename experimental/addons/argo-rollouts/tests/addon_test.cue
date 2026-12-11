@@ -413,3 +413,21 @@ _plugin: "ghcr.io/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi"
 	facts: {vela: "v1.12.0", kubernetes: "v1.31.4"}
 	expect: plan: scenarios: "argo-rollouts-chart": false
 }
+
+"the rollout trait goes on Deployments, and refuses beside a trait setting the Deployment's replicas": test.#AddonRender & {
+	addon: ".."
+	expect: components: "crate-argo-rollouts": properties: objects: [{
+		spec: components: [{
+			properties: {
+				objects: [{
+					kind: "TraitDefinition"
+					metadata: name: "argo-rollouts-v1alpha1-rollout"
+					spec: {
+						appliesToWorkloads: ["deployments.apps"]
+						conflictsWith: ["scaler", "hpa", "cpuscaler", "keda-v1alpha1-autoscaler", "keda-v1alpha1-http-autoscaler", "keda-auto-scaler"]
+					}
+				}] @contains()
+			}
+		}]
+	}]
+}

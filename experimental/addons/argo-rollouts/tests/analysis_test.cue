@@ -12,7 +12,7 @@ _analysis: {
 }
 
 _metric: {
-	name:             "success-rate"
+	name:             *"success-rate" | string
 	interval:         "1m"
 	count:            3
 	successCondition: "result[0] >= 0.95"
@@ -78,7 +78,8 @@ _run: {
 	parameter: {template: "success-rate", args: [{name: "service", value: "shop"}, {name: "threshold", secret: {name: "slo", key: "threshold"}}]}
 	resources: [_template]
 	expect: resources: [{
-		kind: "AnalysisRun"
+		apiVersion: "argoproj.io/v1alpha1"
+		kind:       "AnalysisRun"
 		metadata: name: _runName
 		spec: args: [_, {name: "threshold", value?: _|_, valueFrom: secretKeyRef: {name: "slo", key: "threshold"}}, _]
 	}]
@@ -96,7 +97,7 @@ _run: {
 	expect: {
 		phase: "running"
 		calls: "vela/kube": "#Read": [{$params: value: {kind: "ClusterAnalysisTemplate", metadata: {name: "error-budget", namespace?: _|_}}}, ...]
-		resources: [{kind: "AnalysisRun", metadata: name: =~"^error-budget-[0-9a-f]{10}$", spec: metrics: [{name: "error-budget"}]}]
+		resources: [{apiVersion: "argoproj.io/v1alpha1", kind: "AnalysisRun", metadata: name: "error-budget-\(strings.SliceRunes(hex.Encode(sha256.Sum256("prod/error-budget/test-step-id")), 0, 10))", spec: metrics: [{name: "error-budget"}]}]
 	}
 }
 
@@ -137,5 +138,6 @@ _run: {
 
 "refuses an argument with both a value and a Secret": test.#WorkflowStepExec & _analysis & {
 	parameter: {template: "success-rate", args: [{name: "service", value: "shop", secret: {name: "s", key: "k"}}]}
-	expect: error: =~"args"
+	resources: [_template]
+	expect: {phase: "failed", message: =~"args service: give a value or a secret, not both"}
 }
