@@ -20,7 +20,7 @@ parameter: {
 	// +usage=Replicas of each of Kyverno's four controllers. Above one, the chart adds a PodDisruptionBudget for each, so draining a node never takes them all. Kyverno advises 3 in production: while none runs, every write a policy on Fail covers is refused
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
-	// +usage=Namespaces Kyverno never checks, on top of kube-system and its own. Default: vela-system, so a policy can't stop KubeVela or an addon from running. A policy with Native Admission set is checked by the API server itself, which this list doesn't reach
+	// +usage=Namespaces Kyverno never checks, on top of kube-system and its own. Default: vela-system, so a policy can't stop KubeVela or an addon from running; with vela-system listed, KubeVela's ResourceTrackers, which belong to no namespace, are left alone too. A policy with Native Admission set is checked by the API server itself, which this list doesn't reach
 	// +ui:label=Exclude Namespaces
 	excludeNamespaces: *["vela-system"] | [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]
 	// +usage=Install Kyverno's Pod Security Standards policies, from its kyverno-policies chart: one ValidatingPolicy per control of the level, on every Pod outside the excluded namespaces
