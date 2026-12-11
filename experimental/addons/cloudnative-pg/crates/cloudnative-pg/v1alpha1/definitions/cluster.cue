@@ -49,6 +49,8 @@ template: {
 	// The Barman Cloud Plugin, which archives WAL and takes backups to an ObjectStore.
 	let Plugin = "barman-cloud.cloudnative-pg.io"
 	let Recovery = parameter.bootstrap.recovery
+	// Without a bootstrap, a new cluster with the app database and owner.
+	let Initdb = *parameter.bootstrap.initdb | {database: "app", owner: "app"}
 
 	output: {
 		apiVersion: "postgresql.cnpg.io/v1"
@@ -78,11 +80,11 @@ template: {
 			enableSuperuserAccess: parameter.superuserAccess
 			// A budget over a single instance blocks every node drain.
 			enablePDB: *parameter.podDisruptionBudget | parameter.instances > 1
-			if parameter.bootstrap.initdb != _|_ {
+			if Recovery == _|_ {
 				bootstrap: initdb: {
-					database: parameter.bootstrap.initdb.database
-					owner:    parameter.bootstrap.initdb.owner
-					if parameter.bootstrap.initdb.secret != _|_ {secret: name: parameter.bootstrap.initdb.secret}
+					database: Initdb.database
+					owner:    Initdb.owner
+					if Initdb.secret != _|_ {secret: name: Initdb.secret}
 				}
 			}
 			if Recovery != _|_ {
@@ -203,7 +205,7 @@ template: {
 		// +usage=How the cluster starts: a new, empty database (initdb), or restored from another cluster's backups (recovery). Default: initdb, with a database and owner named app
 		// +ui:oneOf
 		// +ui:label=Bootstrap
-		bootstrap: *close({initdb: {database: "app", owner: "app"}}) | close({
+		bootstrap?: close({
 			// +usage=Start empty, with one database and the role that owns it. The operator keeps the role's credentials in a Secret named for the cluster with -app after it
 			// +ui:label=New Database
 			initdb: {
