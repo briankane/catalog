@@ -1,0 +1,12 @@
+name: prometheus
+version: 1.0.0
+description: Prometheus scrapes metrics from every app and cluster component, keeps them as time series, and alerts through Alertmanager, all run by the Prometheus operator from ServiceMonitors, PodMonitors and rules written beside the apps.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/prometheus/icon/color/prometheus-icon-color.svg
+url: https://github.com/prometheus-operator/kube-prometheus
+
+tags:
+  - Graduated
+  - Observability
+
+system:
+  vela: ">=1.12.0"
