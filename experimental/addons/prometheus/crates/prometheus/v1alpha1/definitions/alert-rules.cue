@@ -120,10 +120,10 @@ template: {
 			// +ui:optionLabel=warning:Warning
 			// +ui:optionLabel=info:Info
 			severity: *"warning" | "critical" | "info"
-			// +usage=One line saying what is wrong, for the receiver's title. It may use {{ $labels.<name> }} and {{ $value }}
+			// +usage=One line saying what is wrong, for the receiver's title. It may use {{ $labels.severity }}, any other label, and {{ $value }}
 			// +ui:label=Summary
 			summary?: string
-			// +usage=More detail for the receiver's body. It may use {{ $labels.<name> }} and {{ $value }}
+			// +usage=More detail for the receiver's body. It may use {{ $labels.severity }}, any other label, and {{ $value }}
 			// +ui:advanced
 			// +ui:label=Description
 			// +ui:type=TextArea
