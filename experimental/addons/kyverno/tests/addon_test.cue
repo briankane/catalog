@@ -72,6 +72,7 @@ _controllers: ["admissionController", "backgroundController", "cleanupController
 					config: {
 						webhooks: namespaceSelector: {matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "NotIn", values: ["kube-system", "vela-system"]}] @exact()} @exact()
 						resourceFiltersIncludeNamespaces: ["vela-system"]
+						resourceFiltersInclude: ["[ResourceTracker,*,*]"]
 					}
 					features: {
 						policyExceptions: {enabled: false, namespace?: _|_} @exact()
@@ -200,7 +201,14 @@ for c, a in _pairs {
 	expect: components: kyverno: properties: values: config: {
 		webhooks: namespaceSelector: matchExpressions: [{values: ["kube-system"]}]
 		resourceFiltersIncludeNamespaces: []
+		resourceFiltersInclude?:          _|_
 	}
+}
+
+"excludeNamespaces without vela-system leaves KubeVela's ResourceTrackers to the policies too": test.#AddonRender & {
+	addon: ".."
+	parameter: excludeNamespaces: ["monitoring"]
+	expect: components: kyverno: properties: values: config: resourceFiltersInclude?: _|_
 }
 
 "refuses a namespace name Kubernetes can't take": test.#AddonRender & {
