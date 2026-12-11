@@ -103,7 +103,7 @@ import "vela/test"
 			metadata: name: "grafana-endpoint"
 			rules: [
 				{apiGroups: [""], resources: ["services"], resourceNames: ["grafana"], verbs: ["get"]},
-				{apiGroups: [""], resources: ["secrets"], resourceNames: ["grafana.default"], verbs: ["patch"]},
+				{apiGroups: [""], resources: ["secrets"], resourceNames: ["grafana.default"], verbs: ["get", "patch"]},
 			] @exact()
 		}] @contains()
 		application: spec: components: [{

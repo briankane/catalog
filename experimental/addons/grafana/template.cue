@@ -66,8 +66,8 @@ if parameter.secretSource == "external-secrets" {
 // _endpoint writes the Config VelaUX links Grafana from, and the address annotation the vela-prism addon finds Grafana
 // at, from a Job: a LoadBalancer's or NodePort's address is known only once the Service has one, and the annotation
 // goes on a Secret KubeVela never applies. Its access: create Secrets in vela-system, as RBAC can't narrow create to a
-// name, and get and patch on the Config; get on Grafana's Service and patch alone on the admin Secret, from a Role the
-// chart makes. The Config is owned by the Job's ServiceAccount, so it goes when the addon does.
+// name, and get and patch on the Config; get on Grafana's Service, and get and patch on the admin Secret (kubectl patch
+// reads first, and a patch's reply holds the object anyway), from a Role the chart makes. The Config is owned by the Job's ServiceAccount, so it goes when the addon does.
 _endpoint: {
 	let N = "grafana-endpoint"
 	let Script = """
@@ -149,7 +149,7 @@ _endpoint: {
 		metadata: name: N
 		rules: [
 			{apiGroups: [""], resources: ["services"], resourceNames: [_fullname], verbs: ["get"]},
-			{apiGroups: [""], resources: ["secrets"], resourceNames: [_admin], verbs: ["patch"]},
+			{apiGroups: [""], resources: ["secrets"], resourceNames: [_admin], verbs: ["get", "patch"]},
 		]
 	}, {
 		apiVersion: "rbac.authorization.k8s.io/v1"
