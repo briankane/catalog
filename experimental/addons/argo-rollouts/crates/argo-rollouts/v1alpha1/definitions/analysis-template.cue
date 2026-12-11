@@ -80,7 +80,7 @@ template: {
 		// +usage=A ClusterAnalysisTemplate, which Rollouts in every namespace can use, rather than one in the Application's namespace
 		// +ui:label=Cluster Scoped
 		clusterScoped: *false | bool
-		// +usage=Arguments the metrics use as {{args.<name>}}: each with a default value, one from a Secret, or none so every run must give it
+		// +usage=Arguments the metrics read by name, as {{args.service}} for one named service: each with a default value, one from a Secret, or none so every run must give it
 		// +ui:label=Arguments
 		// +ui:rowKey=name
 		args?: [...{
@@ -147,7 +147,7 @@ template: {
 					// +ui:label=Address
 					// +ui:placeholder=http://prometheus-prometheus.monitoring.svc:9090
 					address?: =~"^https?://"
-					// +usage=PromQL, with {{args.<name>}} for the arguments
+					// +usage=PromQL, reading arguments as {{args.service}}
 					// +ui:label=Query
 					// +ui:type=TextArea
 					query: string & !=""
@@ -159,7 +159,7 @@ template: {
 			}) | close({
 				// +ui:label=Datadog
 				datadog: {
-					// +usage=A Datadog metrics query, with {{args.<name>}} for the arguments
+					// +usage=A Datadog metrics query, reading arguments as {{args.service}}
 					// +ui:label=Query
 					// +ui:type=TextArea
 					query: string & !=""
@@ -175,7 +175,7 @@ template: {
 			}) | close({
 				// +ui:label=Web
 				web: {
-					// +usage=The URL to call, with {{args.<name>}} for the arguments
+					// +usage=The URL to call, reading arguments as {{args.service}}
 					// +ui:label=URL
 					// +ui:placeholder=https://shop.example.com/healthz
 					url: =~"^https?://"
@@ -184,7 +184,7 @@ template: {
 					// +usage=Where in the JSON answer the result is, such as {$.status}. Default: the whole answer
 					// +ui:label=JSON Path
 					jsonPath?: string
-					// +usage=Headers to send. Put a token in an argument from a Secret, and write {{args.<name>}} here
+					// +usage=Headers to send. Put a token in an argument from a Secret, and read it here as {{args.token}}
 					// +ui:label=Headers
 					// +ui:rowKey=key
 					headers?: [...{
