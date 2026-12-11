@@ -44,7 +44,9 @@ _pooler: {
 		kind:       "PodMonitor"
 		metadata: {name: "orders-db-pooler-rw", namespace: "shop"}
 		spec: {
-			selector: matchLabels: {"cnpg.io/poolerName": "orders-db-pooler-rw"} @exact()
+			selector: {
+				matchLabels: {"cnpg.io/poolerName": "orders-db-pooler-rw"} @exact()
+			}
 			podMetricsEndpoints: [{port: "metrics"}] @exact()
 		} @exact()
 	}

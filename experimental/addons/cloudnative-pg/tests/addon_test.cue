@@ -23,16 +23,30 @@ _crateDefs: properties: objects: [{
 	}]
 }]
 
+// The barman-cloud crate with backups off: installed, its one line switched off, so no definitions.
+_barmanOff: properties: objects: [{
+	kind: "Application"
+	metadata: {
+		name: "crate-barman-cloud"
+		annotations: "crates.oam.dev/lines": "{\"v1alpha1\":false}"
+	}
+	spec: {
+		components: [] @exact()
+	}
+}]
+
 // The barman-cloud crate's install, with backups on.
 _barmanDefs: properties: objects: [{
 	kind: "Application"
 	metadata: name: "crate-barman-cloud"
 	spec: components: [{
-		properties: objects: [{
-			kind: "ComponentDefinition"
-			metadata: name: "barman-cloud-v1alpha1-object-store"
-			spec: {crate: "barman-cloud", apiVersion: "v1alpha1"}
-		}] @contains()
+		properties: {
+			objects: [{
+				kind: "ComponentDefinition"
+				metadata: name: "barman-cloud-v1alpha1-object-store"
+				spec: {crate: "barman-cloud", apiVersion: "v1alpha1"}
+			}] @contains()
+		}
 	}]
 }]
 
@@ -44,21 +58,23 @@ _catalog: {
 	_registry: *"ghcr.io" | string
 	name:      "cloudnative-pg-images"
 	type:      "k8s-objects"
-	properties: objects: [{
-		apiVersion: "postgresql.cnpg.io/v1"
-		kind:       "ClusterImageCatalog"
-		metadata: name: "cloudnative-pg"
-		spec: {
-			images: [
-				{major: 15, image: =~"^\(_registry)/cloudnative-pg/postgresql:15\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
-				{major: 16, image: =~"^\(_registry)/cloudnative-pg/postgresql:16\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
-				{major: 17, image: =~"^\(_registry)/cloudnative-pg/postgresql:17\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
-				{major: 18, image: =~"^\(_registry)/cloudnative-pg/postgresql:18\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
-				{major: 19, image: =~"^\(_registry)/cloudnative-pg/postgresql:19\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
-			]
-			componentImages: [{key: "pgbouncer", image: =~"^\(_registry)/cloudnative-pg/pgbouncer:[0-9.]+@sha256:[0-9a-f]{64}$"}]
-		} @exact()
-	}] @exact()
+	properties: {
+		objects: [{
+			apiVersion: "postgresql.cnpg.io/v1"
+			kind:       "ClusterImageCatalog"
+			metadata: name: "cloudnative-pg"
+			spec: {
+				images: [
+					{major: 15, image: =~"^\(_registry)/cloudnative-pg/postgresql:15\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
+					{major: 16, image: =~"^\(_registry)/cloudnative-pg/postgresql:16\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
+					{major: 17, image: =~"^\(_registry)/cloudnative-pg/postgresql:17\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
+					{major: 18, image: =~"^\(_registry)/cloudnative-pg/postgresql:18\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
+					{major: 19, image: =~"^\(_registry)/cloudnative-pg/postgresql:19\\.[0-9]+-[0-9]{12}-\(_type)-trixie@sha256:[0-9a-f]{64}$"},
+				]
+				componentImages: [{key: "pgbouncer", image: =~"^\(_registry)/cloudnative-pg/pgbouncer:[0-9.]+@sha256:[0-9a-f]{64}$"}]
+			} @exact()
+		}] @exact()
+	}
 }
 
 "installs the CloudNativePG operator into cnpg-system, with its CRDs, and no backup plugin": test.#AddonRender & {
@@ -74,9 +90,11 @@ _catalog: {
 				healthStatus: [{resource: {kind: "Deployment", name: "cloudnative-pg"}}]
 				values: {
 					replicaCount: 1
-					podDisruptionBudget: enabled: false
+					podDisruptionBudget: enabled:  false
 					monitoring: podMonitorEnabled: false
-					config: data: {} @exact()
+					config: {
+						data: {} @exact()
+					}
 					crds?:             _|_
 					image?:            _|_
 					imagePullSecrets?: _|_
@@ -89,13 +107,15 @@ _catalog: {
 		}
 		components: "plugin-barman-cloud"?: _|_
 		components: "crate-cloudnative-pg": _crateDefs
-		components: "crate-barman-cloud"?:  _|_
+		components: "crate-barman-cloud":   _barmanOff
 		components: "cloudnative-pg-images": _catalog & {dependsOn: ["cloudnative-pg"]}
-		application: spec: policies: [
-			{type: "topology", name: "deploy-cloudnative-pg", properties: {clusterLabelSelector: {}, clusters?: _|_}},
-			{name: "cloudnative-pg-keep-crds", type: "garbage-collect"},
-			{name: "cloudnative-pg-keep-images", type: "garbage-collect", properties: rules: [{selector: componentNames: ["cloudnative-pg-images"], strategy: "never"}]},
-		] @contains()
+		application: spec: {
+			policies: [
+				{type: "topology", name: "deploy-cloudnative-pg", properties: {clusterLabelSelector: {}, clusters?: _|_}},
+				{name: "cloudnative-pg-keep-crds", type: "garbage-collect"},
+				{name: "cloudnative-pg-keep-images", type: "garbage-collect", properties: rules: [{selector: componentNames: ["cloudnative-pg-images"], strategy: "never"}]},
+			] @contains()
+		}
 		plan: {
 			scenarios: {backups: false, "backups-chart": false}
 			dependencies: [{name: "cert-manager"}] @contains() @not()
@@ -139,10 +159,12 @@ _catalog: {
 	addon: ".."
 	parameter: {backups: true, chartInstall: false}
 	expect: {
-		components: "crate-barman-cloud":  _barmanDefs
+		components: "crate-barman-cloud":   _barmanDefs
 		components: "plugin-barman-cloud"?: _|_
 		components: "cloudnative-pg"?:      _|_
-		plan: dependencies: [{name: "cert-manager"}] @contains() @not()
+		plan: {
+			dependencies: [{name: "cert-manager"}] @contains() @not()
+		}
 	}
 }
 
@@ -153,7 +175,9 @@ _catalog: {
 		components: "crate-cloudnative-pg": _crateDefs
 		components: "cloudnative-pg-images": _catalog & {dependsOn?: _|_}
 		components: "cloudnative-pg"?: _|_
-		application: spec: components: [{type: "helmchart"}] @contains() @not()
+		application: spec: {
+			components: [{type: "helmchart"}] @contains() @not()
+		}
 	}
 }
 
@@ -214,7 +238,9 @@ _catalog: {
 "instanceManagerInPlaceUpdates swaps the instance manager in place on an operator upgrade": test.#AddonRender & {
 	addon: ".."
 	parameter: instanceManagerInPlaceUpdates: true
-	expect: components: "cloudnative-pg": properties: values: config: data: {ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"} @exact()
+	expect: components: "cloudnative-pg": properties: values: config: {
+		data: {ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"} @exact()
+	}
 }
 
 "postgresImages minimal fills the catalog with minimal images": test.#AddonRender & {
@@ -305,29 +331,33 @@ _catalog: {
 	expect: {
 		components: "cloudnative-pg": {
 			type: "k8s-objects"
-			properties: objects: [{
-				kind: "HelmRepository"
-				spec: url: "https://cloudnative-pg.io/charts"
-			}, {
-				kind: "HelmRelease"
-				metadata: name: "cloudnative-pg"
-				spec: {
-					targetNamespace: "cnpg-system"
-					chart: spec: {chart: "cloudnative-pg", version: "0.30.0"}
-					install: crds: "CreateReplace"
-					values: replicaCount: 1
-				}
-			}, {
-				kind: "HelmRelease"
-				metadata: name: "plugin-barman-cloud"
-				spec: {
-					chart: spec: {chart: "plugin-barman-cloud", version: "0.9.0"}
-					dependsOn: [{name: "cloudnative-pg", namespace: "vela-system"}]
-				}
-			}] @exact()
+			properties: {
+				objects: [{
+					kind: "HelmRepository"
+					spec: url: "https://cloudnative-pg.io/charts"
+				}, {
+					kind: "HelmRelease"
+					metadata: name: "cloudnative-pg"
+					spec: {
+						targetNamespace: "cnpg-system"
+						chart: spec: {chart: "cloudnative-pg", version: "0.30.0"}
+						install: crds:        "CreateReplace"
+						values: replicaCount: 1
+					}
+				}, {
+					kind: "HelmRelease"
+					metadata: name: "plugin-barman-cloud"
+					spec: {
+						chart: spec: {chart: "plugin-barman-cloud", version: "0.9.0"}
+						dependsOn: [{name: "cloudnative-pg", namespace: "vela-system"}]
+					}
+				}] @exact()
+			}
 		}
 		components: "cloudnative-pg-images": dependsOn: ["cloudnative-pg"]
-		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
+		plan: {
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
+		}
 	}
 }
 
@@ -335,23 +365,29 @@ _catalog: {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: "cloudnative-pg": properties: objects: [{
-			kind: "Application"
-			metadata: name: "cloudnative-pg"
-			spec: {
-				source: {repoURL: "https://cloudnative-pg.io/charts", chart: "cloudnative-pg", targetRevision: "0.30.0", helm: {skipCrds?: _|_, values: =~"replicaCount: 1"}}
-				destination: namespace: "cnpg-system"
-				syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
-			}
-		}] @exact()
-		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		components: "cloudnative-pg": properties: {
+			objects: [{
+				kind: "Application"
+				metadata: name: "cloudnative-pg"
+				spec: {
+					source: {repoURL: "https://cloudnative-pg.io/charts", chart: "cloudnative-pg", targetRevision: "0.30.0", helm: {skipCrds?: _|_, values: =~"replicaCount: 1"}}
+					destination: namespace: "cnpg-system"
+					syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
+				}
+			}] @exact()
+		}
+		plan: {
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
 	}
 }
 
 "named clusters replace every cluster": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["local"]
-	expect: application: spec: policies: [{type: "topology", name: "deploy-cloudnative-pg", properties: {clusters: ["local"], clusterLabelSelector?: _|_}}] @contains()
+	expect: application: spec: {
+		policies: [{type: "topology", name: "deploy-cloudnative-pg", properties: {clusters: ["local"], clusterLabelSelector?: _|_}}] @contains()
+	}
 }
 
 "the chart is refused below Kubernetes 1.33": test.#AddonRender & {

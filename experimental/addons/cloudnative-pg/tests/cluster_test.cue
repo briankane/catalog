@@ -51,7 +51,9 @@ _plugin: "barman-cloud.cloudnative-pg.io"
 		storage: {size: "50Gi", storageClass: "fast"} @exact()
 		walStorage: {size: "10Gi"} @exact()
 		resources: {requests: {cpu: "500m", memory: "1Gi"}, limits: memory: "1Gi"}
-		postgresql: parameters: {max_connections: "200", shared_buffers: "256MB"} @exact()
+		postgresql: {
+			parameters: {max_connections: "200", shared_buffers: "256MB"} @exact()
+		}
 		enablePDB: true
 	}
 }
@@ -76,7 +78,9 @@ _plugin: "barman-cloud.cloudnative-pg.io"
 
 "initdb names the database, its owner, and an existing Secret for the owner's password": test.#ComponentRender & _cluster & {
 	parameter: bootstrap: initdb: {database: "orders", owner: "orders", secret: "orders-db-owner"}
-	expect: output: spec: bootstrap: {initdb: {database: "orders", owner: "orders", secret: {name: "orders-db-owner"} @exact()} @exact()} @exact()
+	expect: output: spec: {
+		bootstrap: {initdb: {database: "orders", owner: "orders", secret: {name: "orders-db-owner"} @exact()} @exact()} @exact()
+	}
 }
 
 "superuserAccess has the operator make the superuser's Secret": test.#ComponentRender & _cluster & {
@@ -87,7 +91,7 @@ _plugin: "barman-cloud.cloudnative-pg.io"
 "backup archives WAL to an object store through the Barman Cloud Plugin": test.#ComponentRender & _cluster & {
 	parameter: backup: objectStore: "s3-store"
 	expect: output: spec: {
-		plugins: [{name: _plugin, isWALArchiver: true, parameters: {barmanObjectName: "s3-store"} @exact()} @exact()] @exact()
+		plugins: [{name: _plugin, isWALArchiver: true, parameters: {barmanObjectName: "s3-store"} @exact()}] @exact()
 		backup?: _|_
 	}
 }
@@ -137,7 +141,9 @@ _plugin: "barman-cloud.cloudnative-pg.io"
 		kind:       "PodMonitor"
 		metadata: {name: "orders-db", namespace: "shop"}
 		spec: {
-			selector: matchLabels: {"cnpg.io/cluster": "orders-db"} @exact()
+			selector: {
+				matchLabels: {"cnpg.io/cluster": "orders-db"} @exact()
+			}
 			podMetricsEndpoints: [{port: "metrics"}] @exact()
 		} @exact()
 	}
@@ -148,10 +154,12 @@ _plugin: "barman-cloud.cloudnative-pg.io"
 		nodeSelector: pool: "databases"
 		tolerations: [{key: "databases", operator: "Exists", effect: "NoSchedule"}]
 	}
-	expect: output: spec: affinity: {
-		nodeSelector: pool: "databases"
-		tolerations: [{key: "databases", operator: "Exists", effect: "NoSchedule"}]
-	} @exact()
+	expect: output: spec: {
+		affinity: {
+			nodeSelector: pool: "databases"
+			tolerations: [{key: "databases", operator: "Exists", effect: "NoSchedule"}]
+		} @exact()
+	}
 }
 
 // _observed is a cluster as the operator reports it.
