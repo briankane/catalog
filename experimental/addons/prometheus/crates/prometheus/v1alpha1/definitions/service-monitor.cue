@@ -68,7 +68,7 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Name of the Service port to scrape. A webservice names each port port-<number> unless the port sets its own name, so port 8080 is port-8080
+		// +usage=Name of the Service port to scrape. A webservice names each port port- and its number unless the port sets its own name, so port 8080 is port-8080
 		// +ui:label=Port Name
 		// +ui:placeholder=port-8080
 		port: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
