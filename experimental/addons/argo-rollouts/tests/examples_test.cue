@@ -308,7 +308,7 @@ _trait: {
 	_t:         _c.traits[0]
 	definition: _defs + "rollout"
 	context: {name: _c.name, namespace: _page.metadata.namespace, appName: _page.metadata.name}
-	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: _c.name}
+	workload: {apiVersion: "apps/v1", kind: "Deployment"}
 	parameter: _t.properties
 }
 
