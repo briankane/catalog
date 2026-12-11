@@ -39,15 +39,37 @@ the verified loki addon, 0.3.2? See [Upgrading from 0.3.2](/addons/catalog/loki/
 
 ## Send logs to it
 
-Enable the vector addon with a platform sink of type `loki`, and say which namespaces' logs go to it:
+Enable the vector addon with a platform sink of type `loki`, pointing here:
 
 ```shell
-vela addon enable vector 'sinks[0].name=loki' 'sinks[0].type=loki' 'sinks[0].endpoint=http://loki.o11y-system:3100' \
-  'platformLogs.namespaces[0]=vela-system' 'platformLogs.sinks[0]=loki'
+vela addon enable vector 'sinks[0].name=loki' 'sinks[0].type=loki' 'sinks[0].endpoint=http://loki.o11y-system:3100'
 ```
 
-Teams then send their own namespace's logs with the vector addon's `logs` trait, naming the `loki` sink. Each stream
-carries the label `vector_namespace`, so `{vector_namespace="shop"}` is one namespace's logs.
+Then send an app's logs with the vector addon's `logs` trait on its component, naming the sink:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: storefront
+  namespace: shop
+spec:
+  components:
+    - name: web
+      type: webservice
+      properties:
+        image: nginx:1.29
+      traits:
+        - type: vector/v1alpha1/logs
+          properties:
+            sinks: [loki]
+```
+
+Each stream carries the label `vector_namespace`, so `{vector_namespace="shop"}` is this app's namespace. The trait
+can also parse, filter and sample on the way: see the [vector addon](/addons/catalog/vector/).
+
+The platform's own namespaces have no Application to put a trait on. `platformLogs` sends theirs, on the same enable:
+add `'platformLogs.namespaces[0]=vela-system' 'platformLogs.sinks[0]=loki'`.
 
 Log agents on other clusters need to reach the hub's Loki: set `serviceType=LoadBalancer` (or `NodePort`) and give
 their sink that address. Loki has no authentication here, so only do that on a network you trust.
