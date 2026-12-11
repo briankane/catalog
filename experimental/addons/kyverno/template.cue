@@ -103,6 +103,7 @@ _install: {
 	// The CRDs Job applies the CRDs on every installer: the chart's are in its subcharts' templates, under crds.install.
 	keepCRDs: true
 	crdJob: urls: [for f in _crdFiles {"\(strings.TrimSuffix(parameter.crdsURL, "/"))/v\(_appVersion)/\(f).yaml"}]
+	chartsAfter: [_webhookOwner.name]
 	// The same list of charts whatever podSecurity is, so values is keyed by chart name either way.
 	charts: [
 		{name: "kyverno", values: _kyverno},
@@ -121,7 +122,7 @@ _install: {
 // Kyverno makes a ClusterRole named *:webhook, labelled app.kubernetes.io/component: kyverno, the owner of its
 // resource, policy and verify webhook configurations, so deleting it deletes them. Nothing else does on the vela
 // installer, which removes the chart's objects without its pre-delete hooks, and Kyverno can't once its own access has
-// gone. Left behind, they refuse every write a policy on Fail covered. The chart waits for it, so that on disable it
+// gone. Left behind, they refuse every write a policy on Fail covered. The charts wait for it, so that on disable it
 // goes last: a Kyverno still running when it goes writes the webhook configurations again, with no owner.
 _webhookOwner: {
 	name: "kyverno-webhook-owner"
@@ -143,21 +144,9 @@ output: {
 	spec: {
 		components: [
 			if parameter.chartInstall {_webhookOwner},
-			for c in _install.components {
-				[
-					if c.name == _install.name {
-						{for k, v in c if k != "dependsOn" {(k): v}}
-						dependsOn: [if c.dependsOn != _|_ for d in c.dependsOn {d}, _webhookOwner.name]
-					},
-					c,
-				][0]
-			},
+			for c in _install.components {c},
 		]
-		policies: [for p in _install.policies {p}, if parameter.chartInstall {
-			name: "kyverno-webhook-owner-last"
-			type: "garbage-collect"
-			properties: order: "dependency"
-		}, {
+		policies: [for p in _install.policies {p}, {
 			type: "topology"
 			name: "deploy-kyverno"
 			properties: {

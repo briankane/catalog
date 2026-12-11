@@ -105,7 +105,8 @@ _controllers: ["admissionController", "backgroundController", "cleanupController
 			policies: [
 				{type: "topology", name: "deploy-kyverno", properties: {clusterLabelSelector: {}, clusters?: _|_}},
 				{name: "kyverno-crds-clean-up", type: "garbage-collect"},
-				{name: "kyverno-webhook-owner-last", type: "garbage-collect", properties: {order: "dependency"} @exact()},
+				// The webhook owner goes after the charts.
+				{name: "kyverno-keep-crds", type: "garbage-collect", properties: order: "dependency"},
 			] @contains()
 		}
 		plan: scenarios: {"pod-security": false, "kyverno-chart": true}
@@ -389,6 +390,7 @@ for c, a in _pairs {
 		}
 		components: "kyverno-webhook-owner": _owner
 		application: spec: components: [_crdsJob] @contains()
+		application: spec: policies: [{name: "kyverno-gc-order", type: "garbage-collect", properties: {order: "dependency"} @exact()}] @contains()
 		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
 	}
 }
@@ -409,6 +411,7 @@ for c, a in _pairs {
 			}] @exact()
 		}
 		components: "kyverno-webhook-owner": _owner
+		application: spec: policies: [{name: "kyverno-gc-order", type: "garbage-collect", properties: {order: "dependency"} @exact()}] @contains()
 		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
 	}
 }
@@ -420,7 +423,7 @@ for c, a in _pairs {
 		components: "crate-kyverno": _crateDefs
 		application: spec: {
 			components: [{type: "helmchart" | "task"}] @contains() @not()
-			policies: [{name: "kyverno-crds-clean-up" | "kyverno-webhook-owner-last"}] @contains() @not()
+			policies: [{name: "kyverno-crds-clean-up" | "kyverno-keep-crds" | "kyverno-gc-order"}] @contains() @not()
 		}
 		components: "kyverno-crds-access"?:   _|_
 		components: kyverno?:                 _|_
