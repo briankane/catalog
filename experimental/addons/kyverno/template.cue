@@ -90,6 +90,34 @@ _kyverno: {
 }
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"cleanuppolicies.kyverno.io",
+		"clustercleanuppolicies.kyverno.io",
+		"clusterephemeralreports.reports.kyverno.io",
+		"clusterpolicies.kyverno.io",
+		"clusterpolicyreports.wgpolicyk8s.io",
+		"clusterreports.openreports.io",
+		"deletingpolicies.policies.kyverno.io",
+		"ephemeralreports.reports.kyverno.io",
+		"generatingpolicies.policies.kyverno.io",
+		"globalcontextentries.kyverno.io",
+		"imagevalidatingpolicies.policies.kyverno.io",
+		"mutatingpolicies.policies.kyverno.io",
+		"namespaceddeletingpolicies.policies.kyverno.io",
+		"namespacedgeneratingpolicies.policies.kyverno.io",
+		"namespacedimagevalidatingpolicies.policies.kyverno.io",
+		"namespacedmutatingpolicies.policies.kyverno.io",
+		"namespacedvalidatingpolicies.policies.kyverno.io",
+		"policies.kyverno.io",
+		"policyexceptions.kyverno.io",
+		"policyexceptions.policies.kyverno.io",
+		"policyreports.wgpolicyk8s.io",
+		"reports.openreports.io",
+		"updaterequests.kyverno.io",
+		"validatingpolicies.policies.kyverno.io",
+	]
+
 	name:      "kyverno"
 	namespace: parameter.namespace
 	chart: {
