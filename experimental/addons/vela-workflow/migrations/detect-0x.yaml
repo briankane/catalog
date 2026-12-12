@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 0.7.3 while the vela-workflow Deployment in vela-system is still the 0.7 addon's, as 0.7 installed no chart to read a version from
