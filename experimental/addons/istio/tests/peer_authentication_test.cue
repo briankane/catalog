@@ -21,11 +21,15 @@ _pa: {
 		selector: app: "web"
 		ports: [{port: 8080, mode: "DISABLE"}, {port: 9090, mode: "STRICT"}]
 	}
-	expect: output: spec: {
-		selector: matchLabels: {app: "web"} @exact()
-		mtls: {mode: "PERMISSIVE"} @exact()
-		portLevelMtls: {"8080": {mode: "DISABLE"}, "9090": {mode: "STRICT"}} @exact()
-	} @exact()
+	expect: output: {
+		spec: {
+			selector: {
+				matchLabels: {app: "web"} @exact()
+			}
+			mtls: {mode: "PERMISSIVE"} @exact()
+			portLevelMtls: {"8080": {mode: "DISABLE"}, "9090": {mode: "STRICT"}} @exact()
+		} @exact()
+	}
 }
 
 "ports without a selector are refused, as Istio ignores them": test.#ComponentRender & _pa & {

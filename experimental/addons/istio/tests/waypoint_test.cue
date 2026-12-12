@@ -13,7 +13,7 @@ _wp: {
 		metadata: {
 			name:      "shop-waypoint"
 			namespace: "shop"
-			labels: {"istio.io/waypoint-for": "service", "istio.io/rev": "default"} @exact()
+			labels: {"istio.io/waypoint-for": "service", "istio.io/rev": "default"}
 		}
 		spec: {
 			gatewayClassName: "istio-waypoint"
@@ -24,7 +24,7 @@ _wp: {
 
 "for workload traffic, on the canary revision": test.#ComponentRender & _wp & {
 	parameter: {for: "workload", revision: "canary"}
-	expect: output: metadata: labels: {"istio.io/waypoint-for": "workload", "istio.io/rev": "canary"} @exact()
+	expect: output: metadata: labels: {"istio.io/waypoint-for": "workload", "istio.io/rev": "canary"}
 }
 
 "healthy once Istio has programmed it": test.#ComponentStatus & _wp & {

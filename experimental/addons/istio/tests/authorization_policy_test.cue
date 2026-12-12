@@ -13,7 +13,9 @@ _ap: {
 		kind:       "AuthorizationPolicy"
 		metadata: {name: "backend", namespace: "shop"}
 		spec: {
-			selector: matchLabels: {"app.oam.dev/component": "backend"} @exact()
+			selector: {
+				matchLabels: {"app.oam.dev/component": "backend"} @exact()
+			}
 			action: "ALLOW"
 			rules: [{from: [{source: {principals: ["*/ns/shop/sa/frontend"]} @exact()}] @exact()}] @exact()
 		} @exact()

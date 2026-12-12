@@ -24,7 +24,9 @@ _mesh: {
 
 "sidecar mode on the canary revision": test.#TraitRender & _mesh & {
 	parameter: {mode: "sidecar", revision: "canary"}
-	expect: output: spec: template: metadata: labels: {"sidecar.istio.io/inject": "true", "istio.io/rev": "canary"} @exact()
+	expect: output: spec: template: metadata: {
+		labels: {"sidecar.istio.io/inject": "true", "istio.io/rev": "canary"} @exact()
+	}
 }
 
 "the sidecar's resources, excluded ports and start order as Istio's annotations": test.#TraitRender & _mesh & {
@@ -35,20 +37,24 @@ _mesh: {
 		excludeOutboundPorts: [5432]
 		holdApplicationUntilProxyStarts: true
 	}
-	expect: output: spec: template: metadata: annotations: {
-		"sidecar.istio.io/proxyCPU":                   "50m"
-		"sidecar.istio.io/proxyMemory":                "64Mi"
-		"sidecar.istio.io/proxyCPULimit":              "1"
-		"sidecar.istio.io/proxyMemoryLimit":           "256Mi"
-		"traffic.sidecar.istio.io/excludeInboundPorts":  "8081,9090"
-		"traffic.sidecar.istio.io/excludeOutboundPorts": "5432"
-		"proxy.istio.io/config":                        #"{"holdApplicationUntilProxyStarts":true}"#
-	} @exact()
+	expect: output: spec: template: metadata: {
+		annotations: {
+			"sidecar.istio.io/proxyCPU":                     "50m"
+			"sidecar.istio.io/proxyMemory":                  "64Mi"
+			"sidecar.istio.io/proxyCPULimit":                "1"
+			"sidecar.istio.io/proxyMemoryLimit":             "256Mi"
+			"traffic.sidecar.istio.io/excludeInboundPorts":  "8081,9090"
+			"traffic.sidecar.istio.io/excludeOutboundPorts": "5432"
+			"proxy.istio.io/config":                         #"{"holdApplicationUntilProxyStarts":true}"#
+		} @exact()
+	}
 }
 
 "mode none keeps the pods out of the mesh, whatever their namespace says": test.#TraitRender & _mesh & {
 	parameter: mode: "none"
-	expect: output: spec: template: metadata: labels: {"istio.io/dataplane-mode": "none", "sidecar.istio.io/inject": "false"} @exact()
+	expect: output: spec: template: metadata: {
+		labels: {"istio.io/dataplane-mode": "none", "sidecar.istio.io/inject": "false"} @exact()
+	}
 }
 
 "a waypoint labels the pods and the component's Service to use it": test.#ComponentRender & {
@@ -57,7 +63,9 @@ _mesh: {
 	parameter: {image: "web:1.0", port: 8080}
 	traits: [{definition: "istio/v1alpha1/mesh", parameter: waypoint: "shop-waypoint"}]
 	expect: {
-		output: spec: template: metadata: labels: {"app.oam.dev/component": "web", "istio.io/dataplane-mode": "ambient", "istio.io/use-waypoint": "shop-waypoint"} @exact()
+		output: spec: template: metadata: {
+			labels: {"app.oam.dev/component": "web", "istio.io/dataplane-mode": "ambient", "istio.io/use-waypoint": "shop-waypoint"} @exact()
+		}
 		outputs: webserviceExpose: metadata: labels: {"istio.io/use-waypoint": "shop-waypoint"}
 	}
 }
@@ -85,10 +93,12 @@ _mesh: {
 
 "the canary revision outside sidecar mode is refused": test.#TraitRender & _mesh & {
 	parameter: revision: "canary"
-	expect: error: =~"revision picks the control plane a sidecar comes from: set mode sidecar. Ambient pods follow ztunnel, and a waypoint takes its revision on the waypoint component"
+	expect: error:       =~"revision picks the control plane a sidecar comes from: set mode sidecar. Ambient pods follow ztunnel, and a waypoint takes its revision on the waypoint component"
 }
 
-"a StatefulSet's pods are enrolled the same way": test.#TraitRender & _mesh & {
+"a StatefulSet's pods are enrolled the same way": test.#TraitRender & {
+	definition: "istio/v1alpha1/mesh"
+	context: {name: "db", namespace: "shop"}
 	workload: {apiVersion: "apps/v1", kind: "StatefulSet", metadata: name: "db", spec: template: spec: containers: [{name: "db", image: "db"}]}
 	parameter: {}
 	expect: output: spec: template: metadata: labels: "istio.io/dataplane-mode": "ambient"

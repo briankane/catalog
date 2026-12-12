@@ -25,7 +25,9 @@ _hook: {
 	_objectSelector: {...}
 	out: {
 		name: _name
-		clientConfig: service: {name: "istiod-\(_rev)", namespace: _ns, path: "/inject", port: 443} @exact()
+		clientConfig: {
+			service: {name: "istiod-\(_rev)", namespace: _ns, path: "/inject", port: 443} @exact()
+		}
 		sideEffects: "None"
 		rules: [{operations: ["CREATE"], apiGroups: [""], apiVersions: ["v1"], resources: ["pods"]}] @exact()
 		failurePolicy:      "Fail"
@@ -41,11 +43,16 @@ _tag: {
 	_tag: string
 	_rev: string
 	_ns:  *"istio-system" | string
+	let Rev = _rev
+	let NS = _ns
 	let Hook = {
 		_name: string
 		_namespaceSelector: {...}
 		_objectSelector: {...}
-		out: (_hook & {"_name": _name, "_rev": _rev, "_ns": _ns, "_namespaceSelector": _namespaceSelector, "_objectSelector": _objectSelector}).out
+		let Name = _name
+		let NSel = _namespaceSelector
+		let OSel = _objectSelector
+		out: (_hook & {_name: Name, _rev: Rev, _ns: NS, _namespaceSelector: NSel, _objectSelector: OSel}).out
 	}
 	let NotFalse = {key: "sidecar.istio.io/inject", operator: "NotIn", values: ["false"]}
 	out: [{
@@ -114,17 +121,21 @@ _check: {
 		type: "istio-check"
 		properties: {
 			policies: ["deploy-istio"]
-			namespace:        *"istio-system" | string
+			namespace: *"istio-system" | string
 			removedRevisions: *[] | [...string]
-			canaryRemoved:    *false | bool
-			toSidecar:        *false | bool
-			from1x:           *false | bool
+			canaryRemoved: *false | bool
+			toSidecar:     *false | bool
+			from1x:        *false | bool
 		} & _props
 	}
 }
 
-_deploy: {name: "deploy", type: "deploy", properties: policies: ["istio-charts", "deploy-istio"] @exact()}
-_deployLate: {name: "deploy-mesh-config", type: "deploy", properties: policies: ["istio-mesh-config", "deploy-istio"] @exact()}
+_deploy: {name: "deploy", type: "deploy", properties: {
+	policies: ["istio-charts", "deploy-istio"] @exact()
+}}
+_deployLate: {name: "deploy-mesh-config", type: "deploy", properties: {
+	policies: ["istio-mesh-config", "deploy-istio"] @exact()
+}}
 _crate: {name: "crate-istio", type: "apply-component"}
 
 "by default, installs ambient Istio 1.32.1 as revision 1-32, tagged default, on every cluster": test.#AddonRender & {
@@ -191,10 +202,16 @@ _crate: {name: "crate-istio", type: "apply-component"}
 					rules: [{selector: {componentNames: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}]
 				}},
 				{type: "topology", name: "deploy-istio", properties: {clusterLabelSelector: {}} @exact()},
-				{type: "override", name: "istio-charts", properties: selector: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"] @exact()},
-				{type: "override", name: "istio-mesh-config", properties: selector: ["istio-revision-tags"] @exact()},
+				{type: "override", name: "istio-charts", properties: {
+					selector: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"] @exact()
+				}},
+				{type: "override", name: "istio-mesh-config", properties: {
+					selector: ["istio-revision-tags"] @exact()
+				}},
 			] @exact()
-			workflow: steps: [{name: "install-owners"}, (_check & {_props: {}}).out, _deploy, _deployLate, _crate] @exact()
+			workflow: {
+				steps: [{name: "install-owners"}, (_check & {_props: {}}).out, _deploy, _deployLate, _crate] @exact()
+			}
 		}
 		plan: {
 			scenarios: {chart: true, ambient: true, flux: false, argo: false}
@@ -216,7 +233,9 @@ _crate: {name: "crate-istio", type: "apply-component"}
 			"istio-cni"?: _|_
 			ztunnel?:     _|_
 		}
-		application: spec: components: [{name: "istio-base"}, {name: "istiod-1-32"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
+		application: spec: {
+			components: [{name: "istio-base"}, {name: "istiod-1-32"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
+		}
 		plan: scenarios: {chart: true, ambient: false}
 	}
 }
@@ -226,10 +245,14 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	parameter: {dataPlane: "sidecar", cni: true}
 	expect: {
 		components: {
-			"istiod-1-32": properties: values: cni: {enabled: true} @exact()
+			"istiod-1-32": properties: values: {
+				cni: {enabled: true} @exact()
+			}
 			"istio-cni": {
 				dependsOn: ["istiod-1-32"]
-				properties: values: {revision: "1-32", global: {istioNamespace: "istio-system"} @exact()} @exact()
+				properties: {
+					values: {revision: "1-32", global: {istioNamespace: "istio-system"} @exact()} @exact()
+				}
 			}
 			ztunnel?: _|_
 		}
@@ -240,7 +263,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	addon: ".."
 	parameter: cni: true
 	expect: components: {
-		"istiod-1-32": properties: values: cni?: _|_
+		"istiod-1-32": properties: values: cni?:  _|_
 		"istio-cni": properties: values: profile: "ambient"
 	}
 }
@@ -262,12 +285,14 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	expect: {
 		application: spec: {
 			components: [{name: "crate-istio"}] @exact()
-			policies: [] @exact()
-			workflow?: _|_
+			policies?: _|_
+			workflow: {
+				steps: [_crate] @exact()
+			}
 		}
 		plan: {
 			scenarios: {chart: false, ambient: false}
-			dependencies: [] @exact()
+			dependencies?: _|_
 		}
 	}
 }
@@ -278,20 +303,28 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	expect: {
 		components: istio: {
 			type: "k8s-objects"
-			properties: objects: [
-				{kind: "HelmRepository", metadata: name: "istio", spec: url: _repo},
-				{kind: "HelmRelease", metadata: name: "istio-base", spec: {releaseName: "istio-base", targetNamespace: "istio-system", chart: spec: {chart: "base", version: "1.32.1"}, dependsOn?: _|_}},
-				{kind: "HelmRelease", metadata: name: "istiod-1-32", spec: {releaseName: "istiod-1-32", chart: spec: chart: "istiod", dependsOn: [{name: "istio-base", namespace: "vela-system"}], values: revision: "1-32"}},
-				{kind: "HelmRelease", metadata: name: "istio-cni", spec: dependsOn: [{name: "istiod-1-32", namespace: "vela-system"}]},
-				{kind: "HelmRelease", metadata: name: "ztunnel", spec: dependsOn: [{name: "istio-cni", namespace: "vela-system"}]},
-			] @exact()
+			properties: {
+				objects: [
+					{kind: "HelmRepository", metadata: name: "istio", spec: url: _repo},
+					{kind: "HelmRelease", metadata: name: "istio-base", spec: {releaseName: "istio-base", targetNamespace: "istio-system", chart: spec: {chart: "base", version: "1.32.1"}, dependsOn?: _|_}},
+					{kind: "HelmRelease", metadata: name: "istiod-1-32", spec: {releaseName: "istiod-1-32", chart: spec: chart: "istiod", dependsOn: [{name: "istio-base", namespace: "vela-system"}], values: revision: "1-32"}},
+					{kind: "HelmRelease", metadata: name: "istio-cni", spec: dependsOn: [{name: "istiod-1-32", namespace: "vela-system"}]},
+					{kind: "HelmRelease", metadata: name: "ztunnel", spec: dependsOn: [{name: "istio-cni", namespace: "vela-system"}]},
+				] @exact()
+			}
 		}
 		application: spec: {
 			components: [{name: "istio"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
-			policies: [{name: "deploy-istio"}, {name: "istio-charts", properties: selector: ["istio"] @exact()}, {name: "istio-mesh-config"}] @exact()
-			workflow: steps: [{name: "install-owners"}, {name: "istio-check"}, {name: "deploy"}, {name: "install-ready", properties: policies: ["deploy-istio"]}, _deployLate, _crate] @exact()
+			policies: [{name: "deploy-istio"}, {name: "istio-charts", properties: {
+				selector: ["istio"] @exact()
+			}}, {name: "istio-mesh-config"}] @exact()
+			workflow: {
+				steps: [{name: "install-owners"}, {name: "istio-check"}, {name: "deploy"}, {name: "install-ready", properties: policies: ["deploy-istio"]}, _deployLate, _crate] @exact()
+			}
 		}
-		plan: dependencies: [{name: "gateway-api"}, {name: "fluxcd", version: ">=4.0.0"}] @exact()
+		plan: {
+			dependencies: [{name: "gateway-api"}, {name: "fluxcd", version: ">=4.0.0"}] @exact()
+		}
 	}
 }
 
@@ -299,13 +332,17 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: istio: properties: objects: [
-			{kind: "Application", metadata: {name: "istio-base", finalizers: [] @exact()}, spec: source: {chart: "base", targetRevision: "1.32.1"}},
-			{kind: "Application", metadata: {name: "istiod-1-32", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: syncPolicy: retry: limit: -1},
-			{kind: "Application", metadata: name: "istio-cni"},
-			{kind: "Application", metadata: name: "ztunnel"},
-		] @exact()
-		plan: dependencies: [{name: "gateway-api"}, {name: "argocd", version: ">=1.0.0"}] @exact()
+		components: istio: properties: {
+			objects: [
+				{kind: "Application", metadata: {name: "istio-base", finalizers: [] @exact()}, spec: source: {chart: "base", targetRevision: "1.32.1"}},
+				{kind: "Application", metadata: {name: "istiod-1-32", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: syncPolicy: retry: limit: -1},
+				{kind: "Application", metadata: name: "istio-cni"},
+				{kind: "Application", metadata: name: "ztunnel"},
+			] @exact()
+		}
+		plan: {
+			dependencies: [{name: "gateway-api"}, {name: "argocd", version: ">=1.0.0"}] @exact()
+		}
 	}
 }
 
@@ -338,31 +375,31 @@ _crate: {name: "crate-istio", type: "apply-component"}
 "a range across minors is refused, since a minor moves through a canary": test.#AddonRender & {
 	addon: ".."
 	parameter: version: ">=1.31.0 <1.33.0"
-	expect: error: =~#"version >=1\.31\.0 <1\.33\.0 spans more than one Istio minor: keep it within one, such as ~1\.31\.0"#
+	expect: error:      =~#"version >=1\.31\.0 <1\.33\.0 spans more than one Istio minor: keep it within one, such as ~1\.31\.0"#
 }
 
 "a caret range reaches every minor of 1.x, and is refused": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "^1.32.0"
-	expect: error: =~#"version \^1\.32\.0 spans more than one Istio minor: keep it within one, such as ~1\.32\.0"#
+	expect: error:      =~#"version \^1\.32\.0 spans more than one Istio minor: keep it within one, such as ~1\.32\.0"#
 }
 
 "a version below 1.31.0 is refused": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.30.9"
-	expect: error: =~#"version 1\.30\.9 is older than 1\.31\.0, the oldest this addon supports"#
+	expect: error:      =~#"version 1\.30\.9 is older than 1\.31\.0, the oldest this addon supports"#
 }
 
 "a minor newer than the addon knows is refused": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.33.0"
-	expect: error: =~#"Istio 1\.33 is newer than this addon knows: it takes 1\.31 and 1\.32. Upgrade the addon for 1\.33"#
+	expect: error:      =~#"Istio 1\.33 is newer than this addon knows: it takes 1\.31 and 1\.32. Upgrade the addon for 1\.33"#
 }
 
 "a hub below Kubernetes 1.33 is refused": test.#AddonRender & {
 	addon: ".."
 	facts: kubernetes: "v1.32.4"
-	expect: error: =~"1.33.0"
+	expect: error:     =~"1.33.0"
 }
 
 "meshMTLS strict adds a mesh-wide PeerAuthentication once istiod is up": test.#AddonRender & {
@@ -371,14 +408,18 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	expect: {
 		components: "istio-mesh-mtls": {
 			type: "k8s-objects"
-			properties: objects: [{
-				apiVersion: "security.istio.io/v1"
-				kind:       "PeerAuthentication"
-				metadata: {name: "default", namespace: "istio-system"} @exact()
-				spec: {mtls: {mode: "STRICT"} @exact()} @exact()
-			}] @exact()
+			properties: {
+				objects: [{
+					apiVersion: "security.istio.io/v1"
+					kind:       "PeerAuthentication"
+					metadata: {name: "default", namespace: "istio-system"} @exact()
+					spec: {mtls: {mode: "STRICT"} @exact()} @exact()
+				}] @exact()
+			}
 		}
-		application: spec: policies: [_, _, _, {name: "istio-mesh-config", properties: selector: ["istio-revision-tags", "istio-mesh-mtls"] @exact()}]
+		application: spec: policies: [_, _, _, {name: "istio-mesh-config", properties: {
+			selector: ["istio-revision-tags", "istio-mesh-mtls"] @exact()
+		}}]
 	}
 }
 
@@ -387,7 +428,9 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	parameter: {outboundTraffic: "REGISTRY_ONLY", accessLogs: true, analysis: false}
 	expect: components: "istiod-1-32": properties: values: {
 		meshConfig: {outboundTrafficPolicy: {mode: "REGISTRY_ONLY"} @exact(), accessLogFile: "/dev/stdout"} @exact()
-		global: istiod: {enableAnalysis: false} @exact()
+		global: {
+			istiod: {enableAnalysis: false} @exact()
+		}
 	}
 }
 
@@ -406,13 +449,15 @@ _crate: {name: "crate-istio", type: "apply-component"}
 "highAvailability turns on istiod's PodDisruptionBudget": test.#AddonRender & {
 	addon: ".."
 	parameter: {replicas: 2, highAvailability: true}
-	expect: components: "istiod-1-32": properties: values: global: defaultPodDisruptionBudget: {enabled: true} @exact()
+	expect: components: "istiod-1-32": properties: values: global: {
+		defaultPodDisruptionBudget: {enabled: true} @exact()
+	}
 }
 
 "highAvailability with one replica is refused": test.#AddonRender & {
 	addon: ".."
 	parameter: highAvailability: true
-	expect: error: =~"highAvailability needs replicas of 2 or more: a PodDisruptionBudget over one pod blocks every node drain"
+	expect: error:               =~"highAvailability needs replicas of 2 or more: a PodDisruptionBudget over one pod blocks every node drain"
 }
 
 "monitoring adds a ServiceMonitor for istiod and PodMonitors for the proxies and ztunnel": test.#AddonRender & {
@@ -421,49 +466,61 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	expect: {
 		components: "istio-monitoring": {
 			type: "k8s-objects"
-			properties: objects: [{
-				apiVersion: "monitoring.coreos.com/v1"
-				kind:       "ServiceMonitor"
-				metadata: {name: "istiod", namespace: "istio-system"} @exact()
-				spec: {
-					namespaceSelector: matchNames: ["istio-system"]
-					selector: matchLabels: {app: "istiod"} @exact()
-					endpoints: [{port: "http-monitoring"}] @exact()
-				} @exact()
-			}, {
-				apiVersion: "monitoring.coreos.com/v1"
-				kind:       "PodMonitor"
-				metadata: {name: "istio-proxies", namespace: "istio-system"} @exact()
-				spec: {
-					namespaceSelector: any: true
-					selector: matchExpressions: [{key: "istio-prometheus-ignore", operator: "DoesNotExist"}]
-					podMetricsEndpoints: [{port: "http-envoy-prom", path: "/stats/prometheus"}] @exact()
-				} @exact()
-			}, {
-				apiVersion: "monitoring.coreos.com/v1"
-				kind:       "PodMonitor"
-				metadata: {name: "ztunnel", namespace: "istio-system"} @exact()
-				spec: {
-					namespaceSelector: matchNames: ["istio-system"]
-					selector: matchLabels: {app: "ztunnel"} @exact()
-					podMetricsEndpoints: [{port: "ztunnel-stats", path: "/stats/prometheus"}] @exact()
-				} @exact()
-			}] @exact()
+			properties: {
+				objects: [{
+					apiVersion: "monitoring.coreos.com/v1"
+					kind:       "ServiceMonitor"
+					metadata: {name: "istiod", namespace: "istio-system"} @exact()
+					spec: {
+						namespaceSelector: matchNames: ["istio-system"]
+						selector: {
+							matchLabels: {app: "istiod"} @exact()
+						}
+						endpoints: [{port: "http-monitoring"}] @exact()
+					} @exact()
+				}, {
+					apiVersion: "monitoring.coreos.com/v1"
+					kind:       "PodMonitor"
+					metadata: {name: "istio-proxies", namespace: "istio-system"} @exact()
+					spec: {
+						namespaceSelector: any: true
+						selector: matchExpressions: [{key: "istio-prometheus-ignore", operator: "DoesNotExist"}]
+						podMetricsEndpoints: [{port: "http-envoy-prom", path: "/stats/prometheus"}] @exact()
+					} @exact()
+				}, {
+					apiVersion: "monitoring.coreos.com/v1"
+					kind:       "PodMonitor"
+					metadata: {name: "ztunnel", namespace: "istio-system"} @exact()
+					spec: {
+						namespaceSelector: matchNames: ["istio-system"]
+						selector: {
+							matchLabels: {app: "ztunnel"} @exact()
+						}
+						podMetricsEndpoints: [{port: "ztunnel-stats", path: "/stats/prometheus"}] @exact()
+					} @exact()
+				}] @exact()
+			}
 		}
-		application: spec: policies: [_, _, _, {name: "istio-mesh-config", properties: selector: ["istio-revision-tags", "istio-monitoring"] @exact()}]
+		application: spec: policies: [_, _, _, {name: "istio-mesh-config", properties: {
+			selector: ["istio-revision-tags", "istio-monitoring"] @exact()
+		}}]
 	}
 }
 
 "monitoring in sidecar mode has no ztunnel to watch": test.#AddonRender & {
 	addon: ".."
 	parameter: {monitoring: true, dataPlane: "sidecar"}
-	expect: components: "istio-monitoring": properties: objects: [{kind: "ServiceMonitor"}, {kind: "PodMonitor", metadata: name: "istio-proxies"}] @exact()
+	expect: components: "istio-monitoring": properties: {
+		objects: [{kind: "ServiceMonitor"}, {kind: "PodMonitor", metadata: name: "istio-proxies"}] @exact()
+	}
 }
 
 "keepCRDs false lets the CRDs go on disable, the charts still uninstalled in reverse": test.#AddonRender & {
 	addon: ".."
 	parameter: keepCRDs: false
-	expect: application: spec: policies: [{type: "garbage-collect", name: "istio-gc-order", properties: {order: "dependency", rules?: _|_}}, _, _, _] @exact()
+	expect: application: spec: {
+		policies: [{type: "garbage-collect", name: "istio-gc-order", properties: {order: "dependency", rules?: _|_}}, _, _, _] @exact()
+	}
 }
 
 "resources go to istiod, proxyResources to every proxy, the pod settings to istiod alone": test.#AddonRender & {
@@ -520,8 +577,8 @@ _crate: {name: "crate-istio", type: "apply-component"}
 
 "values are keyed by chart, and win over the parameters": test.#AddonRender & {
 	addon: ".."
-	parameter: {replicas: 2, values: "istiod-1-32": {autoscaleMin: 4, pilot: traceSampling: 5.0}}
-	expect: components: "istiod-1-32": properties: values: {autoscaleMin: 4, replicaCount: 2, pilot: traceSampling: 5.0, revision: "1-32"}
+	parameter: {replicas: 2, values: "istiod-1-32": {autoscaleMin: 4, pilot: traceSampling: 5}}
+	expect: components: "istiod-1-32": properties: values: {autoscaleMin: 4, replicaCount: 2, pilot: traceSampling: 5, revision: "1-32"}
 }
 
 "values under a key that's no chart are refused, naming the charts": test.#AddonRender & {
@@ -533,7 +590,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 "releaseName is refused, as the addon installs several charts": test.#AddonRender & {
 	addon: ".."
 	parameter: releaseName: "istio"
-	expect: error: =~"releaseName names one release"
+	expect: error:          =~"releaseName names one release"
 }
 
 "clusters place Istio on those clusters alone": test.#AddonRender & {

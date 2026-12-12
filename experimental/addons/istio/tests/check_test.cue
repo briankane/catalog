@@ -6,11 +6,11 @@ _step: {
 	_props: {...}
 	parameter: {
 		policies: ["deploy-istio"]
-		namespace:        "istio-system"
+		namespace: "istio-system"
 		removedRevisions: *[] | [...string]
-		canaryRemoved:    *false | bool
-		toSidecar:        *false | bool
-		from1x:           *false | bool
+		canaryRemoved: *false | bool
+		toSidecar:     *false | bool
+		from1x:        *false | bool
 	} & _props
 }
 
@@ -34,7 +34,9 @@ _list: {
 _istiods: {
 	_cluster: *"" | string
 	_items: *[] | [...{...}]
-	out: (_list & {"_cluster": _cluster, _kind: "Deployment", _labels: app: "istiod", "_items": _items}).out
+	let Cluster = _cluster
+	let Found = _items
+	out: (_list & {_cluster: Cluster, _kind: "Deployment", _labels: app: "istiod", _items: Found}).out
 }
 
 _ours: {metadata: {name: "istiod-1-32", namespace: "istio-system"}}
@@ -89,7 +91,7 @@ _no1x: [
 "checks every cluster Istio goes to, naming the one in the way": test.#WorkflowStepExec & _step & {
 	mocks: {
 		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": (_placed & {_clusters: ["local", "eu-1", "eu-1"]}).out
-		"vela/kube": "#List": [(_istiods & {_items: [_ours]}).out, (_istiods & {_cluster: "eu-1", _items: [{metadata: {name: "istiod", namespace: "istio-system"}}]}).out]
+		"vela/kube": "#List": [(_istiods & {_cluster: "eu-1", _items: [{metadata: {name: "istiod", namespace: "istio-system"}}]}).out, (_istiods & {_items: [_ours]}).out]
 	}
 	expect: {phase: "failed", message: =~"^cluster eu-1 already runs istiod istio-system/istiod"}
 }

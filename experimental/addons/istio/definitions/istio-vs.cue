@@ -4,8 +4,8 @@
 		appliesToWorkloads: ["*"]
 		podDisruptive: false
 	}
-	description: "Handle Traffic Via Istio VirtualService."
-	labels: {}
+	description: "Deprecated: use a gateway-api/v1alpha1/http-route on a gateway with gatewayClassName istio. An Istio VirtualService, its spec as written, as 1.0.2 rendered it."
+	labels: "custom.definition.oam.dev/deprecated": "true"
 	type: "trait"
 }
 
