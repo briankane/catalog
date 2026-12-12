@@ -135,3 +135,8 @@ _mesh: {
 	traits: [{definition: "istio/v1alpha1/mesh", parameter: mode: "none"}]
 	expect: traits: "istio-v1alpha1-mesh": {healthy: true, message: "Out of the mesh"}
 }
+
+"holding the application for its sidecar outside sidecar mode is refused": test.#TraitRender & _mesh & {
+	parameter: holdApplicationUntilProxyStarts: true
+	expect: error: =~"holdApplicationUntilProxyStarts applies to sidecars: set mode sidecar"
+}

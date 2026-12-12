@@ -20,17 +20,16 @@ parameter: {
 	// +ui:label=CNI Agent
 	// +ui:showWhen=dataPlane == "sidecar"
 	cni: *false | bool
-	// +usage=The platform's own CNI layout, which the CNI agent needs on k3s, k3d, GKE, OpenShift, MicroK8s and minikube. Leave empty anywhere else. Every cluster the addon installs on takes the same value
+	// +usage=The platform's own CNI layout, which the CNI agent needs on k3s (k3d too, as it runs k3s), GKE, OpenShift, MicroK8s and minikube. Leave empty anywhere else. Every cluster the addon installs on takes the same value
 	// +ui:advanced
 	// +ui:label=Platform
 	// +ui:optionLabel=:Other
 	// +ui:optionLabel=k3s:k3s
-	// +ui:optionLabel=k3d:k3d
 	// +ui:optionLabel=gke:GKE
 	// +ui:optionLabel=openshift:OpenShift
 	// +ui:optionLabel=microk8s:MicroK8s
 	// +ui:optionLabel=minikube:minikube
-	platform: *"" | "k3s" | "k3d" | "gke" | "openshift" | "microk8s" | "minikube"
+	platform: *"" | "k3s" | "gke" | "openshift" | "microk8s" | "minikube"
 	// +usage=Namespace Istio runs in, and its root namespace, where mesh-wide policies go. Default: istio-system. Can't be changed once installed
 	// +ui:advanced
 	// +ui:label=Namespace
