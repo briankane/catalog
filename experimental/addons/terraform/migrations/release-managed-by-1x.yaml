@@ -1,0 +1,2 @@
+kind: guard
+description: Refuses while the 1.1.3 addon's HelmRelease still manages the release and nothing takes it over, since Flux would uninstall terraform-controller under every live Configuration, once the upgrade drops the HelmRelease
