@@ -242,6 +242,9 @@ _chartObjects: [
 ]
 
 _install: {
+	// The charts install no CRDs, so the owners check reads none.
+	crdNames: []
+
 	name:      "grafana"
 	namespace: parameter.namespace
 	chart: {
