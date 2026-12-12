@@ -146,6 +146,9 @@ Already running Grafana, from a `helm install`, your own Argo CD Application or 
 
 Upgrading from the verified grafana addon, 0.4.4? See [Upgrading from 0.4.4](/addons/catalog/grafana/upgrading).
 
+Applications on the o11y-definitions addon's dashboards, data sources or Configs? [Moving from
+o11y-definitions](/addons/catalog/grafana/moving-from-o11y-definitions) moves each one onto grafana-operator.
+
 ## Disabling
 
 ```shell

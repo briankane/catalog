@@ -35,6 +35,8 @@ restart started Grafana empty and 0.4.4's workflow filled it again.
 KubeVela's GC deletes 0.4.4's dashboards and data sources through the vela-prism addon after the upgrade, so keep
 vela-prism and o11y-definitions enabled until it has finished. The vela-prism `Grafana` called `default`, which is the
 admin Secret, is released rather than deleted, as is the `o11y-system` namespace.
+Applications of your own on o11y-definitions keep working beside 1.0.0; [Moving from
+o11y-definitions](/addons/catalog/grafana/moving-from-o11y-definitions) moves them onto grafana-operator.
 
 `vela addon upgrade` can't remove a stored parameter, so a password set in `adminPassword` stays in the
 `addon-secret-grafana` Secret in `vela-system`. 1.0.0 never reads it; remove it, keeping the other parameters, with
