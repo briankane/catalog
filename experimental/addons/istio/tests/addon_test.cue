@@ -352,6 +352,22 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	}
 }
 
+"on Argo CD, base and istiod ignore the webhook fields istiod writes, so they settle Synced": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "argo"
+	let Ignore = [{
+		group: "admissionregistration.k8s.io"
+		kind:  "ValidatingWebhookConfiguration"
+		jqPathExpressions: [".webhooks[]?.clientConfig.caBundle", ".webhooks[]?.failurePolicy"]
+	}]
+	expect: components: istio: properties: objects: [
+		{metadata: name: "istio-base", spec: ignoreDifferences: Ignore},
+		{metadata: name: "istiod-1-32", spec: ignoreDifferences: Ignore},
+		{metadata: name: "istio-cni", spec: ignoreDifferences?: _|_},
+		{metadata: name: "ztunnel", spec: ignoreDifferences?: _|_},
+	]
+}
+
 "an older minor runs as its own revision": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.31.5"

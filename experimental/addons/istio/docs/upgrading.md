@@ -28,7 +28,8 @@ within a day, and stop accepting changes. Plan a window for it.
    kubectl -n vela-system patch helmrelease istio --type merge -p '{"spec":{"suspend":true}}'
    ```
 
-3. Uninstall Istio 1.11, and delete the HelmRelease:
+3. Uninstall Istio 1.11, and delete the HelmRelease. Where 1.0.2 never got its chart, as on any install since
+   `charts.kubevela.net` went, Helm says the release is not found, and there is nothing to uninstall:
 
    ```shell
    helm uninstall istio-system-istio -n istio-system

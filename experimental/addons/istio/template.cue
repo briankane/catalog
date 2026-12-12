@@ -373,11 +373,36 @@ _meshConfig: [if parameter.chartInstall {
 	}]
 }]
 
+// istiod fills in its validating webhooks' CA bundle and turns their failurePolicy to Fail once it's ready, so Argo CD
+// would see base's and each istiod's Application OutOfSync for good, and self-heal them back. The shared install has
+// no way to say so per chart, so the addon adds it to those Applications.
+_argoIgnore: [{
+	group: "admissionregistration.k8s.io"
+	kind:  "ValidatingWebhookConfiguration"
+	jqPathExpressions: [".webhooks[]?.clientConfig.caBundle", ".webhooks[]?.failurePolicy"]
+}]
+_components: [for c in _install.components {
+	if parameter.installWith != "argo" || c.name != _install.name {c}
+	if parameter.installWith == "argo" if c.name == _install.name {
+		for k, v in c if k != "properties" {(k): v}
+		properties: objects: [for o in c.properties.objects {
+			if o.kind != "Application" || !(o.metadata.name == "istio-base" || o.metadata.name =~ "^istiod-") {o}
+			if o.kind == "Application" if o.metadata.name == "istio-base" || o.metadata.name =~ "^istiod-" {
+				for k, v in o if k != "spec" {(k): v}
+				spec: {
+					for k, v in o.spec {(k): v}
+					ignoreDifferences: _argoIgnore
+				}
+			}
+		}]
+	}
+}]
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, for c in _meshConfig {c}]
+		components: [for c in _components {c}, for c in _meshConfig {c}]
 		policies: [
 			for p in _install.policies {p},
 			if parameter.chartInstall {
