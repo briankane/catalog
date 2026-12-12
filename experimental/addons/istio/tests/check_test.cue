@@ -131,7 +131,7 @@ _no1x: [
 	}
 	expect: {
 		phase:   "failed"
-		message: "cluster local still runs 3 pods on Istio revision 1-31 (in orders, shop), which is going: restart their workloads onto the remaining revision first, such as kubectl rollout restart deployment -n shop, then upgrade again"
+		message: "cluster local still runs 3 pods on Istio revision 1-31 (in orders, shop), which is going: move their workloads to the revision that stays (the mesh trait's revision default, or no istio.io/rev=canary on the namespace) and restart them, such as kubectl rollout restart deployment -n shop, then upgrade again"
 	}
 }
 
@@ -160,6 +160,23 @@ _no1x: [
 		]
 	}
 	expect: {phase: "failed", message: =~"^cluster local has namespaces labelled istio.io/rev=canary \\(orders\\), which is going"}
+}
+
+"names one pod as one": test.#WorkflowStepExec & _step & {
+	_props: {removedRevisions: ["1-32"], canaryRemoved: true}
+	mocks: {
+		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": (_placed & {_clusters: ["local"]}).out
+		"vela/kube": "#List": [
+			(_istiods & {_items: [_ours]}).out,
+			(_list & {_kind: "Pod", _labels: "security.istio.io/tlsMode": "istio", _items: [(_pod & {_ns: "orders", _name: "orders-1", _rev: "1-32"}).out]}).out,
+			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "1-32"}).out,
+			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "canary"}).out,
+		]
+	}
+	expect: {
+		phase:   "failed"
+		message: =~"^cluster local still runs 1 pod on Istio revision 1-32 \\(in orders\\)"
+	}
 }
 
 "passes a removal once nothing is left on the revision": test.#WorkflowStepExec & _step & {

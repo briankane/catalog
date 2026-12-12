@@ -60,10 +60,11 @@ you labelled `canary` back to `default`.
 In ambient mode, ztunnel upgrades in place at the swap, one node at a time, and each node's ambient traffic drops
 briefly while its ztunnel pod is replaced. Istio has no way round that yet; do it when a blip is acceptable.
 
-**Then clear the canary.**
+**Then clear the canary.** `vela addon upgrade` keeps every parameter you don't name, so it can't clear one: run
+`vela addon enable` with the parameters you want, `canaryVersion` left out (in VelaUX, empty the field and upgrade).
 
 ```shell
-vela addon upgrade istio version=1.32.1
+vela addon enable istio version=1.32.1
 ```
 
 This uninstalls `istiod-1-31`. It's refused while any pod still runs on `1-31`, or any namespace is labelled
@@ -71,13 +72,15 @@ This uninstalls `istiod-1-31`. It's refused while any pod still runs on `1-31`, 
 namespaces' new pods would get no sidecar:
 
 ```
-cluster local still runs 3 pods on Istio revision 1-31 (in orders, shop), which is going: restart their workloads
-onto the remaining revision first, such as kubectl rollout restart deployment -n shop, then upgrade again
+cluster local still runs 3 pods on Istio revision 1-31 (in orders, shop), which is going: move their workloads to
+the revision that stays (the mesh trait's revision default, or no istio.io/rev=canary on the namespace) and restart
+them, such as kubectl rollout restart deployment -n shop, then upgrade again
 ```
 
 ## Rolling back
 
-Before the swap, clear `canaryVersion` (once nothing runs on the canary). After it, swap back:
+Before the swap, clear `canaryVersion` (once nothing runs on the canary), with `vela addon enable istio
+version=1.31.5`. After it, swap back:
 
 ```shell
 vela addon upgrade istio version=1.31.5 canaryVersion=1.32.1
