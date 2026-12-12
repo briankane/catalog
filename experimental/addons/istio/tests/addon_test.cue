@@ -268,14 +268,20 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	}
 }
 
-"platform reaches every chart": test.#AddonRender & {
+"k3d takes the k3s platform, as Istio's k3d profile has the wrong plugin directory for current k3s": test.#AddonRender & {
 	addon: ".."
 	parameter: platform: "k3d"
+	expect: error: =~"platform"
+}
+
+"platform reaches every chart": test.#AddonRender & {
+	addon: ".."
+	parameter: platform: "k3s"
 	expect: components: {
-		"istio-base": properties: values: global: platform:  "k3d"
-		"istiod-1-32": properties: values: global: platform: "k3d"
-		"istio-cni": properties: values: global: platform:   "k3d"
-		ztunnel: properties: values: global: platform:       "k3d"
+		"istio-base": properties: values: global: platform:  "k3s"
+		"istiod-1-32": properties: values: global: platform: "k3s"
+		"istio-cni": properties: values: global: platform:   "k3s"
+		ztunnel: properties: values: global: platform:       "k3s"
 	}
 }
 
