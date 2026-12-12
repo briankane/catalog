@@ -1,6 +1,7 @@
-import "vela/test"
+import ( "vela/test"
 
-// 1.0.2's traits, kept for the Applications that use them: each renders as 1.0.2 rendered it.
+	// 1.0.2's traits, kept for the Applications that use them: each renders as 1.0.2 rendered it.
+)
 
 _web: {
 	context: {name: "web", namespace: "shop", revision: "web-v2"}
@@ -62,7 +63,9 @@ _web: {
 			metadata: name: "web"
 			spec: {selector: {"app.oam.dev/component": "web"} @exact(), ports: [{port: 8080, targetPort: 8080}] @exact(), type: "ClusterIP"} @exact()
 		}
-		virtualService: spec: {hosts: ["web"], http: [{route: [{destination: {host: "web", port: number: 8080}}]}]} @exact()
+		virtualService: {
+			spec: {hosts: ["web"], http: [{route: [{destination: {host: "web", port: number: 8080}}]}]} @exact()
+		}
 		destinationRule: {
 			apiVersion: "networking.istio.io/v1alpha3"
 			kind:       "DestinationRule"

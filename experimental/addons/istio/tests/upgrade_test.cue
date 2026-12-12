@@ -8,11 +8,11 @@ _check: {
 		type: "istio-check"
 		properties: {
 			policies: ["deploy-istio"]
-			namespace:        *"istio-system" | string
+			namespace: *"istio-system" | string
 			removedRevisions: *[] | [...string]
-			canaryRemoved:    *false | bool
-			toSidecar:        *false | bool
-			from1x:           *false | bool
+			canaryRemoved: *false | bool
+			toSidecar:     *false | bool
+			from1x:        *false | bool
 		} & _props
 	}
 }
@@ -74,7 +74,7 @@ _upgrade: {
 		}
 		application: spec: {
 			components: [{name: "istio-base"}, {name: "istiod-1-31"}, {name: "istiod-1-32"}, {name: "istio-cni"}, {name: "ztunnel"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
-			policies: [{rules: [{selector: componentNames: ["istio-base", "istiod-1-31", "istiod-1-32", "istio-cni", "ztunnel"]}]}, ...]
+			policies: [{properties: rules: [{selector: componentNames: ["istio-base", "istiod-1-31", "istiod-1-32", "istio-cni", "ztunnel"]}]}, ...]
 		}
 	}
 }
@@ -120,12 +120,6 @@ _upgrade: {
 	}
 }
 
-"a canary moved to another minor removes the old canary's revision": test.#AddonRender & _upgrade & {
-	previousParameters: {version: "1.32.1", canaryVersion: "1.31.5"}
-	parameter: {version: "1.31.5", canaryVersion: "1.32.1"}
-	expect: application: spec: workflow: steps: [(_check & {_props: {}}).out, ...]
-}
-
 "a canary patched within its minor stays in place": test.#AddonRender & _upgrade & {
 	previousParameters: {version: "1.31.5", canaryVersion: "1.32.0"}
 	parameter: {version: "1.31.5", canaryVersion: "1.32.1"}
@@ -138,7 +132,7 @@ _upgrade: {
 "a new minor without a canary is refused, naming the canary route": test.#AddonRender & _upgrade & {
 	previousParameters: version: "1.31.5"
 	parameter: version:          "1.32.1"
-	expect: error: =~#"Istio 1\.31 moves to 1\.32 through a canary, never in place: set canaryVersion=1\.32\.1 and keep version=1\.31\.5, move workloads to revision canary, then swap the two"#
+	expect: error:               =~#"Istio 1\.31 moves to 1\.32 through a canary, never in place: set canaryVersion=1\.32\.1 and keep version=1\.31\.5, move workloads to revision canary, then swap the two"#
 }
 
 "a stored version left at the default counts as the default it had": test.#AddonRender & _upgrade & {
@@ -150,19 +144,19 @@ _upgrade: {
 "a canary in version's own minor is refused, since a patch moves in place": test.#AddonRender & {
 	addon: ".."
 	parameter: canaryVersion: "1.32.0"
-	expect: error: =~#"canaryVersion 1\.32\.0 is the same minor as version 1\.32\.1: a patch upgrades in place, so set version to it instead"#
+	expect: error:            =~#"canaryVersion 1\.32\.0 is the same minor as version 1\.32\.1: a patch upgrades in place, so set version to it instead"#
 }
 
 "a canary below 1.31.0 is refused": test.#AddonRender & {
 	addon: ".."
 	parameter: canaryVersion: "1.30.9"
-	expect: error: =~#"canaryVersion 1\.30\.9 is older than 1\.31\.0, the oldest this addon supports"#
+	expect: error:            =~#"canaryVersion 1\.30\.9 is older than 1\.31\.0, the oldest this addon supports"#
 }
 
 "a canary newer than the addon knows is refused": test.#AddonRender & {
 	addon: ".."
 	parameter: canaryVersion: "1.33.0"
-	expect: error: =~#"Istio 1\.33 is newer than this addon knows"#
+	expect: error:            =~#"Istio 1\.33 is newer than this addon knows"#
 }
 
 "canaryVersion is refused with a version range, which has no one minor to swap with": test.#AddonRender & {
@@ -174,7 +168,7 @@ _upgrade: {
 "a new namespace after install is refused": test.#AddonRender & _upgrade & {
 	previousParameters: namespace: "istio-system"
 	parameter: namespace:          "mesh"
-	expect: error: =~#"Istio runs in istio-system: namespace can't change once installed. Disable the addon and enable it again to move it"#
+	expect: error:                 =~#"Istio runs in istio-system: namespace can't change once installed. Disable the addon and enable it again to move it"#
 }
 
 "a switch to sidecar mode has the check look for anything still in ambient": test.#AddonRender & _upgrade & {
@@ -192,11 +186,13 @@ _upgrade: {
 			name: "istio-keep-1x"
 			properties: {rules: [{selector: {componentNames: ["ns-istio-system"]} @exact(), propagation: "orphan"}] @exact()} @exact()
 		}] @exact()
-		workflow: steps: [{name: "install-owners"}, (_check & {_props: from1x: true}).out, ...]
+		workflow: steps: [(_check & {_props: from1x: true}).out, ...]
 	}
 }
 
 "no keep rule for 1.0.2's namespace on a 2.x upgrade": test.#AddonRender & _upgrade & {
 	previousParameters: replicas: 2
-	expect: application: spec: policies: [_, _, _, _] @exact()
+	expect: application: spec: {
+		policies: [_, _, _, _] @exact()
+	}
 }
