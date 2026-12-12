@@ -169,6 +169,10 @@ The Rollout runs the pods and keeps the Deployment at none. A trait that writes 
 it on every reconcile, so the `rollout` trait refuses to sit beside `scaler`, `hpa`, `cpuscaler`, or the keda addon's
 autoscalers. Use the trait's own `autoscaling` instead, which scales the Rollout.
 
+It refuses Kruise Rollout's traits on the same component too (the kruise-rollout addon's
+`kruise-rollout/v1alpha1/rollout`, `kruise-rollout` and `rolling-release`): two controllers would each take the
+Deployment's rollout.
+
 ### Taking the trait off
 
 Taking the trait off deletes the Rollout and its pods, and the Deployment is still at none: an outage. Bring the

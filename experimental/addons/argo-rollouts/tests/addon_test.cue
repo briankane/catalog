@@ -424,8 +424,23 @@ _plugin: "ghcr.io/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi"
 					metadata: name: "argo-rollouts-v1alpha1-rollout"
 					spec: {
 						appliesToWorkloads: ["deployments.apps"]
-						conflictsWith: ["scaler", "hpa", "cpuscaler", "keda-v1alpha1-autoscaler", "keda-v1alpha1-http-autoscaler", "keda-auto-scaler"]
+						conflictsWith: ["scaler", "hpa", "cpuscaler", "keda-v1alpha1-autoscaler", "keda-v1alpha1-http-autoscaler", "keda-auto-scaler"] @contains()
 					}
+				}] @contains()
+			}
+		}]
+	}]
+}
+
+"the rollout trait refuses beside a Kruise Rollout trait, since both would take the Deployment's rollout": test.#AddonRender & {
+	addon: ".."
+	expect: components: "crate-argo-rollouts": properties: objects: [{
+		spec: components: [{
+			properties: {
+				objects: [{
+					kind: "TraitDefinition"
+					metadata: name: "argo-rollouts-v1alpha1-rollout"
+					spec: conflictsWith: ["kruise-rollout-v1alpha1-rollout", "kruise-rollout", "rolling-release"] @contains()
 				}] @contains()
 			}
 		}]

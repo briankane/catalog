@@ -4,8 +4,12 @@ rollout: {
 	description: "Rolls the component's Deployment out a step at a time, as a canary or blue-green: an Argo Rollouts Rollout takes over its pods, and the Deployment stays as the template."
 	attributes: {
 		appliesToWorkloads: ["deployments.apps"]
-		// Each of these sets the Deployment's replicas, which the Rollout keeps at none.
-		conflictsWith: ["scaler", "hpa", "cpuscaler", "keda-v1alpha1-autoscaler", "keda-v1alpha1-http-autoscaler", "keda-auto-scaler"]
+		// The autoscalers set the Deployment's replicas, which the Rollout keeps at none; Kruise Rollout's traits would
+		// take the same Deployment's rollout.
+		conflictsWith: [
+			"scaler", "hpa", "cpuscaler", "keda-v1alpha1-autoscaler", "keda-v1alpha1-http-autoscaler", "keda-auto-scaler",
+			"kruise-rollout-v1alpha1-rollout", "kruise-rollout", "rolling-release",
+		]
 		podDisruptive: false
 		status: {
 			// A pause is healthy: the deploy step waits for every trait, and a canary waiting for a promote would hold it
