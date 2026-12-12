@@ -132,6 +132,10 @@ _fileLogs: """
 
 	loki.process "pod_logs" {
 		stage.cri { }
+		// One stream per container, not per log file.
+		stage.label_drop {
+			values = ["filename"]
+		}
 		forward_to = [loki.relabel.cluster.receiver]
 	}
 	"""
