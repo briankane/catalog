@@ -1,15 +1,12 @@
 name: istio
-version: 1.0.2
-description: Enable service mash and managing triffic shiffting in workflow.
-icon: https://github.com/istio/istio/raw/master/logo/istio-bluelogo-whitebackground-unframed.svg
-url: https://istio.io/
+version: 2.0.0
+description: Istio connects, secures and observes the services in a cluster. Workloads join the mesh by label, in ambient mode or with sidecars, and get mutual TLS, authorization policies and Gateway API routing.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/istio/icon/color/istio-icon-color.svg
+url: https://istio.io
 
 tags:
-- service-mesh
+  - Graduated
+  - Service Mesh
 
-deployTo:
-  control_plane: true
-  runtime_cluster: true
-
-dependencies:
-- name: fluxcd
+system:
+  vela: ">=1.12.0"
