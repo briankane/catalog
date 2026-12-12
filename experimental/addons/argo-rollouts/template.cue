@@ -26,6 +26,15 @@ if parameter.highAvailability if parameter.replicas < 2 {
 }
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"analysisruns.argoproj.io",
+		"analysistemplates.argoproj.io",
+		"clusteranalysistemplates.argoproj.io",
+		"experiments.argoproj.io",
+		"rollouts.argoproj.io",
+	]
+
 	name:      "argo-rollouts"
 	namespace: parameter.namespace
 	chart: {
