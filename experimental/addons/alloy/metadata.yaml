@@ -1,0 +1,12 @@
+name: alloy
+version: 1.0.0
+description: Grafana Alloy runs on every node as the platform's telemetry agent, sending pod logs and Kubernetes events to Loki, profiles to Pyroscope, OTLP traces to Tempo or Jaeger, and metrics to a central Prometheus.
+icon: https://raw.githubusercontent.com/grafana/alloy/main/docs/sources/assets/alloy_icon_orange.svg
+url: https://grafana.com/oss/alloy-opentelemetry-collector/
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
