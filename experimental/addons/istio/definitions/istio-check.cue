@@ -37,8 +37,12 @@ template: {
 	read: {for c in _clusters {
 		(c): {
 			istiods: #List & {"c": c, kind: "Deployment", labels: app: "istiod"}
+			// Every pod with a sidecar; the revision it came from is in its sidecar.istio.io/status, as its istio.io/rev
+			// label may name a tag instead.
+			if len(parameter.removedRevisions) > 0 {
+				sidecars: #List & {"c": c, kind: "Pod", labels: "security.istio.io/tlsMode": "istio"}
+			}
 			for r in parameter.removedRevisions {
-				"pods-\(r)": #List & {"c": c, kind: "Pod", labels: "istio.io/rev": r}
 				"namespaces-\(r)": #List & {"c": c, kind: "Namespace", labels: "istio.io/rev": r}
 			}
 			if parameter.canaryRemoved {
@@ -87,7 +91,7 @@ template: {
 			let Old = [if parameter.from1x for v in ["v2", "v2beta1"] if R["helmrelease-\(v)"].$returns.err == _|_ if R["helmrelease-\(v)"].$returns.value != _|_ {v}]
 			let Removed = [for r in parameter.removedRevisions {
 				rev: r
-				pods: [for p in (Items & {k: "pods-\(r)"}).out if p.metadata.namespace != parameter.namespace {p}]
+				pods: [for p in (Items & {k: "sidecars"}).out if p.metadata.namespace != parameter.namespace if (*p.metadata.annotations["sidecar.istio.io/status"] | "") =~ "\"revision\":\"\(r)\"" {p}]
 				namespaces: [for n in (Items & {k: "namespaces-\(r)"}).out {n.metadata.name}]
 			}]
 			let Where = {
