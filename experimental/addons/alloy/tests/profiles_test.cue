@@ -45,7 +45,7 @@ _profiles: {
 	definition: "fixtures/deployment"
 	context: {name: "shop", namespace: "team-web"}
 	parameter: image: "shop:1.0"
-	traits: [{definition: "../crates/alloy/v1alpha1/definitions/profiles", parameter: {port: 6060, types: ["cpu", "memory"]}}]
+	traits: [{definition: "alloy/v1alpha1/profiles", parameter: {port: 6060, types: ["cpu", "memory"]}}]
 	expect: traits: "alloy-v1alpha1-profiles": {
 		healthy: true
 		message: "Profiles cpu, memory pulled from :6060 by the Alloy on each pod's node"
