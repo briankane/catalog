@@ -48,6 +48,7 @@
 }
 
 template: {
+	let Rules = *parameter.rules | []
 	outputs: "authorization-policy": {
 		apiVersion: "security.istio.io/v1"
 		kind:       "AuthorizationPolicy"
@@ -63,7 +64,7 @@ template: {
 			// An ALLOW policy with no rules denies every request, which denyAll asks for.
 			if !parameter.denyAll {
 				action: parameter.action
-				rules: [for r in parameter.rules {
+				rules: [for r in Rules {
 					if r.from != _|_ {
 						from: [{source: {
 							if r.from.serviceAccounts != _|_ {principals: [for a in r.from.serviceAccounts {"*/ns/\(*a.namespace | context.namespace)/sa/\(a.name)"}]}
@@ -84,9 +85,9 @@ template: {
 	}
 
 	errs: [
-		if !parameter.denyAll if parameter.action == "ALLOW" if len(parameter.rules) == 0 {"an ALLOW policy with no rules denies every request: add rules, or set denyAll to mean it"},
-		if parameter.denyAll if len(parameter.rules) > 0 {"denyAll takes no rules: it denies every request"},
-		for i, r in parameter.rules if r.from == _|_ if r.to == _|_ {"rule \(i+1) has neither from nor to, so it matches every request: say who or what it allows"},
+		if !parameter.denyAll if parameter.action == "ALLOW" if len(Rules) == 0 {"an ALLOW policy with no rules denies every request: add rules, or set denyAll to mean it"},
+		if parameter.denyAll if len(Rules) > 0 {"denyAll takes no rules: it denies every request"},
+		for i, r in Rules if r.from == _|_ if r.to == _|_ {"rule \(i+1) has neither from nor to, so it matches every request: say who or what it allows"},
 	]
 
 	parameter: {
@@ -98,7 +99,7 @@ template: {
 		action: *"ALLOW" | "DENY" | "AUDIT"
 		// +usage=Rules, any one of which a request must match. Within a rule, from and to must both match
 		// +ui:label=Rules
-		rules: *[] | [...{
+		rules?: [...{
 			// +usage=Who the request comes from: any of the service accounts, namespaces or addresses listed. Needs mutual TLS for accounts and namespaces, as the mesh gives
 			// +ui:label=From
 			from?: {
