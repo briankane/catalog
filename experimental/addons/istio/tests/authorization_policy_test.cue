@@ -101,6 +101,21 @@ _apStatus: {
 	}
 }
 
+// Istio 1.32 accepts the policy (status True) with the HTTP rules dropped, as it writes on a cluster.
+"an HTTP rule ztunnel drops from an accepted policy is unhealthy, with Istio's reason": test.#ComponentStatus & _apStatus & {
+	_trait: rules: [{to: methods: ["GET"]}]
+	observed: traits: "istio-v1alpha1-authorization-policy": outputs: "authorization-policy": status: conditions: [{
+		type:    "ZtunnelAccepted"
+		status:  "True"
+		reason:  "UnsupportedValue"
+		message: "ztunnel does not support HTTP attributes (found: methods). In ambient mode you must use a waypoint proxy to enforce HTTP rules. Within an ALLOW policy, rules matching HTTP attributes are omitted. This will be more restrictive than requested."
+	}]
+	expect: traits: "istio-v1alpha1-authorization-policy": {
+		healthy: false
+		message: "Not enforced by ztunnel: ztunnel does not support HTTP attributes (found: methods). In ambient mode you must use a waypoint proxy to enforce HTTP rules. Within an ALLOW policy, rules matching HTTP attributes are omitted. This will be more restrictive than requested. Set at to waypoint, with a waypoint for the component"
+	}
+}
+
 "enforced by the waypoint": test.#ComponentStatus & _apStatus & {
 	_trait: {at: "waypoint", rules: [{to: methods: ["GET"]}]}
 	observed: traits: "istio-v1alpha1-authorization-policy": outputs: "authorization-policy": status: conditions: [{type: "WaypointAccepted", status: "True", reason: "Accepted", message: "bound to shop/shop-waypoint"}]

@@ -65,7 +65,7 @@ carry on. They still write `networking.istio.io/v1alpha3` objects, which 1.32 se
 `istio-gateway` selects ingress gateway pods labelled `istio: ingressgateway`, which 2.0.0 doesn't install, so it routes
 nothing until you run one. Move to the Gateway API instead: a `gateway-api/v1alpha1/gateway` with
 `gatewayClassName: istio`, from which Istio runs its own proxy, and a `gateway-api/v1alpha1/http-route` on the
-component, as in [Ingress](/addons/catalog/istio/guide#ingress).
+component, as in [Ingress](/addons/catalog/istio/#ingress).
 
 | 1.0.2 trait | Use instead |
 | --- | --- |

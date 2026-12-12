@@ -6,10 +6,11 @@
 		podDisruptive: false
 		status: {
 			// Ambient mode writes ZtunnelAccepted or WaypointAccepted on the policy, and the addon's analysis writes errors;
-			// sidecar mode writes no status of its own.
+			// sidecar mode writes no status of its own. A policy accepted with rules dropped is True with reason
+			// UnsupportedValue, so that reason counts as refused too.
 			healthPolicy: #"""
 				_status: *context.outputs."authorization-policy".status | {}
-				_refused: [for c in *_status.conditions | [] if (c.type == "ZtunnelAccepted" || c.type == "WaypointAccepted") && c.status == "False" {c}]
+				_refused: [for c in *_status.conditions | [] if (c.type == "ZtunnelAccepted" || c.type == "WaypointAccepted") if c.status == "False" || (*c.reason | "") == "UnsupportedValue" {c}]
 				_errors: [for m in *_status.validationMessages | [] if m.level == "ERROR" {m}]
 				isHealth: len(_refused) == 0 && len(_errors) == 0
 				"""#
@@ -23,11 +24,15 @@
 					t: string
 					out: [for c in _conditions if c.type == t {c}]
 				}
+				_refused: {
+					c: {...}
+					out: c.status == "False" || (*c.reason | "") == "UnsupportedValue"
+				}
 				_ztunnel: (_of & {t: "ZtunnelAccepted"}).out
 				_waypoint: (_of & {t: "WaypointAccepted"}).out
 				message: [
-					if len(_ztunnel) > 0 if _ztunnel[0].status == "False" {"Not enforced by ztunnel: \(_ztunnel[0].message) Set at to waypoint, with a waypoint for the component"},
-					if len(_waypoint) > 0 if _waypoint[0].status == "False" {"Not accepted by a waypoint: \(_waypoint[0].message). Give the component a waypoint with the mesh trait"},
+					if len(_ztunnel) > 0 if (_refused & {c: _ztunnel[0]}).out {"Not enforced by ztunnel: \(_ztunnel[0].message) Set at to waypoint, with a waypoint for the component"},
+					if len(_waypoint) > 0 if (_refused & {c: _waypoint[0]}).out {"Not accepted by a waypoint: \(_waypoint[0].message). Give the component a waypoint with the mesh trait"},
 					if len(_errors) > 0 {"Istio's analysis: \(_errors[0].type.code) \(_errors[0].type.name)"},
 					if len(_ztunnel) > 0 {"\(_action) policy enforced by ztunnel"},
 					if len(_waypoint) > 0 {"\(_action) policy enforced by the waypoint (\(_waypoint[0].message))"},
