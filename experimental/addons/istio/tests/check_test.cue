@@ -41,10 +41,19 @@ _istiods: {
 
 _ours: {metadata: {name: "istiod-1-32", namespace: "istio-system"}}
 
+// A pod with a sidecar from revision _rev. The injector writes the revision it came from in sidecar.istio.io/status;
+// the pod's istio.io/rev label is whatever its template asked for, a tag such as canary as often as a revision.
 _pod: {
 	_ns:   string
 	_name: string
-	out: {metadata: {name: _name, namespace: _ns}}
+	_rev:  *"1-31" | string
+	_tag:  *"canary" | string
+	out: {metadata: {
+		name:      _name
+		namespace: _ns
+		labels: {"istio.io/rev": _tag, "security.istio.io/tlsMode": "istio"}
+		annotations: "sidecar.istio.io/status": "{\"initContainers\":[\"istio-init\"],\"containers\":[\"istio-proxy\"],\"volumes\":[\"istio-envoy\"],\"imagePullSecrets\":null,\"revision\":\"\(_rev)\"}"
+	}}
 }
 
 // No HelmRelease from 1.0.2: neither Flux API version has one.
@@ -110,11 +119,12 @@ _no1x: [
 		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": (_placed & {_clusters: ["local"]}).out
 		"vela/kube": "#List": [
 			(_istiods & {_items: [_ours, {metadata: {name: "istiod-1-31", namespace: "istio-system"}}]}).out,
-			(_list & {_kind: "Pod", _labels: "istio.io/rev": "1-31", _items: [
+			(_list & {_kind: "Pod", _labels: "security.istio.io/tlsMode": "istio", _items: [
 				(_pod & {_ns: "shop", _name: "web-1"}).out,
-				(_pod & {_ns: "shop", _name: "web-2"}).out,
-				(_pod & {_ns: "orders", _name: "api-1"}).out,
-				(_pod & {_ns: "istio-system", _name: "istiod-1-31-abc"}).out,
+				(_pod & {_ns: "shop", _name: "web-2", _tag: "default"}).out,
+				(_pod & {_ns: "orders", _name: "api-1", _tag: "1-31"}).out,
+				(_pod & {_ns: "payments", _name: "pay-1", _rev: "1-32"}).out,
+				(_pod & {_ns: "istio-system", _name: "gateway-abc"}).out,
 			]}).out,
 			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "1-31"}).out,
 		]
@@ -131,7 +141,7 @@ _no1x: [
 		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": (_placed & {_clusters: ["local"]}).out
 		"vela/kube": "#List": [
 			(_istiods & {_items: [_ours]}).out,
-			(_list & {_kind: "Pod", _labels: "istio.io/rev": "1-31"}).out,
+			(_list & {_kind: "Pod", _labels: "security.istio.io/tlsMode": "istio"}).out,
 			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "1-31", _items: [{metadata: name: "shop"}]}).out,
 		]
 	}
@@ -144,7 +154,7 @@ _no1x: [
 		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": (_placed & {_clusters: ["local"]}).out
 		"vela/kube": "#List": [
 			(_istiods & {_items: [_ours]}).out,
-			(_list & {_kind: "Pod", _labels: "istio.io/rev": "1-31"}).out,
+			(_list & {_kind: "Pod", _labels: "security.istio.io/tlsMode": "istio"}).out,
 			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "1-31"}).out,
 			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "canary", _items: [{metadata: name: "orders"}]}).out,
 		]
@@ -158,7 +168,7 @@ _no1x: [
 		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": (_placed & {_clusters: ["local"]}).out
 		"vela/kube": "#List": [
 			(_istiods & {_items: [_ours]}).out,
-			(_list & {_kind: "Pod", _labels: "istio.io/rev": "1-31", _items: [(_pod & {_ns: "istio-system", _name: "ztunnel-x"}).out]}).out,
+			(_list & {_kind: "Pod", _labels: "security.istio.io/tlsMode": "istio", _items: [(_pod & {_ns: "istio-system", _name: "gateway-x"}).out, (_pod & {_ns: "shop", _name: "web-1", _rev: "1-32"}).out]}).out,
 			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "1-31"}).out,
 			(_list & {_kind: "Namespace", _labels: "istio.io/rev": "canary"}).out,
 		]
