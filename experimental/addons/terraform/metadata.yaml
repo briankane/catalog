@@ -1,0 +1,13 @@
+name: terraform
+version: 2.0.0
+description: terraform-controller runs Terraform or OpenTofu for your Applications, applying HCL written inline or kept in git and writing its outputs to a Secret your workloads read, with each cloud's credentials kept in a Config.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubevela/icon/color/kubevela-icon-color.svg
+url: https://github.com/oam-dev/terraform-controller
+
+tags:
+  - Incubating
+  - Automation & Configuration
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
