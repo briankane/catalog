@@ -93,6 +93,10 @@ _defaultConfig: """
 
 	loki.process "pod_logs" {
 		stage.cri { }
+		// One stream per container, not per log file.
+		stage.label_drop {
+			values = ["filename"]
+		}
 		forward_to = [loki.relabel.cluster.receiver]
 	}
 
@@ -149,7 +153,7 @@ _defaultConfig: """
 					}
 					rbac: {
 						rules: [{apiGroups: [""], resources: ["pods", "namespaces"], verbs: _verbs}] @exact()
-						clusterRules: [] @exact()
+						clusterRules: [{apiGroups: [""], resources: ["nodes"], verbs: _verbs}] @exact()
 					}
 					service: internalTrafficPolicy: "Cluster"
 					serviceMonitor: enabled: false
@@ -356,7 +360,7 @@ _defaultConfig: """
 					controller: {type: "deployment", replicas: 1, updateStrategy: type: "Recreate"}
 					rbac: {
 						rules: [{apiGroups: [""], resources: ["events"], verbs: _verbs}] @exact()
-						clusterRules: [] @exact()
+						clusterRules: [{apiGroups: [""], resources: ["nodes"], verbs: _verbs}] @exact()
 					}
 				}
 			}
@@ -448,6 +452,7 @@ _defaultConfig: """
 	addon: ".."
 	parameter: clusters: ["local", "eu-1"]
 	expect: {
+		components: alloy: properties: values: controller: podAnnotations: "alloy.addons.oam.dev/clusters": "local,eu-1"
 		components: "alloy-cluster-eu-1": {
 			type: "k8s-objects"
 			properties: objects: [{
@@ -467,7 +472,9 @@ _defaultConfig: """
 				{type: "topology", name: "alloy-cluster-eu-1", properties: clusters: ["eu-1"]},
 				{type: "override", name: "alloy-cluster-eu-1-only", properties: selector: ["alloy-cluster-eu-1"]},
 				{type: "override", name: "alloy-components", properties: selector: ["alloy", ...!~"^alloy-cluster-"]},
+				{type: "take-over", properties: rules: [{selector: resourceTypes: ["Namespace"]}]},
 				{type: "shared-resource", properties: rules: [{selector: resourceTypes: ["Namespace"]}]},
+				{type: "garbage-collect", properties: rules: [{selector: resourceTypes: ["Namespace"], strategy: "never"}]},
 			] @contains()
 			workflow: steps: [
 				{name: "install-owners"},

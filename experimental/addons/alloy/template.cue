@@ -3,6 +3,7 @@ package main
 import "strings"
 
 _verbs: ["get", "list", "watch"]
+_nodes: {apiGroups: [""], resources: ["nodes"], verbs: _verbs}
 
 // Where the agent keeps log positions and its write-ahead log, on each node, so a restart neither loses nor repeats
 // lines. Named for the namespace, so two Alloys on a node never share it.
@@ -56,6 +57,8 @@ _agent: {
 	}
 	controller: {
 		type: *"daemonset" | _
+		// Pods read their cluster's name as they start, so naming clusters rolls them.
+		if len(_named) > 0 {podAnnotations: "alloy.addons.oam.dev/clusters": *strings.Join(_named, ",") | _}
 		volumes: extra: *[{name: _state.name, hostPath: {path: "\(_state.path)-\(parameter.namespace)", type: "DirectoryOrCreate"}}] | _
 		_pods
 	}
@@ -69,7 +72,8 @@ _agent: {
 			if parameter.metrics != _|_ {apiGroups: ["", "discovery.k8s.io"], resources: ["endpoints", "endpointslices", "services"], verbs: _verbs},
 			if parameter.metrics != _|_ {apiGroups: ["monitoring.coreos.com"], resources: ["servicemonitors", "podmonitors"], verbs: _verbs},
 		] | _
-		clusterRules: *[] | _
+		// The chart renders an empty list here as broken YAML, so it holds the one cluster-scoped read discovery uses.
+		clusterRules: *[_nodes] | _
 	}
 	// An app's OTLP reaches the agent on its own node.
 	service: internalTrafficPolicy: *[if parameter.traces != _|_ {"Local"}, "Cluster"][0] | _
@@ -98,12 +102,13 @@ _events: {
 	controller: {
 		type:     *"deployment" | _
 		replicas: *1 | _
+		if len(_named) > 0 {podAnnotations: "alloy.addons.oam.dev/clusters": *strings.Join(_named, ",") | _}
 		updateStrategy: type: *"Recreate" | _
 		_pods
 	}
 	rbac: {
 		rules: *[{apiGroups: [""], resources: ["events"], verbs: _verbs}] | _
-		clusterRules: *[] | _
+		clusterRules: *[_nodes] | _
 	}
 	serviceMonitor: enabled: *parameter.monitoring | _
 }
@@ -189,11 +194,17 @@ output: {
 				name: "alloy-cluster-\(c)-only"
 				properties: selector: ["alloy-cluster-\(c)"]
 			},
-			// The namespace may be shared, such as with another addon: it goes only once nothing else holds it.
+			// The ConfigMap needs the namespace ahead of the charts. It may be there already, made by an installer or
+			// shared with another addon, so it is taken over or shared, and never deleted with the addon.
+			for p in [{type: "take-over", name: "alloy-namespace-take-over"}, {type: "shared-resource", name: "alloy-namespace-shared"}]
 			if parameter.chartInstall if len(_named) > 0 {
-				type: "shared-resource"
-				name: "alloy-shared-namespace"
+				p
 				properties: rules: [{selector: resourceTypes: ["Namespace"]}]
+			},
+			if parameter.chartInstall if len(_named) > 0 {
+				type: "garbage-collect"
+				name: "alloy-namespace-keep"
+				properties: rules: [{selector: resourceTypes: ["Namespace"], strategy: "never"}]
 			},
 		]
 	}
