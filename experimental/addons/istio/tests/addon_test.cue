@@ -334,13 +334,13 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	}
 }
 
-"installWith argo installs the charts as Argo CD Applications, base kept without the deleting finalizer": test.#AddonRender & {
+"installWith argo installs the charts as Argo CD Applications, each with the finalizer, as Argo CD keeps only the CRDs": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
 		components: istio: properties: {
 			objects: [
-				{kind: "Application", metadata: {name: "istio-base", finalizers: [] @exact()}, spec: source: {chart: "base", targetRevision: "1.32.1"}},
+				{kind: "Application", metadata: {name: "istio-base", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: source: {chart: "base", targetRevision: "1.32.1"}},
 				{kind: "Application", metadata: {name: "istiod-1-32", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: syncPolicy: retry: limit: -1},
 				{kind: "Application", metadata: name: "istio-cni"},
 				{kind: "Application", metadata: name: "ztunnel"},
