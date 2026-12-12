@@ -115,7 +115,7 @@ template: {
 				},
 				for r in Removed if len(r.pods) > 0 {
 					let NS = (Where & {pods: r.pods}).out
-					"cluster \(c) still runs \(len(r.pods)) pods on Istio revision \(r.rev) (in \(strings.Join(NS, ", "))), which is going: restart their workloads onto the remaining revision first, such as kubectl rollout restart deployment -n \(NS[len(NS)-1]), then upgrade again"
+					"cluster \(c) still runs \(len(r.pods)) \([if len(r.pods) == 1 {"pod"}, "pods"][0]) on Istio revision \(r.rev) (in \(strings.Join(NS, ", "))), which is going: move their workloads to the revision that stays (the mesh trait's revision default, or no istio.io/rev=canary on the namespace) and restart them, such as kubectl rollout restart deployment -n \(NS[len(NS)-1]), then upgrade again"
 				},
 				for r in Removed if len(r.namespaces) > 0 {
 					"cluster \(c) has namespaces labelled istio.io/rev=\(r.rev) (\(strings.Join(r.namespaces, ", "))), which is going: label them istio.io/rev=default first, as their new pods would get no sidecar"
