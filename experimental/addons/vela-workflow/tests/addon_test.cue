@@ -102,7 +102,8 @@ _steps: [
 
 "the CRDs Job applies workflowruns always, and KubeVela's three CRDs only where nothing else writes them": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: components: [_, _, {properties: cmd: ["sh", "-c", =~"for f in core.oam.dev_workflows.yaml core.oam.dev_workflowstepdefinitions.yaml cue.oam.dev_packages.yaml; do"]}]
+	// kubectl leaves managedFields out of what it prints unless asked.
+	expect: application: spec: components: [_, _, {properties: cmd: ["sh", "-c", =~"for f in core.oam.dev_workflows.yaml core.oam.dev_workflowstepdefinitions.yaml cue.oam.dev_packages.yaml; do\n\tlive=\\$\\(kubectl get -f \"/tmp/crds/\\$f\" --ignore-not-found --show-managed-fields -o json\\)"]}]
 }
 
 "names only the controller's own CRD for the owners check, never KubeVela's": test.#AddonRender & {

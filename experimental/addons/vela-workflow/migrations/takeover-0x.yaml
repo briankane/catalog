@@ -1,0 +1,3 @@
+kind: migration
+description: Stamps Helm's ownership on what 0.7 applied that the chart renders under the same names, the controller's Deployment, ServiceAccount and RBAC, so the chart upgrades the running controller in place. The CRD is the CRDs Job's and isn't stamped
+from: {major: 0, minor: 7}
