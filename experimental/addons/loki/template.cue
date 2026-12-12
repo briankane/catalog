@@ -175,6 +175,12 @@ _retentionStreams: [
 ]
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"replicatemplates.rollout-operator.grafana.com",
+		"zoneawarepoddisruptionbudgets.rollout-operator.grafana.com",
+	]
+
 	name:      "loki"
 	namespace: parameter.namespace
 	chart: {
