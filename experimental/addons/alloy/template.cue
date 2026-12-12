@@ -124,6 +124,11 @@ _vectorCheck: [if parameter.logs.collect != "off" {
 }]
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"podlogs.monitoring.grafana.com",
+	]
+
 	name:      "alloy"
 	namespace: parameter.namespace
 	chart: {
