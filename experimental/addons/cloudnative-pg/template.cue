@@ -42,6 +42,22 @@ if parameter.highAvailability if parameter.replicas < 2 {
 }
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"backups.postgresql.cnpg.io",
+		"clusterimagecatalogs.postgresql.cnpg.io",
+		"clusters.postgresql.cnpg.io",
+		"databaseroles.postgresql.cnpg.io",
+		"databases.postgresql.cnpg.io",
+		"failoverquorums.postgresql.cnpg.io",
+		"imagecatalogs.postgresql.cnpg.io",
+		"objectstores.barmancloud.cnpg.io",
+		"poolers.postgresql.cnpg.io",
+		"publications.postgresql.cnpg.io",
+		"scheduledbackups.postgresql.cnpg.io",
+		"subscriptions.postgresql.cnpg.io",
+	]
+
 	name:      "cloudnative-pg"
 	namespace: parameter.namespace
 	chart: {
