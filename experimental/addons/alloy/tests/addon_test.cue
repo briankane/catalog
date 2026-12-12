@@ -7,7 +7,7 @@ _crate: {
 	out: properties: objects: [{
 		kind: "Application"
 		metadata: name: "crate-alloy"
-		spec: components: [{
+		spec: components: [if len(_names) > 0 {
 			properties: objects: [for n in _names {
 				kind: "TraitDefinition"
 				metadata: name: "alloy-v1alpha1-\(n)"
@@ -166,8 +166,10 @@ _defaultConfig: """
 				{name: "alloy-components", type: "override"},
 			] @contains()
 			workflow: steps: [
+				{name: "install-owners", type: "alloy-install-check"},
 				{name: "vector-check", type: "alloy-vector-check", properties: {collect: "all"} @exact()},
 				{name: "deploy", type: "deploy", properties: policies: ["alloy-components", "deploy-alloy"]},
+				{name: "crate-alloy", type: "apply-component"},
 			] @exact()
 		}
 		plan: definitions: {
@@ -187,8 +189,8 @@ _defaultConfig: """
 		profiles: {}
 		metrics: url: "http://prometheus.example.com/api/v1/write"
 	}
-	expect: components: alloy: properties: values: rbac: rules: [{resources: [..."secrets" | "configmaps"]}] @contains() @not()
-	expect: components: "alloy-events": properties: values: rbac: rules: [{resources: [..."secrets" | "configmaps"]}] @contains() @not()
+	expect: components: alloy: properties: values: rbac: rules: [...{resources: [...!="secrets" & !="configmaps"]}]
+	expect: components: "alloy-events": properties: values: rbac: rules: [...{resources: [...!="secrets" & !="configmaps"]}]
 }
 
 "the CRDs Job's account may touch CustomResourceDefinitions only": test.#AddonRender & {
@@ -405,7 +407,7 @@ _defaultConfig: """
 	addon: ".."
 	parameter: traces: {url: "https://otlp.example.com", protocol: "http", auth: "basic"}
 	expect: components: alloy: properties: values: alloy: {
-		configMap: content: =~"otelcol.auth.basic \"traces\"" & =~"otelcol.exporter.otlphttp \"traces\" \\{\n\t\\tclient \\{\n\t\t\tendpoint = \"https://otlp.example.com\"\n\t\t\tauth     = otelcol.auth.basic.traces.handler"
+		configMap: content: =~"otelcol.auth.basic \"traces\"" & =~"otelcol.exporter.otlphttp \"traces\" \\{\n\tclient \\{\n\t\tendpoint = \"https://otlp.example.com\"\n\t\tauth     = otelcol.auth.basic.traces.handler"
 		extraEnv: [_clusterName, {name: "TRACES_USERNAME"}, {name: "TRACES_PASSWORD"}] @exact()
 	}
 }
@@ -464,14 +466,16 @@ _defaultConfig: """
 				{type: "topology", name: "deploy-alloy", properties: clusters: ["local", "eu-1"]},
 				{type: "topology", name: "alloy-cluster-eu-1", properties: clusters: ["eu-1"]},
 				{type: "override", name: "alloy-cluster-eu-1-only", properties: selector: ["alloy-cluster-eu-1"]},
-				{type: "override", name: "alloy-components", properties: selector: [!~"^alloy-cluster-"]},
+				{type: "override", name: "alloy-components", properties: selector: ["alloy", ...!~"^alloy-cluster-"]},
 				{type: "shared-resource", properties: rules: [{selector: resourceTypes: ["Namespace"]}]},
 			] @contains()
 			workflow: steps: [
+				{name: "install-owners"},
 				{name: "vector-check"},
 				{name: "cluster-name-local", type: "deploy", properties: policies: ["alloy-cluster-local-only", "alloy-cluster-local"]},
 				{name: "cluster-name-eu-1", type: "deploy", properties: policies: ["alloy-cluster-eu-1-only", "alloy-cluster-eu-1"]},
 				{name: "deploy", type: "deploy", properties: policies: ["alloy-components", "deploy-alloy"]},
+				{name: "crate-alloy"},
 			] @exact()
 		}
 	}
@@ -542,7 +546,7 @@ _defaultConfig: """
 				spec: {releaseName: "alloy-events", chart: spec: chart: "alloy"}
 			}] @exact()
 		}
-		application: spec: workflow: steps: [{name: "vector-check"}, {name: "deploy"}, {name: "install-ready", properties: policies: ["deploy-alloy"]}] @exact()
+		application: spec: workflow: steps: [{name: "install-owners"}, {name: "vector-check"}, {name: "deploy"}, {name: "install-ready", properties: policies: ["deploy-alloy"]}, {name: "crate-alloy"}] @exact()
 		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
 	}
 }
@@ -570,7 +574,7 @@ _defaultConfig: """
 		components: "crate-alloy": (_crate & {_names: ["pod-logs"]}).out
 		components: alloy?:               _|_
 		components: "alloy-crds-access"?: _|_
-		application: spec: workflow?: _|_
+		application: spec: workflow: steps: [{type: "alloy-vector-check" | "alloy-install-check"}] @contains() @not()
 	}
 }
 

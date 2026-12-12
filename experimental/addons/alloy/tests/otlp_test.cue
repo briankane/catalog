@@ -53,7 +53,7 @@ _env: {
 	definition: "fixtures/deployment"
 	context: {name: "shop", namespace: "team-web"}
 	parameter: image: "shop:1.0"
-	traits: [{definition: "../crates/alloy/v1alpha1/definitions/otlp", parameter: {}}]
+	traits: [{definition: "alloy/v1alpha1/otlp", parameter: {}}]
 	expect: traits: "alloy-v1alpha1-otlp": {
 		healthy: true
 		message: "Sends traces over OTLP (grpc) to the Alloy on each pod's node, as service shop"
