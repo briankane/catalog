@@ -175,6 +175,25 @@ _webhookFields: [{
 }]
 
 _install: {
+	// The CRDs the charts install, for the owners check to read by name.
+	crdNames: [
+		"authorizationpolicies.security.istio.io",
+		"destinationrules.networking.istio.io",
+		"envoyfilters.networking.istio.io",
+		"gateways.networking.istio.io",
+		"peerauthentications.security.istio.io",
+		"proxyconfigs.networking.istio.io",
+		"requestauthentications.security.istio.io",
+		"serviceentries.networking.istio.io",
+		"sidecars.networking.istio.io",
+		"telemetries.telemetry.istio.io",
+		"trafficextensions.extensions.istio.io",
+		"virtualservices.networking.istio.io",
+		"wasmplugins.extensions.istio.io",
+		"workloadentries.networking.istio.io",
+		"workloadgroups.networking.istio.io",
+	]
+
 	name:      "istio"
 	namespace: NS
 	chart: {
