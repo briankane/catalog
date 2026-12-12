@@ -83,7 +83,10 @@ them, then switch.
 
 `installWith=flux` installs the four charts through Flux HelmReleases, each waiting for the one before it, and
 `installWith=argo` as Argo CD Applications. Each needs its addon: fluxcd 4.0.0 or later, argocd 1.0.0 or later, which
-the addon enables first.
+the addon enables first. The fluxcd addon has a floor of its own, Kubernetes 1.35.2 when it installs Flux.
+
+On Argo CD, base's and istiod's Applications ignore the two fields istiod writes into its validating webhooks once it's
+running, their CA bundle and `failurePolicy`, so they settle Synced rather than Argo CD undoing istiod for good.
 
 ```shell
 vela addon enable istio installWith=flux
@@ -225,8 +228,10 @@ Disabling the addon then uninstalls the charts. It leaves:
 - Istio's CRDs, and with them every Istio policy in the cluster, unless `keepCRDs=false`;
 - the namespace `istio-system`;
 - the Deployments and Services Istio made for Gateways and waypoints, which go with their Gateway objects;
-- on Argo CD with `keepCRDs`, base's `istiod-default-validator` webhook, which points at an istiod that is gone and
-  refuses every write to Istio's objects until it's deleted.
+- on Argo CD with `keepCRDs`, everything else in base's chart too, as Argo CD keeps that Application's objects to keep
+  the CRDs: the `istiod-default-validator` webhook, which points at an istiod that is gone and refuses every write to
+  Istio's objects until it's deleted, and the `istio-reader-service-account` ServiceAccount, which stops the addon
+  being enabled again with `vela` or `flux` until it's deleted.
 
 Clear what's left on each cluster, once nothing of yours is in the namespace:
 
