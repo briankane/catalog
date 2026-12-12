@@ -225,18 +225,14 @@ traffic goes to a ztunnel that is no longer there.
 
 Disabling the addon then uninstalls the charts. It leaves:
 
-- Istio's CRDs, and with them every Istio policy in the cluster, unless `keepCRDs=false`;
+- Istio's CRDs, and with them every Istio policy in the cluster, unless `keepCRDs=false` (Argo CD never deletes CRDs, so
+  on `installWith=argo` they stay either way);
 - the namespace `istio-system`;
 - the Deployments and Services Istio made for Gateways and waypoints, which go with their Gateway objects;
-- on Argo CD with `keepCRDs`, everything else in base's chart too, as Argo CD keeps that Application's objects to keep
-  the CRDs: the `istiod-default-validator` webhook, which points at an istiod that is gone and refuses every write to
-  Istio's objects until it's deleted, and the `istio-reader-service-account` ServiceAccount, which stops the addon
-  being enabled again with `vela` or `flux` until it's deleted.
 
 Clear what's left on each cluster, once nothing of yours is in the namespace:
 
 ```shell
-kubectl delete validatingwebhookconfiguration istiod-default-validator --ignore-not-found
 kubectl delete namespace istio-system
 ```
 
