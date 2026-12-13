@@ -182,7 +182,8 @@ template: {
 	wait: {
 		if Outcome.wait != _|_ {do: builtin.#ConditionalWait & {$params: {continue: false, message: Outcome.wait}}}
 	}
-	// Once the step has its answer, the CronJob goes, its reports with it, before the step fails or passes.
+	// Once the step has its answer, the CronJob goes, its reports with it, before the step fails or passes: the calls
+	// run in the order they're written here. A delete that succeeds returns nothing, so the verdict can't wait on it.
 	cleanup: {
 		if Outcome.wait == _|_ {
 			do: kube.#Delete & {$params: {
@@ -191,12 +192,11 @@ template: {
 			}}
 		}
 	}
-	let Cleaned = [if cleanup.do.$returns != _|_ {""}][0]
 	failed: {
-		if Outcome.fail != _|_ {do: builtin.#Fail & {$params: message: "\(Outcome.fail)\(Cleaned)"}}
+		if Outcome.fail != _|_ {do: builtin.#Fail & {$params: message: Outcome.fail}}
 	}
 	done: {
-		if Outcome.done != _|_ {do: builtin.#Message & {$params: message: "\(Outcome.done)\(Cleaned)"}}
+		if Outcome.done != _|_ {do: builtin.#Message & {$params: message: Outcome.done}}
 	}
 
 	parameter: {

@@ -35,10 +35,8 @@ _icCluster: {
 			$params: value: kind: "CronJob"
 			$returns: value: {apiVersion: "batch/v1", kind: "CronJob", metadata: {namespace: "shop", uid: _icUID}}
 		}]
-		"#Delete": [{
-			$params: value: kind: "CronJob"
-			$returns: value: {}
-		}]
+		// A delete that succeeds returns nothing.
+		"#Delete": [{$params: value: kind: "CronJob"}]
 	}
 }
 
