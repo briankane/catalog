@@ -26,14 +26,21 @@ _csc: {
 				cores:  1
 				memory: "1g"
 				template: {
-					spec: {serviceAccountName: "spark", securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}} @exact()
+					spec: {
+						serviceAccountName: "spark"
+						securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}
+						containers: [{name: "spark-kubernetes-driver", securityContext: _csc}]
+					} @exact()
 				}
 			} @exact()
 			executor: {
 				instances: 1
 				cores:     1
 				memory:    "512m"
-				template: spec: securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}
+				template: spec: {
+					securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}
+					containers: [{name: "spark-kubernetes-executor", securityContext: _csc}]
+				} @exact()
 			} @exact()
 		} @exact()
 	}

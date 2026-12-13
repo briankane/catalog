@@ -76,13 +76,16 @@ template: {
 		quantity: int & >=1
 	}
 
-	// The pod-level half of what every Spark container runs as: apache/spark's own user. The operator writes the
-	// containers itself.
+	// What every Spark container runs as: apache/spark's own user, and nothing beyond it.
 	_podSecurity: {
 		runAsNonRoot: true
 		runAsUser:    185
 		runAsGroup:   185
 		seccompProfile: type: "RuntimeDefault"
+	}
+	_containerSecurity: _podSecurity & {
+		allowPrivilegeEscalation: false
+		capabilities: drop: ["ALL"]
 	}
 	_owned: ["spark.kubernetes.namespace", "spark.kubernetes.driver.pod.name", "spark.kubernetes.driver.master", "spark.master", "spark.kubernetes.driver.podTemplateFile", "spark.kubernetes.executor.podTemplateFile", "spark.kubernetes.driver.podTemplateContainerName", "spark.kubernetes.executor.podTemplateContainerName", "spark.kubernetes.driver.container.image", "spark.kubernetes.executor.container.image"]
 	_ownedPrefixes: ["spark.kubernetes.authenticate.", "spark.kubernetes.driver.label.sparkoperator.k8s.io/", "spark.kubernetes.executor.label.sparkoperator.k8s.io/", "spark.kubernetes.driver.annotation.sparkoperator.k8s.io/", "spark.kubernetes.executor.annotation.sparkoperator.k8s.io/"]
@@ -108,6 +111,7 @@ template: {
 					if S.nodeSelector != _|_ {nodeSelector: S.nodeSelector}
 					if S.tolerations != _|_ {tolerations: S.tolerations}
 					securityContext: _podSecurity
+					containers: [{name: "spark-kubernetes-driver", securityContext: _containerSecurity}]
 				}
 			}
 			executor: {
@@ -116,10 +120,12 @@ template: {
 				memory:    E.memory
 				for k in ["coreRequest", "coreLimit"] if E[k] != _|_ {(k): E[k]}
 				if E.gpu != _|_ {gpu: {name: E.gpu.name, quantity: E.gpu.quantity}}
+				// Spark takes the executor's container from this template by name, and refuses a template without one.
 				template: spec: {
 					if E.nodeSelector != _|_ {nodeSelector: E.nodeSelector}
 					if E.tolerations != _|_ {tolerations: E.tolerations}
 					securityContext: _podSecurity
+					containers: [{name: "spark-kubernetes-executor", securityContext: _containerSecurity}]
 				}
 			}
 			for k in ["sparkConf", "hadoopConf", "deps"] if parameter[k] != _|_ {(k): parameter[k]}
