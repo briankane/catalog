@@ -172,8 +172,18 @@ export RAY_AUTH_TOKEN=$(kubectl get secret -n ray lab -o jsonpath='{.data.auth_t
 ray job submit --address http://127.0.0.1:8265 -- python -c "import ray; print(ray.cluster_resources())"
 ```
 
+A `ray-job` or `ray-service` names its cluster as it makes it, such as `hello-x7k2p`, so its Secret has a name nobody
+knows ahead of time. `authSecret` names a Secret of your own instead, with the token under the key `auth_token`, and
+every cluster that names it takes that token; that's what lets a [pod monitor](#metrics) scrape them. Make the Secret
+before the Application, as KubeRay makes none when one is named:
+
+```shell
+kubectl create secret generic ray-token -n ray --from-literal=auth_token=$(openssl rand -hex 32)
+```
+
 `auth: disabled` turns it off, for a Ray older than 2.52 or a tool that can't send a token; anyone who reaches the
-head's Service can then run code on the cluster.
+head's Service can then run code on the cluster. `authSecret` with `auth: disabled` is refused, as there is no token to
+hold.
 
 ### Autoscaling and KubeVela's re-applies
 
@@ -395,7 +405,107 @@ once. Use Kueue to share a cluster fairly between teams; add Volcano when partly
 ## Metrics
 
 `monitoring=true` adds a ServiceMonitor for the operator's own metrics, which the
-[prometheus](/addons/catalog/prometheus/guide) addon's Prometheus picks up. Every Ray pod the definitions make carries
-`app.oam.dev/component`, and exposes Ray's metrics on its `metrics` port, 8080. KubeRay ships
-[Grafana dashboards](https://github.com/kuberay-project/kuberay/tree/v1.8.0/config/grafana) for Ray clusters, Serve and
-the operator, which the grafana-operator addon's `dashboard` component loads by URL.
+[prometheus](/addons/catalog/prometheus/guide) addon's Prometheus picks up. Ray's metrics come from the Ray pods: every
+pod serves them on its `metrics` port, 8080, and the head also on `as-metrics`, 44217 (the autoscaler's), and
+`dash-metrics`, 44227 (the dashboard's), which the definitions name on the head's container. KubeRay's Grafana
+dashboards read all three: Node Count and the autoscaler panels come from the head's two.
+
+Under `auth: token`, the default, Ray asks for the token on these ports too, and answers a scrape without it with 401.
+So name the token's Secret with `authSecret`, as in [Reaching the dashboard](#reaching-the-dashboard), and have
+Prometheus send it. The prometheus addon's
+[`pod-monitor`](/addons/catalog/prometheus/definitions/prometheus-v1alpha1-pod-monitor) trait scrapes the component's
+pods, which the definitions label for it, the pods of a cluster a job or service makes included. It scrapes one port,
+so the head's two take a PodMonitor of their own. Both copy the `ray.io/cluster` pod label to `ray_io_cluster`, which
+the dashboards filter on. With the `ray-token` Secret made first:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ray-batch
+  namespace: ray
+spec:
+  components:
+    - name: hello
+      type: kuberay/v1alpha1/ray-job
+      properties:
+        entrypoint: python -c "import ray; ray.init(); print(ray.cluster_resources())"
+        cluster:
+          authSecret: ray-token
+      traits:
+        - type: prometheus/v1alpha1/pod-monitor
+          properties:
+            port: metrics
+            podTargetLabels: ["ray.io/cluster"]
+            bearerToken:
+              secret: ray-token
+              key: auth_token
+    - name: hello-head-metrics
+      type: k8s-objects
+      properties:
+        objects:
+          - apiVersion: monitoring.coreos.com/v1
+            kind: PodMonitor
+            metadata:
+              name: hello-head
+            spec:
+              selector:
+                matchLabels:
+                  app.oam.dev/component: hello
+                  ray.io/node-type: head
+              podMetricsEndpoints:
+                - port: as-metrics
+                  authorization:
+                    type: Bearer
+                    credentials:
+                      name: ray-token
+                      key: auth_token
+                  relabelings:
+                    - sourceLabels: [__meta_kubernetes_pod_label_ray_io_cluster]
+                      targetLabel: ray_io_cluster
+                - port: dash-metrics
+                  authorization:
+                    type: Bearer
+                    credentials:
+                      name: ray-token
+                      key: auth_token
+                  relabelings:
+                    - sourceLabels: [__meta_kubernetes_pod_label_ray_io_cluster]
+                      targetLabel: ray_io_cluster
+```
+
+Prometheus reads the Secret from the monitor's namespace, so keep it beside the Ray clusters. `as-metrics` answers only
+with `autoscaling` on. With `auth: disabled`, leave out `bearerToken` and the `authorization` lines.
+
+The trait needs the [prometheus](/addons/catalog/prometheus/guide) addon, which the kuberay addon doesn't depend on: any
+Prometheus Operator works with PodMonitors written by hand, as for the head's ports above, and the prometheus addon's
+Prometheus picks up monitors in every namespace unless its `monitorLabels` is set.
+
+### Grafana dashboards
+
+KubeRay ships [Grafana dashboards](https://github.com/kuberay-project/kuberay/tree/v1.8.0/config/grafana) for Ray
+clusters, Serve, Data, Train and the operator. The grafana-operator addon's `dashboard` component loads one by URL:
+
+```yaml
+    - name: ray-dashboard
+      type: grafana-operator/v1alpha1/dashboard
+      properties:
+        source:
+          url: https://raw.githubusercontent.com/ray-project/kuberay/v1.8.0/config/grafana/default_grafana_dashboard.json
+```
+
+grafana-operator fetches that URL from GitHub when it applies the dashboard, so it fails on a cluster with no way out
+to the internet. There, put the JSON in a ConfigMap beside the Application, from a copy you keep with your own
+manifests, and load it from that:
+
+```shell
+curl -sLO https://raw.githubusercontent.com/ray-project/kuberay/v1.8.0/config/grafana/default_grafana_dashboard.json
+kubectl create configmap ray-dashboards -n ray --from-file=default_grafana_dashboard.json
+```
+
+```yaml
+        source:
+          configMap:
+            name: ray-dashboards
+            key: default_grafana_dashboard.json
+```

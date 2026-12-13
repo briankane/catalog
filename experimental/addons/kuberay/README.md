@@ -24,7 +24,8 @@ The definitions are the `v1alpha1` API line of the `kuberay` crate, so an Applic
 `type: kuberay/v1alpha1/ray-job`; a bare `ray-job` is refused.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. The Ray dashboard is reached by port forward only; see the
-[addon docs](docs/index.md#reaching-the-dashboard). Disabling the addon leaves the CRDs and every Ray cluster running.
+[addon docs](docs/index.md#reaching-the-dashboard). Ray's token auth covers its metrics ports too, so a scrape needs
+the token: `authSecret` names a Secret to share it, as [Metrics](docs/index.md#metrics) shows. Disabling the addon leaves the CRDs and every Ray cluster running.
 
 ## Tests
 
