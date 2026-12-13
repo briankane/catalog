@@ -46,7 +46,10 @@ configuration: {
 				if _apply.region != _|_ if _apply.region != "" {
 					region: _apply.region
 				}
-				outputs: strings.Join(list.SortStrings([for k, _ in *_apply.outputs | {} {k}]), ", ")
+				_names: list.SortStrings([for k, _ in *_apply.outputs | {} {k}])
+				if len(_names) > 0 {
+					outputs: strings.Join(_names, ", ")
+				}
 				if context.output.spec.writeConnectionSecretToRef != _|_ {
 					connectionSecret: context.output.spec.writeConnectionSecretToRef.name
 				}

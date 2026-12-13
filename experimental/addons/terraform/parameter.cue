@@ -54,7 +54,7 @@ parameter: {
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
-	// +usage=Retries of a failed Terraform Job's pod before the Job fails. Default: Kubernetes', 6
+	// +usage=Retries of a failed Terraform Job's pod before the Job gives up. Default: no limit, so an apply that fails keeps retrying until its HCL or variables change
 	// +ui:advanced
 	// +ui:section=Terraform Jobs
 	// +ui:label=Job Backoff Limit
