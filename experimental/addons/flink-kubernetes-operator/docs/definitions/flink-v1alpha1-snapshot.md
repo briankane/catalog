@@ -79,3 +79,6 @@ spec:
 ```
 
 A `ReadWriteOnce` volume suits one node, as on a laptop; across nodes, use an object store or a `ReadWriteMany` volume.
+
+Moving a job that is already running to `upgradeMode: savepoint` takes a savepoint of the running job first, so the
+directories must already be reachable from it: add the volume in one change and the upgrade mode in the next.
