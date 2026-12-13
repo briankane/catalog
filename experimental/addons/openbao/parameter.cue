@@ -31,7 +31,7 @@ parameter: {
 	// +ui:label=Unseal Secret
 	// +ui:showWhen=unseal == "static"
 	unsealSecret: *"openbao-unseal" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-	// +usage=A name for the unseal key, which OpenBao records with what it seals. Change it only when rotating the key, with the old one set as values.server.standalone or ha config's previous_key
+	// +usage=A name for the unseal key, which OpenBao records with what it seals. Leave it as it is: rotating the key needs the server's configuration through values, as the guide describes
 	// +ui:advanced
 	// +ui:label=Unseal Key ID
 	// +ui:showWhen=unseal == "static"
