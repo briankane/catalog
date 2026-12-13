@@ -44,7 +44,7 @@ which keeps the others: `enable` replaces all of them.
 | `defaultInboundPolicy` | What a meshed pod accepts on a port no authorization covers: `all-unauthenticated` (the default), `all-authenticated`, `cluster-unauthenticated`, `cluster-authenticated`, `deny` or `audit` |
 | `cni` | The Linkerd CNI plugin sets up each pod's traffic redirection, instead of a privileged init container in every pod |
 | `monitoring` | PodMonitors for the control plane and the proxies, for the prometheus addon |
-| `replicas`, `highAvailability` | Replicas of each control plane Deployment; with `highAvailability`, Linkerd's HA settings (anti-affinity, disruption budgets, the webhooks failing closed), which need 2 or more replicas |
+| `replicas`, `highAvailability` | Replicas of each control plane Deployment; with `highAvailability`, Linkerd's HA settings (anti-affinity, disruption budgets, the webhooks failing closed), which need 2 or more replicas, and a node for each, as replicas of one component never share a node |
 | `resources`, `proxyResources` | CPU and memory for the control plane, and for every proxy by default |
 | `nodeSelector`, `tolerations`, `nodeAffinity`, `priorityClassName` | Where the control plane runs |
 | `imageRegistry`, `imagePullSecrets` | A mirror for Linkerd's images |
@@ -213,6 +213,8 @@ redirecting each other's traffic. Across a fleet, each addon's `clusters` keeps 
 
 - the `linkerd` namespace, holding the trust anchor, and the ConfigMap `linkerd-identity-trust-roots`, so a later
   enable picks up the same root and existing proxies keep trusting each other;
+- the Secrets cert-manager issued there (the identity issuer and the webhooks' certificates), as cert-manager leaves a
+  certificate's Secret when the Certificate goes; a later enable renews them;
 - Linkerd's CRDs, unless `keepCRDs=false`, and with them every Server and policy your Applications made;
 - the proxies in your pods, until those pods restart. Remove the `mesh` traits first and let the pods roll, or meshed
   pods lose their identity when the control plane goes.
