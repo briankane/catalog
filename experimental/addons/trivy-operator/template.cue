@@ -80,7 +80,17 @@ _trivy: {
 			storageSize: *parameter.server.storageSize | _
 			if parameter.server.storageClassName != _|_ {storageClassName: *parameter.server.storageClassName | _}
 		}
-		if parameter.scanJobResources != _|_ {resources: *parameter.scanJobResources | _}
+		resources: {
+			if parameter.scanJobResources != _|_ {
+				if parameter.scanJobResources.requests != _|_ {requests: *parameter.scanJobResources.requests | _}
+				if parameter.scanJobResources.limits != _|_ if parameter.scanJobResources.limits.cpu != _|_ {
+					limits: cpu: *parameter.scanJobResources.limits.cpu | _
+				}
+			}
+			// The chart's 500M is less than Trivy's database download takes, and the operator doesn't retry a scan Job
+			// killed for it until the workload changes.
+			limits: memory: *_scanJobMemory | _
+		}
 		if parameter.databaseRegistry != _|_ {
 			dbRegistry:     *parameter.databaseRegistry | _
 			javaDbRegistry: *parameter.databaseRegistry | _
@@ -104,6 +114,12 @@ _trivy: {
 	if parameter.affinity != _|_ {affinity: *parameter.affinity | _}
 	if parameter.priorityClassName != _|_ {priorityClassName: *parameter.priorityClassName | _}
 }
+_scanJobMemory: [
+	if parameter.scanJobResources != _|_ if parameter.scanJobResources.limits != _|_ if parameter.scanJobResources.limits.memory != _|_ {
+		parameter.scanJobResources.limits.memory
+	},
+	"1Gi",
+][0]
 _minRank: [for i, s in _severities if s == parameter.minSeverity {i}][0]
 
 _install: {
