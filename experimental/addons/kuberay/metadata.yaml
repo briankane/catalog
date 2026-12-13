@@ -1,0 +1,12 @@
+name: kuberay
+version: 1.0.0
+description: KubeRay runs Ray on Kubernetes, with components for Ray clusters, batch jobs on their own clusters and Ray Serve applications, and a step that waits for a job.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kuberay/icon/color/kuberay-icon-color.svg
+url: https://github.com/ray-project/kuberay
+
+tags:
+  - Sandbox
+  - Orchestration and Scheduling
+
+system:
+  vela: ">=1.12.0"
