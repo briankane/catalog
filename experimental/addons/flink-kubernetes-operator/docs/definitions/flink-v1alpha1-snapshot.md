@@ -37,6 +37,8 @@ spec:
           jarURI: local:///opt/flink/examples/streaming/StateMachineExample.jar
           parallelism: 2
           upgradeMode: savepoint
+        checkpoints:
+          dir: file:///flink-data/checkpoints
         savepointsDir: file:///flink-data/savepoints
         jobManager:
           cpu: 0.5

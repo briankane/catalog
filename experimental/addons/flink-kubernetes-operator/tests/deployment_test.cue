@@ -59,6 +59,7 @@ _jar: "local:///opt/flink/examples/streaming/StateMachineExample.jar"
 			initialSavepointPath:  "s3://flink/savepoints/savepoint-1"
 			allowNonRestoredState: true
 		}
+		checkpoints: dir: "s3://flink/checkpoints"
 		savepointsDir: "s3://flink/savepoints"
 	}
 	expect: output: spec: {
@@ -144,8 +145,13 @@ _jar: "local:///opt/flink/examples/streaming/StateMachineExample.jar"
 }
 
 "refuses upgradeMode savepoint with nowhere to write the savepoint": test.#ComponentRender & _deployment & {
-	parameter: job: {jarURI: _jar, upgradeMode: "savepoint"}
+	parameter: {job: {jarURI: _jar, upgradeMode: "savepoint"}, checkpoints: dir: "s3://flink/checkpoints"}
 	expect: error: =~"upgradeMode savepoint needs savepointsDir"
+}
+
+"refuses upgradeMode savepoint without checkpoints, which the operator's webhook refuses": test.#ComponentRender & _deployment & {
+	parameter: {job: {jarURI: _jar, upgradeMode: "savepoint"}, savepointsDir: "s3://flink/savepoints"}
+	expect: error: =~"upgradeMode savepoint needs checkpoints\\.dir as well"
 }
 
 "refuses upgradeMode last-state without checkpoints and high availability": test.#ComponentRender & _deployment & {

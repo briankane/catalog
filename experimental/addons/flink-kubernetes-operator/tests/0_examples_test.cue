@@ -111,6 +111,8 @@ _snapshotPage: yaml.Unmarshal(#"""
 	          jarURI: local:///opt/flink/examples/streaming/StateMachineExample.jar
 	          parallelism: 2
 	          upgradeMode: savepoint
+	        checkpoints:
+	          dir: file:///flink-data/checkpoints
 	        savepointsDir: file:///flink-data/savepoints
 	        jobManager:
 	          cpu: 0.5
@@ -202,7 +204,11 @@ _render: {
 "the snapshot page's deployment writes savepoints to the volume": test.#ComponentRender & (_render & {_app: _snapshotPage, _i: 1}) & {
 	expect: output: spec: {
 		job: upgradeMode: "savepoint"
-		flinkConfiguration: "state.savepoints.dir": "file:///flink-data/savepoints"
+		flinkConfiguration: {
+			"state.savepoints.dir":        "file:///flink-data/savepoints"
+			"state.checkpoints.dir":       "file:///flink-data/checkpoints"
+			"execution.checkpointing.dir": "file:///flink-data/checkpoints"
+		}
 		podTemplate: spec: volumes: [{name: "flink-data", persistentVolumeClaim: claimName: "flink-data"}]
 	}
 }
