@@ -1,4 +1,5 @@
 import (
+	"strings"
 	"vela/builtin"
 	"vela/kube"
 )
@@ -27,9 +28,12 @@ template: {
 	_s: *job.$returns.value.status | {}
 	_d:  *_s.jobDeploymentStatus | ""
 	_js: *_s.jobStatus | ""
+	// KubeRay appends the job's logs to a failed job's message: they belong in the dashboard, not the step.
+	_logs: ", last available logs"
+	_msg: [if _s.message != _|_ if strings.Contains(_s.message, _logs) {"\(strings.Split(_s.message, _logs)[0]); its logs are in the dashboard or the submitter Job's pod"}, if _s.message != _|_ {_s.message}, ""][0]
 	_why: [
-		if _s.reason != _|_ if _s.message != _|_ {"\(_s.reason): \(_s.message)"},
-		if _s.message != _|_ {_s.message},
+		if _s.reason != _|_ if _s.message != _|_ {"\(_s.reason): \(_msg)"},
+		if _s.message != _|_ {_msg},
 		if _s.reason != _|_ {_s.reason},
 		"KubeRay gave no reason",
 	][0]
@@ -44,13 +48,14 @@ template: {
 		stopped: builtin.#Fail & {$params: message: "RayJob \(parameter.name) ended \(_js)"}
 	}
 
-	// What a later step reads through the step's outputs, such as valueFrom: result.jobId.
+	// What a later step reads through the step's outputs, such as valueFrom: result.jobId. Outputs resolve on every
+	// run of the step, waiting included, so result is there from the first, empty until the job succeeds.
+	result: {
+		jobId:        *_s.jobId | ""
+		message:      *_s.message | ""
+		dashboardURL: *_s.dashboardURL | ""
+	}
 	if _done {
-		result: {
-			jobId:        *_s.jobId | ""
-			message:      *_s.message | ""
-			dashboardURL: *_s.dashboardURL | ""
-		}
 		succeeded: builtin.#Message & {$params: message: "RayJob \(parameter.name) succeeded: job \(result.jobId)"}
 	}
 
