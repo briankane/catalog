@@ -27,9 +27,15 @@ import (
 				_s: *context.output.status | {}
 				_d: *_s.jobDeploymentStatus | ""
 				_js: *_s.jobStatus | ""
-				// KubeRay appends the job's logs to a failed job's message: they belong in the dashboard, not the status.
+				// KubeRay appends the job's logs to a failed job's message, and Ray writes some over many lines: the first line
+				// says what went wrong, and the rest belongs in the dashboard.
 				_logs: ", last available logs"
-				_msg: [if _s.message != _|_ if strings.Contains(_s.message, _logs) {"\(strings.Split(_s.message, _logs)[0]); its logs are in the dashboard or the submitter Job's pod"}, if _s.message != _|_ {_s.message}, ""][0]
+				_lines: strings.Split(*_s.message | "", "\n")
+				_msg: [
+					if strings.Contains(_lines[0], _logs) {"\(strings.Split(_lines[0], _logs)[0]); its logs are in the dashboard or the submitter Job's pod"},
+					if len(_lines) > 1 {"\(_lines[0]); more in the dashboard"},
+					_lines[0],
+				][0]
 				_why: [
 					if _s.reason != _|_ if _s.message != _|_ {"\(_s.reason): \(_msg)"},
 					if _s.message != _|_ {_msg},

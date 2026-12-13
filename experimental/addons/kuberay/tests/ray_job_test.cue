@@ -218,3 +218,9 @@ _job: {
 	observed: output: status: {jobDeploymentStatus: "Failed", reason: "AppFailed", message: "Job entrypoint command failed with exit code 3, last available logs (truncated to 20,000 chars):\nRunning entrypoint for job pi-fgff8"}
 	expect: {healthy: false, message: "Failed: AppFailed: Job entrypoint command failed with exit code 3; its logs are in the dashboard or the submitter Job's pod"}
 }
+
+"keeps the first line of a message Ray writes over many": test.#ComponentStatus & _job & {
+	parameter: entrypoint: "python x.py"
+	observed: output: status: {jobDeploymentStatus: "Failed", reason: "AppFailed", message: "Unexpected error occurred: 1 worker(s) were killed due to the node running low on memory\nOOM kill reason: Memory usage exceeded threshold"}
+	expect: {healthy: false, message: "Failed: AppFailed: Unexpected error occurred: 1 worker(s) were killed due to the node running low on memory; more in the dashboard"}
+}
