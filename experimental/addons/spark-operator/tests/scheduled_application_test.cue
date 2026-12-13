@@ -190,3 +190,8 @@ _ssc: {
 	observed: output: status: {scheduleState: "Scheduled", nextRun: "2026-12-14T02:00:00Z"}
 	expect: {healthy: true, message: "Suspended: no new runs"}
 }
+
+"refuses an owned sparkConf key beside ordinary ones in the template too": test.#ComponentRender & _scheduled & {
+	parameter: template: sparkConf: {"spark.sql.shuffle.partitions": "64", "spark.kubernetes.namespace": "kube-system"}
+	expect: error: =~"sparkConf spark.kubernetes.namespace is the operator's to set"
+}

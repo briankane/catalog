@@ -257,11 +257,10 @@ template: {
 		for r in ["driver", "executor"] if P[r].env != _|_ for e in P[r].env if e.value != _|_ && e.secret != _|_ {
 			"\(r) env \(e.name) sets both value and secret: give one"
 		},
-		for conf in ["sparkConf", "hadoopConf"] if P[conf] != _|_ for k, _ in P[conf] {
-			let Key = [if conf == "hadoopConf" {"spark.hadoop.\(k)"}, k][0]
-			if list.Contains(_owned, Key) || len([for p in _ownedPrefixes if strings.HasPrefix(Key, p) {p}]) > 0 {
-				"\(conf) \(k) is the operator's to set"
-			}
+		for conf in ["sparkConf", "hadoopConf"] if P[conf] != _|_ for k, _ in P[conf]
+		let Key = [if conf == "hadoopConf" {"spark.hadoop.\(k)"}, k][0]
+		if list.Contains(_owned, Key) || len([for p in _ownedPrefixes if strings.HasPrefix(Key, p) {p}]) > 0 {
+			"\(conf) \(k) is the operator's to set"
 		},
 		for v in Volumes if len([for k in ["secret", "configMap", "persistentVolumeClaim", "emptyDir"] if v.from[k] != _|_ {k}]) == 0 {
 			"volume \(v.name) needs from: a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory"

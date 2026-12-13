@@ -120,6 +120,7 @@ template: {
 				memory:    E.memory
 				for k in ["coreRequest", "coreLimit"] if E[k] != _|_ {(k): E[k]}
 				if E.gpu != _|_ {gpu: {name: E.gpu.name, quantity: E.gpu.quantity}}
+
 				// Spark takes the executor's container from this template by name, and refuses a template without one.
 				template: spec: {
 					if E.nodeSelector != _|_ {nodeSelector: E.nodeSelector}
@@ -134,11 +135,10 @@ template: {
 	}
 
 	errs: [
-		for conf in ["sparkConf", "hadoopConf"] if parameter[conf] != _|_ for k, _ in parameter[conf] {
-			let Key = [if conf == "hadoopConf" {"spark.hadoop.\(k)"}, k][0]
-			if list.Contains(_owned, Key) || len([for p in _ownedPrefixes if strings.HasPrefix(Key, p) {p}]) > 0 {
-				"\(conf) \(k) is the operator's to set"
-			}
+		for conf in ["sparkConf", "hadoopConf"] if parameter[conf] != _|_ for k, _ in parameter[conf]
+		let Key = [if conf == "hadoopConf" {"spark.hadoop.\(k)"}, k][0]
+		if list.Contains(_owned, Key) || len([for p in _ownedPrefixes if strings.HasPrefix(Key, p) {p}]) > 0 {
+			"\(conf) \(k) is the operator's to set"
 		},
 	]
 
