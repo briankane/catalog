@@ -115,7 +115,7 @@ kubectl -n shop get exposedsecretreports,configauditreports -l app.oam.dev/name=
 ```
 
 In VelaUX, an Application's resource tree shows the reports under the ReplicaSet, StatefulSet or DaemonSet they're
-about, beside its Pods. Compliance results are cluster-wide: `kubectl get clustercompliancereports -o wide` gives the
+about, beside its Pods, or under a Pod that another operator runs, such as a KubeRay RayCluster's. Compliance results are cluster-wide: `kubectl get clustercompliancereports -o wide` gives the
 pass and fail counts for each spec in `compliance.specs`.
 
 ## Gating a deploy on the scan
