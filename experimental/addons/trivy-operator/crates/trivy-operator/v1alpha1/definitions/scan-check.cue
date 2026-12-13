@@ -38,39 +38,37 @@ template: {
 	]
 	_places: {for t in _targets {(t.place): {cluster: t.cluster, namespace: t.namespace}}}
 
-	#list: {
-		_kind:      string
-		_cluster:   string
-		_namespace: string
-		_labels?: {...}
-		kube.#List & {
-			$params: {
-				cluster: [if _cluster != "local" {_cluster}, ""][0]
-				resource: {
-					apiVersion: [if _kind == "Pod" {"v1"}, "aquasecurity.github.io/v1alpha1"][0]
-					kind:       _kind
-				}
-				filter: {
-					namespace: _namespace
-					if _labels != _|_ {matchingLabels: _labels}
-				}
-			}
-		}
-	}
-
+	// The template holds no definitions (#name): an output's valueFrom is read from the step's value written out and
+	// compiled again, which leaves a definition's hidden fields unresolved.
 	pods: {
 		for t in _targets {
-			(t.key): #list & {_kind: "Pod", _cluster: t.cluster, _namespace: t.namespace, _labels: {
-				"app.oam.dev/name":      context.name
-				"app.oam.dev/component": t.component
+			(t.key): kube.#List & {$params: {
+				cluster: [if t.cluster != "local" {t.cluster}, ""][0]
+				resource: {apiVersion: "v1", kind: "Pod"}
+				filter: {
+					namespace: t.namespace
+					matchingLabels: {"app.oam.dev/name": context.name, "app.oam.dev/component": t.component}
+				}
 			}}
 		}
 	}
 	vulnerabilityReports: {
-		for k, p in _places {(k): #list & {_kind: "VulnerabilityReport", _cluster: p.cluster, _namespace: p.namespace}}
+		for k, p in _places {
+			(k): kube.#List & {$params: {
+				cluster: [if p.cluster != "local" {p.cluster}, ""][0]
+				resource: {apiVersion: "aquasecurity.github.io/v1alpha1", kind: "VulnerabilityReport"}
+				filter: namespace: p.namespace
+			}}
+		}
 	}
 	secretReports: {
-		if parameter.secrets for k, p in _places {(k): #list & {_kind: "ExposedSecretReport", _cluster: p.cluster, _namespace: p.namespace}}
+		if parameter.secrets for k, p in _places {
+			(k): kube.#List & {$params: {
+				cluster: [if p.cluster != "local" {p.cluster}, ""][0]
+				resource: {apiVersion: "aquasecurity.github.io/v1alpha1", kind: "ExposedSecretReport"}
+				filter: namespace: p.namespace
+			}}
+		}
 	}
 
 	_readErrors: [
@@ -98,13 +96,17 @@ template: {
 	// CronJob, so a Job's Pods are named rather than waited on.
 	_scannedKinds: ["ReplicaSet", "StatefulSet", "DaemonSet", "ReplicationController", "Pod"]
 
-	#owned: {
-		_uid: string
-		_items: [...]
-		out: [for r in _items for o in *r.metadata.ownerReferences | [] if o.uid == _uid {r}]
+	// Each controller's reports, by their owner reference.
+	_vulns: {
+		for u, c in _controllers {
+			(u): [for r in *vulnerabilityReports[c.target.place].$returns.values.items | [] if len([for o in *r.metadata.ownerReferences | [] if o.uid == c.uid {o}]) > 0 {r}]
+		}
 	}
-	_vulns: {for u, c in _controllers {(u): (#owned & {_uid: c.uid, _items: *vulnerabilityReports[c.target.place].$returns.values.items | []}).out}}
-	_secrets: {for u, c in _controllers {(u): (#owned & {_uid: c.uid, _items: *secretReports[c.target.place].$returns.values.items | []}).out}}
+	_secrets: {
+		for u, c in _controllers {
+			(u): [for r in *secretReports[c.target.place].$returns.values.items | [] if len([for o in *r.metadata.ownerReferences | [] if o.uid == c.uid {o}]) > 0 {r}]
+		}
+	}
 
 	_missing: [
 		for u, c in _controllers if list.Contains(_scannedKinds, c.kind) for n in c.containers
@@ -119,29 +121,25 @@ template: {
 	_least: [if parameter.failOn != "none" {_ranks[parameter.failOn]}, 0][0]
 	_shown: [for s in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"] if _ranks[s] >= _least {s}]
 
-	// #finding is one report's line, when it has anything at the least severity shown: the counts, the image, and the
-	// first three IDs, worst first.
-	#finding: {
-		_c: {...}
-		_r: {...}
-		_secret: bool
-		let N = *_r.metadata.labels["trivy-operator.container.name"] | ""
-		let Counts = [for s in _shown let n = *_r.report.summary[_counts[s]] | 0 if n > 0 {"\(n) \(s)"}]
-		let Items = [if _secret {*_r.report.secrets | []}, *_r.report.vulnerabilities | []][0]
+	// One line per report with anything at the least severity shown: the counts, the image, and the first three IDs,
+	// worst first.
+	_lines: [
+		for k, reports in {vulns: _vulns, secrets: _secrets} for u, c in _controllers for r in reports[u]
+		let N = *r.metadata.labels["trivy-operator.container.name"] | ""
+		let Counts = [for s in _shown let n = *r.report.summary[_counts[s]] | 0 if n > 0 {"\(n) \(s)"}]
+		let Items = [if k == "secrets" {*r.report.secrets | []}, *r.report.vulnerabilities | []][0]
 		let Worst = list.SortStable([for i in Items if _ranks[i.severity] != _|_ if _ranks[i.severity] >= _least {i}], {
 			x:    {...}
 			y:    {...}
 			less: _ranks[x.severity] > _ranks[y.severity]
 		})
-		let IDs = [for i in Worst {[if _secret {i.ruleID}, i.vulnerabilityID][0]}]
-		let Total = list.Sum([for s in _shown {*_r.report.summary[_counts[s]] | 0}])
-		let What = [if !_secret {""}, if Total == 1 {" secret"}, " secrets"][0]
+		let IDs = [for i in Worst {[if k == "secrets" {i.ruleID}, i.vulnerabilityID][0]}]
+		let Total = list.Sum([for s in _shown {*r.report.summary[_counts[s]] | 0}])
+		let What = [if k == "vulns" {""}, if Total == 1 {" secret"}, " secrets"][0]
 		let Seen = [if len(IDs) > 0 {" (\(strings.Join(list.Take(IDs, 3), ", ")))"}, ""][0]
-		out: [if len(Counts) > 0 {"\(_c.target.where): \(strings.Join(Counts, ", "))\(What) in \(*_c.images[N] | N)\(Seen)"}]
-	}
-	_lines: [
-		for u, c in _controllers for r in _vulns[u] for l in (#finding & {_c: c, _r: r, _secret: false}).out {l},
-		for u, c in _controllers for r in _secrets[u] for l in (#finding & {_c: c, _r: r, _secret: true}).out {l},
+		if len(Counts) > 0 {
+			"\(c.target.where): \(strings.Join(Counts, ", "))\(What) in \(*c.images[N] | N)\(Seen)"
+		},
 	]
 	_over: parameter.failOn != "none" && len(_lines) > 0
 

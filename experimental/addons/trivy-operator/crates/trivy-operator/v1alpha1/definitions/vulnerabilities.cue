@@ -54,25 +54,20 @@ template: {
 	_ns: *parameter.namespace | context.namespace
 	_what: "\(_ns)/\(parameter.app) component \(parameter.component)"
 
-	#list: {
-		_kind: string
-		_labels?: {...}
-		kube.#List & {
-			$params: {
-				resource: {
-					apiVersion: [if _kind == "Pod" {"v1"}, "aquasecurity.github.io/v1alpha1"][0]
-					kind:       _kind
-				}
-				filter: {
-					namespace: _ns
-					if _labels != _|_ {matchingLabels: _labels}
-				}
-			}
-		}
-	}
-	_pods: #list & {_kind: "Pod", _labels: {"app.oam.dev/name": parameter.app, "app.oam.dev/component": parameter.component}}
-	_vulnerabilityReports: #list & {_kind: "VulnerabilityReport"}
-	_secretReports: #list & {_kind: "ExposedSecretReport"}
+	// The template holds no definitions (#name): KubeVela's admission check compiles a source's definitions beside
+	// its parameter block, without the imports or fields they'd read.
+	_pods: kube.#List & {$params: {
+		resource: {apiVersion: "v1", kind: "Pod"}
+		filter: {namespace: _ns, matchingLabels: {"app.oam.dev/name": parameter.app, "app.oam.dev/component": parameter.component}}
+	}}
+	_vulnerabilityReports: kube.#List & {$params: {
+		resource: {apiVersion: "aquasecurity.github.io/v1alpha1", kind: "VulnerabilityReport"}
+		filter: namespace: _ns
+	}}
+	_secretReports: kube.#List & {$params: {
+		resource: {apiVersion: "aquasecurity.github.io/v1alpha1", kind: "ExposedSecretReport"}
+		filter: namespace: _ns
+	}}
 
 	// Each Pod's controller, which trivy scans and owns the reports, or the Pod itself where it has none.
 	_controllers: {
@@ -88,13 +83,9 @@ template: {
 		}
 	}
 	_scannedKinds: ["ReplicaSet", "StatefulSet", "DaemonSet", "ReplicationController", "Pod"]
-	#owned: {
-		_uid: string
-		_items: [...]
-		out: [for r in _items for o in *r.metadata.ownerReferences | [] if o.uid == _uid {r}]
-	}
-	_vulns: [for u, ctl in _controllers for rep in (#owned & {_uid: u, _items: *_vulnerabilityReports.$returns.items | []}).out {c: ctl, r: rep}]
-	_secrets: [for u, ctl in _controllers for rep in (#owned & {_uid: u, _items: *_secretReports.$returns.items | []}).out {c: ctl, r: rep}]
+	// Each report of a controller's, by its owner reference.
+	_vulns: [for u, ctl in _controllers for rep in *_vulnerabilityReports.$returns.items | [] if len([for o in *rep.metadata.ownerReferences | [] if o.uid == u {o}]) > 0 {c: ctl, r: rep}]
+	_secrets: [for u, ctl in _controllers for rep in *_secretReports.$returns.items | [] if len([for o in *rep.metadata.ownerReferences | [] if o.uid == u {o}]) > 0 {c: ctl, r: rep}]
 	_missing: [
 		for u, c in _controllers if list.Contains(_scannedKinds, c.kind) for n in c.containers
 		if len([for v in _vulns if v.c.uid == u if (*v.r.metadata.labels["trivy-operator.container.name"] | "") == n {v}]) == 0 {
@@ -106,25 +97,16 @@ template: {
 	_counts: {CRITICAL: "criticalCount", HIGH: "highCount", MEDIUM: "mediumCount", LOW: "lowCount", UNKNOWN: "unknownCount"}
 	_least: [if parameter.failOn != _|_ {_ranks[parameter.failOn]}, _ranks.CRITICAL][0]
 	_atLeast: [for s in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"] if _ranks[s] >= _least {s}]
-	#sum: {
-		_items: [...]
-		_s: string
-		out: list.Sum([for i in _items {*i.r.report.summary[_counts[_s]] | 0}])
-	}
-
-	// #found is what one report holds at or above the least severity, as text, if anything.
-	#found: {
-		_v: {...}
-		_secret: bool
-		let N = *_v.r.metadata.labels["trivy-operator.container.name"] | ""
-		let Counts = [for s in _atLeast let n = *_v.r.report.summary[_counts[s]] | 0 if n > 0 {"\(n) \(s)"}]
-		let Total = list.Sum([for s in _atLeast {*_v.r.report.summary[_counts[s]] | 0}])
-		let What = [if !_secret {""}, if Total == 1 {" secret"}, " secrets"][0]
-		out: [if len(Counts) > 0 {"\(strings.Join(Counts, ", "))\(What), at or above \(*parameter.failOn | "CRITICAL"), in \(*_v.c.images[N] | N)"}]
-	}
+	// What each report holds at or above the least severity, as text, if anything.
 	_found: [
-		for v in _vulns for f in (#found & {_v: v, _secret: false}).out {f},
-		for v in _secrets for f in (#found & {_v: v, _secret: true}).out {f},
+		for k, items in {vulns: _vulns, secrets: _secrets} for v in items
+		let N = *v.r.metadata.labels["trivy-operator.container.name"] | ""
+		let Counts = [for s in _atLeast let n = *v.r.report.summary[_counts[s]] | 0 if n > 0 {"\(n) \(s)"}]
+		let Total = list.Sum([for s in _atLeast {*v.r.report.summary[_counts[s]] | 0}])
+		let What = [if k == "vulns" {""}, if Total == 1 {" secret"}, " secrets"][0]
+		if len(Counts) > 0 {
+			"\(strings.Join(Counts, ", "))\(What), at or above \(*parameter.failOn | "CRITICAL"), in \(*v.c.images[N] | N)"
+		},
 	]
 
 	errs: [
@@ -136,9 +118,9 @@ template: {
 	output: {
 		scanned: len(_vulns)
 		for s in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"] {
-			(strings.ToLower(s)): (#sum & {_items: _vulns, _s: s}).out
+			(strings.ToLower(s)): list.Sum([for v in _vulns {*v.r.report.summary[_counts[s]] | 0}])
 		}
-		secrets: list.Sum([for s in ["CRITICAL", "HIGH", "MEDIUM", "LOW"] {(#sum & {_items: _secrets, _s: s}).out}])
+		secrets: list.Sum([for s in ["CRITICAL", "HIGH", "MEDIUM", "LOW"] for v in _secrets {*v.r.report.summary[_counts[s]] | 0}])
 		images: [for v in _vulns {
 			let N = *v.r.metadata.labels["trivy-operator.container.name"] | ""
 			container:  N
