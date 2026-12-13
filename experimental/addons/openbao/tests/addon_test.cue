@@ -553,3 +553,11 @@ _copyJob: {
 	previousParameters: unseal: "static"
 	expect: components: openbao: type: "helmchart"
 }
+
+"refuses shamir on a server enabled with the default static seal, which the recorded parameters leave out": test.#AddonRender & {
+	addon: ".."
+	previousVersion: "1.0.0"
+	previousParameters: version: "0.30.8"
+	parameter: unseal: "shamir"
+	expect: error: =~"unseal can't change from static to shamir"
+}
