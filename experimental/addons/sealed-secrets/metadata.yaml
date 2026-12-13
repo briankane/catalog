@@ -1,0 +1,13 @@
+name: sealed-secrets
+version: 1.0.0
+description: Bitnami Sealed Secrets, which unseals encrypted secrets inside the cluster, so a secret can sit in an Application or in Git as ciphertext only, with a component that deploys one.
+icon: https://raw.githubusercontent.com/bitnami/sealed-secrets/v0.41.2/site/themes/template/static/img/sealedsecrets-logo.svg
+url: https://github.com/bitnami/sealed-secrets
+
+tags:
+  - Non-CNCF
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
