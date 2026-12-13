@@ -78,7 +78,7 @@ _scanners: ["vulnerabilityScannerEnabled", "exposedSecretScannerEnabled", "confi
 						existingSecret: false
 						ignoreFile?:    _|_
 						storageSize?:   _|_
-						resources?:     _|_
+						resources: {limits: memory: "1Gi"} @exact()
 						dbRegistry?:    _|_
 						image?:         _|_
 					}
@@ -352,6 +352,29 @@ for p, k in {
 		resources: {requests: {cpu: "50m", memory: "128Mi"}, limits: memory: "512Mi"} @exact()
 		trivy: resources: {requests: {cpu: "200m", memory: "256M"}, limits: {cpu: 1, memory: "1Gi"}} @exact()
 	}
+}
+
+"each scan Job may use 1Gi by default, over the chart's 500M, which Trivy's database download goes past": test.#AddonRender & {
+	addon: ".."
+	expect: components: "trivy-operator": properties: values: trivy: resources: {limits: memory: "1Gi"} @exact()
+}
+
+"a scan Job memory limit given replaces the 1Gi": test.#AddonRender & {
+	addon: ".."
+	parameter: scanJobResources: limits: memory: "2Gi"
+	expect: components: "trivy-operator": properties: values: trivy: resources: {limits: memory: "2Gi"} @exact()
+}
+
+"scan Job requests given keep the 1Gi limit": test.#AddonRender & {
+	addon: ".."
+	parameter: scanJobResources: {requests: memory: "256M", limits: cpu: "1"}
+	expect: components: "trivy-operator": properties: values: trivy: resources: {requests: memory: "256M", limits: {cpu: "1", memory: "1Gi"}} @exact()
+}
+
+"values set the scan Job memory over the default": test.#AddonRender & {
+	addon: ".."
+	parameter: values: trivy: resources: limits: memory: "750M"
+	expect: components: "trivy-operator": properties: values: trivy: resources: limits: memory: "750M"
 }
 
 "refuses a memory amount that isn't one": test.#AddonRender & {

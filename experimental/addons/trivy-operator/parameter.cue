@@ -138,7 +138,7 @@ parameter: {
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
-	// +usage=CPU and memory for each scan Job, the pods that use the most. Default: the chart's, 100m CPU and 100M memory requested, 500m and 500M at most
+	// +usage=CPU and memory for each scan Job, the pods that use the most. Default: 100m CPU and 100M memory requested, 500m CPU and 1Gi memory at most; the chart's 500M is less than Trivy's database download takes
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Scan Job Resources
@@ -165,7 +165,7 @@ parameter: {
 			// +ui:type=CPU
 			cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
 			// +usage=Memory, in bytes or with a suffix such as Mi or Gi
-			// +ui:placeholder=500M
+			// +ui:placeholder=1Gi
 			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
