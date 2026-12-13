@@ -118,7 +118,7 @@ _scanners: ["vulnerabilityScannerEnabled", "exposedSecretScannerEnabled", "confi
 		}, {
 			name: "trivy-operator-chart"
 			type: "override"
-			properties: selector: ["trivy-operator-crds-access", =~"^trivy-operator-crds-[0-9a-f]{10}$", "trivy-operator"]
+			properties: selector: ["trivy-operator", "trivy-operator-crds-access", =~"^trivy-operator-crds-[0-9a-f]{10}$"]
 		}, {
 			name: "trivy-operator-hub"
 			type: "override"

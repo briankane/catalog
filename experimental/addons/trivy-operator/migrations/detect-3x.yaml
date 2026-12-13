@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 3.1.2 while the HelmRelease aqua-trivy-system-helm in the addon's namespace installs the trivy-operator chart for the 3.1.2 addon, at any of Flux's HelmRelease versions

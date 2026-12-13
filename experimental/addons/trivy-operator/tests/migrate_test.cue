@@ -82,7 +82,7 @@ _from3x: {
 "the upgrade deploys the CRDs Job with the chart": _from3x & test.#AddonRender & {
 	expect: application: spec: policies: [{
 		name: "trivy-operator-install"
-		properties: selector: ["trivy-operator-crds-access", =~"^trivy-operator-crds-[0-9a-f]{10}$", "trivy-operator", ...]
+		properties: selector: ["trivy-operator", "trivy-operator-crds-access", =~"^trivy-operator-crds-[0-9a-f]{10}$", ...]
 	}] @contains()
 }
 

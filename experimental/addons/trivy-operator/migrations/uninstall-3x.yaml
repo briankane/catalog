@@ -1,0 +1,4 @@
+kind: migration
+description: Deletes 3.1.2's HelmRelease aqua-trivy-system-helm, so Flux uninstalls its release, and waits until it has gone. Trivy Operator advises uninstalling before any upgrade; the CRDs and every report stay, and the operator writes its reports again once the new release runs
+from: {major: 3}
+after: flux-running-3x
