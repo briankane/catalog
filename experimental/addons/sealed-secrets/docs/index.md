@@ -280,6 +280,9 @@ with no Helm marks, so Helm refuses to install over it, before anything changes.
 vela addon disable sealed-secrets
 ```
 
+KubeVela refuses while an Application uses the `secret` component, naming it. `--force` disables anyway, and those
+Applications keep their SealedSecrets and Secrets, as below.
+
 Disabling uninstalls the controller. It leaves, on every installer and every cluster:
 
 - The sealing keys in `kube-system`, which the controller made and Helm never knew. Enabling again picks them up, so
