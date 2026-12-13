@@ -19,6 +19,7 @@ Service Proxy
 API Gateway
 Service Mesh
 Database
+Data Architecture
 Streaming & Messaging
 Application Definition & Image Build
 Continuous Integration & Delivery
