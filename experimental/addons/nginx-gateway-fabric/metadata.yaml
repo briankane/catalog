@@ -1,0 +1,14 @@
+name: nginx-gateway-fabric
+version: 1.0.0
+description: NGINX Gateway Fabric runs NGINX as a Kubernetes Gateway API implementation, so Gateways and routes bring traffic into the cluster, and gives Applications NGINX's rate limits, IP allow and deny lists, body size and timeout settings, and basic or API key authentication on their routes.
+icon: https://raw.githubusercontent.com/nginx/nginx-gateway-fabric/v2.9.2/charts/nginx-gateway-fabric/chart-icon.png
+url: https://github.com/nginx/nginx-gateway-fabric
+
+tags:
+  - Non-CNCF
+  - API Gateway
+
+system:
+  vela: ">=1.12.0"
+  # KubeVela 1.12's floor; NGINX Gateway Fabric 2.x needs 1.32 or later.
+  kubernetes: ">=1.33.0"

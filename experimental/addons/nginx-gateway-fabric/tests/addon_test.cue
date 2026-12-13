@@ -141,10 +141,10 @@ _crdNames: [for n in ["accesspolicies", "authenticationfilters", "clientsettings
 	expect: application: spec: components: [_crdsJob & {properties: env: [_, _, {value: "https://mirror.example.com/ngf/v2.9.2/deploy/crds.yaml"}]}] @contains()
 }
 
-"refuses a range, since the CRDs come from one release": test.#AddonRender & {
+"refuses a range on any installer, since the CRDs come from one release": test.#AddonRender & {
 	addon: ".."
-	parameter: version: "^2.9.0"
-	expect: error:      =~"version \\^2.9.0 is a range"
+	parameter: {installWith: "flux", version: "^2.9.0"}
+	expect: error: =~"version \\^2.9.0 is a range, and the CRDs Job applies one release's CRDs: give an exact version"
 }
 
 "refuses a release older than 2.9.0": test.#AddonRender & {
