@@ -212,3 +212,9 @@ _job: {
 	observed: output: status: {jobDeploymentStatus: "ValidationFailed", reason: "ValidationFailed", message: "The RayJob spec is invalid"}
 	expect: {healthy: false, message: "Failed: ValidationFailed: The RayJob spec is invalid"}
 }
+
+"leaves out the logs KubeRay appends to a failed job's message": test.#ComponentStatus & _job & {
+	parameter: entrypoint: "python x.py"
+	observed: output: status: {jobDeploymentStatus: "Failed", reason: "AppFailed", message: "Job entrypoint command failed with exit code 3, last available logs (truncated to 20,000 chars):\nRunning entrypoint for job pi-fgff8"}
+	expect: {healthy: false, message: "Failed: AppFailed: Job entrypoint command failed with exit code 3; its logs are in the dashboard or the submitter Job's pod"}
+}

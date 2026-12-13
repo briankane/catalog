@@ -82,3 +82,9 @@ _rayJob: {
 	mocks: "vela/kube": "#Read": {$returns: err: "not found"}
 	expect: calls: "vela/kube": "#Read": [{$params: cluster: "gpu"}]
 }
+
+"leaves out the logs KubeRay appends to a failed job's message": test.#WorkflowStepExec & _wait & {
+	parameter: name: "pi"
+	resources: [(_rayJob & {_status: {jobDeploymentStatus: "Failed", reason: "AppFailed", message: "Job entrypoint command failed with exit code 3, last available logs (truncated to 20,000 chars):\nRunning entrypoint for job pi-fgff8"}}).out]
+	expect: {phase: "failed", message: "RayJob pi failed: AppFailed: Job entrypoint command failed with exit code 3; its logs are in the dashboard or the submitter Job's pod"}
+}
