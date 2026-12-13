@@ -20,14 +20,14 @@ driver: {
 				_s: *context.output.status | {}
 				_v: context.output.spec.version
 				_sel: *context.output.spec.nodeSelector | {}
-				_where: [if len(_sel) > 0 {"the nodes with \(strings.Join([for k, v in _sel {"\(k)=\(v)"}], ", "))"}, "every GPU node no other driver selects"][0]
+				_where: [if len(_sel) > 0 {"every node with \(strings.Join([for k, v in _sel {"\(k)=\(v)"}], ", "))"}, "every GPU node no other driver selects"][0]
 				_why: [for c in *_s.conditions | [] if (c.type == "Error" && c.status == "True") || (c.type == "Ready" && c.status == "False") if c.message != _|_ if c.message != "" {c.message}]
 				_state: *_s.state | ""
 				message: [
 					if _state == "ready" {"Driver \(_v) ready on \(_where)"},
 					if _state == "notReady" && len(_why) > 0 {"Installing driver \(_v) on \(_where): \(_why[0])"},
 					if _state == "notReady" {"Installing driver \(_v) on \(_where)"},
-					if _state == "ignored" || _state == "disabled" {"The operator ignores NVIDIADriver resources while it runs the driver itself: enable the nvidia-gpu-operator addon with driver=pools"},
+					if _state == "ignored" || _state == "disabled" {"The operator takes no NVIDIADriver resources unless the nvidia-gpu-operator addon is enabled with driver=pools"},
 					"Waiting for the GPU Operator to pick up driver \(_v)",
 				][0]
 				"""#
