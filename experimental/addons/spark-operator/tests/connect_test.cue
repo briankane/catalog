@@ -25,7 +25,9 @@ _csc: {
 			server: {
 				cores:  1
 				memory: "1g"
-				template: spec: {serviceAccountName: "spark", securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}} @exact()
+				template: {
+					spec: {serviceAccountName: "spark", securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}} @exact()
+				}
 			} @exact()
 			executor: {
 				instances: 1

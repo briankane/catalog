@@ -78,8 +78,8 @@ _ssc: {
 		driver: env: [{name: "AWS_ACCESS_KEY_ID", secret: {name: "s3", key: "access-key"}}]
 		executor: {instances: 2, gpu: quantity: 1}
 		volumes: [{name: "script", mountPath: "/opt/app", from: configMap: "etl-script"}]
-		volcano: queue: "nightly"
-		dynamicAllocation: maxExecutors: 4
+		volcano: queue:                      "nightly"
+		dynamicAllocation: maxExecutors:     4
 		sparkConf: "spark.eventLog.enabled": "true"
 		deps: jars: ["local:///opt/app/extra.jar"]
 		restartPolicy: {type: "OnFailure", onFailureRetries: 2}
@@ -87,10 +87,14 @@ _ssc: {
 	expect: output: spec: template: {
 		type: "Python"
 		arguments: ["--full"]
-		driver: env: [{name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "s3", key: "access-key"}}] @exact()
+		driver: {
+			env: [{name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "s3", key: "access-key"}}] @exact()
+		}
 		executor: {instances: 2, gpu: {name: "nvidia.com/gpu", quantity: 1}}
 		volumes: [{name: "script", configMap: name: "etl-script"}] @exact()
-		driver: volumeMounts: [{name: "script", mountPath: "/opt/app"}] @exact()
+		driver: {
+			volumeMounts: [{name: "script", mountPath: "/opt/app"}] @exact()
+		}
 		batchScheduler: "volcano"
 		batchSchedulerOptions: {queue: "nightly"} @exact()
 		dynamicAllocation: {enabled: true, maxExecutors: 4} @exact()
@@ -106,13 +110,13 @@ _ssc: {
 		timeToLiveSeconds?: _|_
 		nodeSelector?:      _|_
 		mode?:              _|_
-		driver: template?:  _|_
+		driver: template?: _|_
 	}
 }
 
 "refuses a schedule that is neither cron nor @every": test.#ComponentRender & _scheduled & {
 	parameter: schedule: "nightly"
-	expect: error: =~"nightly"
+	expect: error:       =~"nightly"
 }
 
 "refuses an owned sparkConf key in the template too": test.#ComponentRender & _scheduled & {

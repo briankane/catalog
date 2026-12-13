@@ -50,7 +50,7 @@ _driverRules: [{
 
 "refuses a name that isn't a Kubernetes name": test.#ComponentRender & _sa & {
 	parameter: name: "Spark Driver"
-	expect: error: =~"Spark Driver"
+	expect: error:   =~"Spark Driver"
 }
 
 "healthy once applied, saying what runs as it": test.#ComponentStatus & _sa & {

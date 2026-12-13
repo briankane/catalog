@@ -22,17 +22,19 @@ _crateDefs: properties: objects: [{
 	kind: "Application"
 	metadata: name: "crate-spark"
 	spec: components: [{
-		properties: objects: [
-			_crate & {kind: "ComponentDefinition", _name: "application"},
-			_crate & {kind: "ComponentDefinition", _name: "connect"},
-			_crate & {kind: "ComponentDefinition", _name: "scheduled-application"},
-			_crate & {kind: "ComponentDefinition", _name: "service-account"},
-			_crate & {kind: "WorkflowStepDefinition", _name: "wait"},
-		] @exact()
+		properties: {
+			objects: [
+				_crate & {kind: "ComponentDefinition", _name: "application"},
+				_crate & {kind: "ComponentDefinition", _name: "connect"},
+				_crate & {kind: "ComponentDefinition", _name: "scheduled-application"},
+				_crate & {kind: "ComponentDefinition", _name: "service-account"},
+				_crate & {kind: "WorkflowStepDefinition", _name: "wait"},
+			] @exact()
+		}
 	}]
 }]
 
-_base: "https://raw.githubusercontent.com/kubeflow/spark-operator/v2.6.1/config/crd/bases/sparkoperator.k8s.io_"
+_base:    "https://raw.githubusercontent.com/kubeflow/spark-operator/v2.6.1/config/crd/bases/sparkoperator.k8s.io_"
 _crdURLs: "\(_base)sparkapplications.yaml \(_base)scheduledsparkapplications.yaml \(_base)sparkconnects.yaml"
 
 // The Job applying the CRDs, before the chart, on every install and upgrade to a new version.
@@ -53,7 +55,7 @@ _defaults: {
 	image?: _|_
 	controller: {
 		replicas: 1
-		batchScheduler: enable: false
+		batchScheduler: enable:      false
 		podDisruptionBudget: enable: false
 		featureGates?:      _|_
 		workers?:           _|_
@@ -111,34 +113,44 @@ _existing: {
 				{type: "topology", name: "deploy-spark-operator-hub", properties: {clusters: ["local"]} @exact()},
 				{name: "spark-operator-crds-clean-up", type: "garbage-collect", properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]},
 			] @contains()
-			workflow: steps: [{name: "install-owners"}, _existing, {name: "deploy", properties: policies: ["deploy-spark-operator", "spark-operator-chart"]}, {name: "deploy-hub"}, {name: "crate-spark"}] @exact()
+			workflow: {
+				steps: [{name: "install-owners"}, _existing, {name: "deploy", properties: policies: ["deploy-spark-operator", "spark-operator-chart"]}, {name: "deploy-hub"}, {name: "crate-spark"}] @exact()
+			}
 		}
 		// The shared install's check step and the second-operator check.
 		definitions: {WorkflowStepDefinition: {"spark-operator-install-check": _, "spark-operator-check": _}} @exact()
-		plan: dependencies: [{name: "volcano"}] @contains() @not()
+		plan: {
+			dependencies: [{name: "volcano"}] @contains() @not()
+		}
 	}
 }
 
 "names the three CRDs for the owners check": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: workflow: steps: [{
-		name: "install-owners"
-		properties: crdNames: ["sparkapplications.sparkoperator.k8s.io", "scheduledsparkapplications.sparkoperator.k8s.io", "sparkconnects.sparkoperator.k8s.io"] @exact()
-	}] @contains()
+	expect: application: spec: workflow: {
+		steps: [{
+			name: "install-owners"
+			properties: {
+				crdNames: ["sparkapplications.sparkoperator.k8s.io", "scheduledsparkapplications.sparkoperator.k8s.io", "sparkconnects.sparkoperator.k8s.io"] @exact()
+			}
+		}] @contains()
+	}
 }
 
 "the CRDs Job's account may touch CustomResourceDefinitions only": test.#AddonRender & {
 	addon: ".."
-	expect: components: "spark-operator-crds-access": properties: objects: [{
-		kind: "ServiceAccount"
-		metadata: {name: "spark-operator-crds", namespace: "vela-system"}
-	}, {
-		kind: "ClusterRole"
-		rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}] @exact()
-	}, {
-		kind: "ClusterRoleBinding"
-		subjects: [{kind: "ServiceAccount", name: "spark-operator-crds", namespace: "vela-system"}]
-	}] @exact()
+	expect: components: "spark-operator-crds-access": properties: {
+		objects: [{
+			kind: "ServiceAccount"
+			metadata: {name: "spark-operator-crds", namespace: "vela-system"}
+		}, {
+			kind: "ClusterRole"
+			rules: [{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"], verbs: ["get", "list", "create", "patch", "update"]}] @exact()
+		}, {
+			kind: "ClusterRoleBinding"
+			subjects: [{kind: "ServiceAccount", name: "spark-operator-crds", namespace: "vela-system"}]
+		}] @exact()
+	}
 }
 
 "the resource tree rules go to the hub alone": test.#AddonRender & {
@@ -154,21 +166,23 @@ _existing: {
 					namespace: "vela-system"
 					labels: {"rules.oam.dev/resources": "true", "rules.oam.dev/resource-format": "json"}
 				}
-				data: rules: =~#"\{"childrenResourceType":\[\{"apiVersion":"sparkoperator\.k8s\.io/v1beta2","kind":"SparkApplication"\}\],"parentResourceType":\{"group":"sparkoperator\.k8s\.io","kind":"ScheduledSparkApplication"\}\}"#
+				data: rules: =~#"\{"parentResourceType":\{"group":"sparkoperator\.k8s\.io","kind":"ScheduledSparkApplication"\},"childrenResourceType":\[\{"apiVersion":"sparkoperator\.k8s\.io/v1beta2","kind":"SparkApplication"\}\]\}"#
 			}]
 		}
-		application: spec: policies: [
-			{type: "topology", name: "deploy-spark-operator", properties: {clusters: ["batch"]} @exact()},
-			{type: "topology", name: "deploy-spark-operator-hub", properties: clusters: ["local"]},
-			{type: "override", name: "spark-operator-hub", properties: selector: ["spark-operator-topology"]},
-		] @contains()
+		application: spec: {
+			policies: [
+				{type: "topology", name: "deploy-spark-operator", properties: {clusters: ["batch"]} @exact()},
+				{type: "topology", name: "deploy-spark-operator-hub", properties: clusters: ["local"]},
+				{type: "override", name: "spark-operator-hub", properties: selector: ["spark-operator-topology"]},
+			] @contains()
+		}
 	}
 }
 
 "the tree shows a SparkApplication's driver pod and UI service, and a Connect server's pod and service": test.#AddonRender & {
 	addon: ".."
 	expect: components: "spark-operator-topology": properties: objects: [{
-		data: rules: =~#"\{"childrenResourceType":\[\{"apiVersion":"v1","kind":"Pod"\},\{"apiVersion":"v1","kind":"Service"\}\],"parentResourceType":\{"group":"sparkoperator\.k8s\.io","kind":"SparkApplication"\}\}.*"SparkConnect"#
+		data: rules: =~#"\{"parentResourceType":\{"group":"sparkoperator\.k8s\.io","kind":"SparkApplication"\},"childrenResourceType":\[\{"apiVersion":"v1","kind":"Pod"\},\{"apiVersion":"v1","kind":"Service"\}\]\},\{"parentResourceType":\{"group":"sparkoperator\.k8s\.io","kind":"SparkConnect"\},"childrenResourceType":\[\{"apiVersion":"v1","kind":"Pod"\},\{"apiVersion":"v1","kind":"Service"\}\]\}"#
 	}]
 }
 
@@ -183,7 +197,9 @@ _existing: {
 		}
 		application: spec: {
 			components: [{type: "task"}] @contains() @not()
-			workflow: steps: [{name: "deploy-hub"}, {name: "crate-spark"}] @exact()
+			workflow: {
+				steps: [{name: "deploy-hub"}, {name: "crate-spark"}] @exact()
+			}
 		}
 	}
 }
@@ -209,7 +225,9 @@ _existing: {
 				}
 			}]
 		}
-		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		plan: {
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
+		}
 	}
 }
 
@@ -231,7 +249,9 @@ _existing: {
 				}
 			}]
 		}
-		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		plan: {
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
 	}
 }
 
@@ -240,7 +260,9 @@ _existing: {
 	parameter: version: "2.6.2"
 	expect: {
 		components: "spark-operator": properties: chart: version: "2.6.2"
-		application: spec: components: [_crdsJob & {properties: env: [_, {value: =~"/kubeflow/spark-operator/v2\\.6\\.2/config/crd/bases/sparkoperator\\.k8s\\.io_sparkapplications\\.yaml "}, _]}] @contains()
+		application: spec: {
+			components: [_crdsJob & {properties: env: [_, {value: =~"/kubeflow/spark-operator/v2\\.6\\.2/config/crd/bases/sparkoperator\\.k8s\\.io_sparkapplications\\.yaml "}, _]}] @contains()
+		}
 	}
 }
 
@@ -265,13 +287,17 @@ _existing: {
 "deploys to the named clusters": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["batch", "edge"]
-	expect: application: spec: policies: [{type: "topology", name: "deploy-spark-operator", properties: {clusters: ["batch", "edge"]} @exact()}] @contains()
+	expect: application: spec: {
+		policies: [{type: "topology", name: "deploy-spark-operator", properties: {clusters: ["batch", "edge"]} @exact()}] @contains()
+	}
 }
 
 "an empty clusters list is every cluster": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: []
-	expect: application: spec: policies: [_everywhere] @contains()
+	expect: application: spec: {
+		policies: [_everywhere] @contains()
+	}
 }
 
 "namespace moves the release and the check with it": test.#AddonRender & {
@@ -279,14 +305,18 @@ _existing: {
 	parameter: namespace: "spark"
 	expect: {
 		components: "spark-operator": properties: release: namespace: "spark"
-		application: spec: workflow: steps: [{name: "spark-operator-existing", properties: namespace: "spark"}] @contains()
+		application: spec: workflow: {
+			steps: [{name: "spark-operator-existing", properties: namespace: "spark"}] @contains()
+		}
 	}
 }
 
 "releaseName reaches the check, so the release being taken over is the addon's own": test.#AddonRender & {
 	addon: ".."
 	parameter: releaseName: "spark"
-	expect: application: spec: workflow: steps: [{name: "spark-operator-existing", properties: release: "spark"}] @contains()
+	expect: application: spec: workflow: {
+		steps: [{name: "spark-operator-existing", properties: release: "spark"}] @contains()
+	}
 }
 
 "jobNamespaces narrows the operator to those namespaces": test.#AddonRender & {
@@ -326,7 +356,9 @@ _existing: {
 	addon: ".."
 	parameter: gangScheduling: "volcano"
 	expect: {
-		components: "spark-operator": properties: values: controller: batchScheduler: {enable: true, default: "volcano"} @exact()
+		components: "spark-operator": properties: values: controller: {
+			batchScheduler: {enable: true, default: "volcano"} @exact()
+		}
 		plan: {
 			scenarios: volcano: true
 			dependencies: [{name: "volcano", version: ">=2.0.0"}] @contains()
@@ -346,11 +378,13 @@ _existing: {
 "featureGates become the chart's list, a gate it doesn't name included": test.#AddonRender & {
 	addon: ".."
 	parameter: featureGates: {PartialRestart: true, LoadSparkDefaults: false, SomethingNew: true}
-	expect: components: "spark-operator": properties: values: controller: featureGates: [
-		{name: "LoadSparkDefaults", enabled: false},
-		{name: "PartialRestart", enabled: true},
-		{name: "SomethingNew", enabled: true},
-	] @exact()
+	expect: components: "spark-operator": properties: values: controller: {
+		featureGates: [
+			{name: "LoadSparkDefaults", enabled: false},
+			{name: "PartialRestart", enabled: true},
+			{name: "SomethingNew", enabled: true},
+		] @exact()
+	}
 }
 
 "refuses DefaultTimeToLive, which deletes finished runs KubeVela would make again": test.#AddonRender & {
@@ -362,7 +396,9 @@ _existing: {
 "DefaultTimeToLive off is accepted": test.#AddonRender & {
 	addon: ".."
 	parameter: featureGates: DefaultTimeToLive: false
-	expect: components: "spark-operator": properties: values: controller: featureGates: [{name: "DefaultTimeToLive", enabled: false}] @exact()
+	expect: components: "spark-operator": properties: values: controller: {
+		featureGates: [{name: "DefaultTimeToLive", enabled: false}] @exact()
+	}
 }
 
 "workers sets the controller's reconcile concurrency": test.#AddonRender & {
@@ -392,7 +428,7 @@ _existing: {
 "refuses highAvailability with one replica": test.#AddonRender & {
 	addon: ".."
 	parameter: highAvailability: true
-	expect: error: =~"highAvailability needs replicas of 2 or more"
+	expect: error:               =~"highAvailability needs replicas of 2 or more"
 }
 
 "monitoring adds the chart's PodMonitor": test.#AddonRender & {
@@ -432,18 +468,22 @@ _existing: {
 "imageRegistry and imagePullSecrets reach the one image both pods run": test.#AddonRender & {
 	addon: ".."
 	parameter: {imageRegistry: "registry.example.com/mirror/", imagePullSecrets: ["pull"]}
-	expect: components: "spark-operator": properties: values: image: {
-		registry: "registry.example.com/mirror"
-		pullSecrets: [{name: "pull"}] @exact()
-	} @exact()
+	expect: components: "spark-operator": properties: values: {
+		image: {
+			registry: "registry.example.com/mirror"
+			pullSecrets: [{name: "pull"}] @exact()
+		} @exact()
+	}
 }
 
 "crdsURL points the Job at a mirror of the repository's layout": test.#AddonRender & {
 	addon: ".."
 	parameter: crdsURL: "https://mirror.example.com/raw/kubeflow/spark-operator/"
-	expect: application: spec: components: [_crdsJob & {
-		properties: env: [_, {value: =~"^https://mirror\\.example\\.com/raw/kubeflow/spark-operator/v2\\.6\\.1/config/crd/bases/sparkoperator\\.k8s\\.io_sparkapplications\\.yaml "}, _]
-	}] @contains()
+	expect: application: spec: {
+		components: [_crdsJob & {
+			properties: env: [_, {value: =~"^https://mirror\\.example\\.com/raw/kubeflow/spark-operator/v2\\.6\\.1/config/crd/bases/sparkoperator\\.k8s\\.io_sparkapplications\\.yaml "}, _]
+		}] @contains()
+	}
 }
 
 "values win over the parameter they override, and change nothing else": test.#AddonRender & {
