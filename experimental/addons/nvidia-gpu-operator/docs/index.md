@@ -133,8 +133,14 @@ with the [`gpu-claim`](/addons/catalog/nvidia-gpu-operator/definitions/nvidia-gp
 a resource limit, and `nvidia.com/gpu` is no longer advertised, so the `gpu` trait (and KServe's, trainer's and
 Volcano's GPU fields) has nothing to ask for.
 
-It needs chart v26.7.0 or later and Kubernetes 1.34.2 or later, and the addon refuses it otherwise, naming the
-cluster's version. It is experimental in the GPU Operator, and so is `gpu-claim`. The two allocations can't run in one
+It needs chart v26.7.0 or later, Kubernetes 1.34.2 or later, and `installWith=flux` or `installWith=argo`, and the
+addon refuses it otherwise, naming the cluster's version. The chart refuses to render a GPUCluster unless the cluster
+serves DRA's DeviceClass, and KubeVela's own installer checks the chart in a dry run that doesn't see the cluster's
+APIs, so it would refuse every cluster; Flux and Argo CD render against the cluster itself.
+
+```shell
+vela addon enable nvidia-gpu-operator allocation=dra installWith=argo
+``` It is experimental in the GPU Operator, and so is `gpu-claim`. The two allocations can't run in one
 cluster, and `sharing` is the device plugin's, so it isn't taken with `dra`.
 
 ## Monitoring

@@ -13,7 +13,7 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=How pods get GPUs: device-plugin, whole GPUs (or time-sliced or MIG shares) asked for as nvidia.com/gpu in a container's limits, through the ClusterPolicy; or dra, Dynamic Resource Allocation, GPUs claimed through ResourceClaims of the gpu.nvidia.com device class, through a GPUCluster. The two can't run in one cluster. dra needs chart v26.7.0 or later and Kubernetes 1.34.2 or later, and is experimental upstream
+	// +usage=How pods get GPUs: device-plugin, whole GPUs (or time-sliced or MIG shares) asked for as nvidia.com/gpu in a container's limits, through the ClusterPolicy; or dra, Dynamic Resource Allocation, GPUs claimed through ResourceClaims of the gpu.nvidia.com device class, through a GPUCluster. The two can't run in one cluster. dra needs chart v26.7.0 or later, Kubernetes 1.34.2 or later, and installWith flux or argo (KubeVela's own installer checks the chart in a dry run that can't see the DRA API), and is experimental upstream
 	// +ui:label=Allocation
 	// +ui:optionLabel=device-plugin:Device plugin (nvidia.com/gpu)
 	// +ui:optionLabel=dra:Dynamic Resource Allocation
