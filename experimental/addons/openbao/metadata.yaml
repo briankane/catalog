@@ -1,0 +1,13 @@
+name: openbao
+version: 1.0.0
+description: OpenBao, the open source fork of Vault, keeps secrets for your workloads, unsealed and set up on enable with no human holding keys, and injects them into pods as files with the addon's agent-inject trait.
+icon: https://raw.githubusercontent.com/openbao/artwork/main/color/openbao-single-color-square.svg
+url: https://github.com/openbao/openbao-helm
+
+tags:
+  - Non-CNCF
+  - Key Management
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
