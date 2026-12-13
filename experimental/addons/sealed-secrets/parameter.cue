@@ -18,12 +18,12 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=How often the controller makes a new sealing key, as a Go duration such as 720h. Older keys are kept, so what was sealed before still unseals; kubeseal seals with the newest. 0 turns renewal off, which a key shared between clusters needs. Default: 720h
+	// +usage=How often the controller makes a new sealing key, as a Go duration such as 720h. Older keys are kept, so what was sealed before still unseals; kubeseal seals with the newest. 0 turns renewal off, which a key shared between clusters needs; the CLI's keyRenewPeriod=0 is taken too. Default: 720h
 	// +ui:advanced
 	// +ui:label=Key Renew Period
 	// +ui:type=Duration
 	// +ui:placeholder=720h
-	keyRenewPeriod: *"720h" | =~"^(0|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+	keyRenewPeriod: *"720h" | =~"^(0|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$" | 0
 	// +usage=A ServiceMonitor for the controller's metrics, and the chart's alert for a SealedSecret that hasn't unsealed for 10 minutes. Needs the prometheus addon, which picks up every monitor and rule
 	// +ui:label=Monitoring
 	// +ui:requiresAddon=prometheus
