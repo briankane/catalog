@@ -1,0 +1,2 @@
+kind: guard
+description: Refuses a takeover of a HelmRelease named as 1.4.0's that the 1.4.0 addon did not make, or that installs another chart
