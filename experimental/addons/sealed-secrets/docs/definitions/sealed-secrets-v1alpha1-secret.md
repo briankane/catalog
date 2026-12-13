@@ -25,7 +25,8 @@ with `--scope namespace-wide` or `--scope cluster-wide` to loosen that.
 The component is healthy once the controller has unsealed the latest change. When it can't, the status carries the
 controller's own message; "no key could decrypt" nearly always means the values were sealed for another name,
 namespace, scope or cluster, and the message says which to reseal for. A component that stays waiting is on a
-cluster with no controller running. Its details list the key names, never the values.
+cluster with no controller running. Its details list the key names, never the values, and VelaUX's resource tree
+shows the Secret under the SealedSecret.
 
 ## Examples
 
