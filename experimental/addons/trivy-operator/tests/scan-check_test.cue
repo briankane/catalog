@@ -214,12 +214,44 @@ _webReport: {_name: *"replicaset-web-7d9f-web" | string, _owner: "web-7d9f", _ui
 	expect: {phase: "running", message: "waiting for trivy's VulnerabilityReports on local: no matches for kind \"VulnerabilityReport\" in version \"aquasecurity.github.io/v1alpha1\""}
 }
 
-"a workload kind trivy doesn't scan is named, never waited on": test.#WorkflowStepExec & _step & {
+"a Job's Pods are named, never waited on, as trivy reports a CronJob's against the CronJob": test.#WorkflowStepExec & _step & {
 	mocks: (_app & {_services: _web}).out
 	resources: [
-		(_pod & {_name: "web-x9z2", _kind: "CloneSet", _owner: "web", _uid: "6a4c0e1e-0000-4000-8000-000000000002"}).out,
+		(_pod & {_name: "web-x9z2", _kind: "Job", _owner: "web", _uid: "6a4c0e1e-0000-4000-8000-000000000002"}).out,
 	]
-	expect: {phase: "succeeded", message: "web: no findings at CRITICAL or above; not scanned: web (CloneSet web)"}
+	expect: {phase: "succeeded", message: "web: no findings at CRITICAL or above; not scanned: web (Job web)"}
+}
+
+// A RayCluster's head Pod: trivy scans the Pods of a controller that isn't a built-in workload as Pods.
+_rayPod: (_pod & {_name: "train-x7k2p-head-9wz4q", _kind: "RayCluster", _owner: "train-x7k2p", _uid: "6a4c0e1e-0000-4000-8000-000000000004", _image: "ml-team/ray:2.61.0-p1"}).out & {
+	metadata: uid: "6a4c0e1e-0000-4000-8000-0000000000aa"
+}
+
+"a Pod run by a custom controller waits on the Pod's own report": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out
+	resources: [_rayPod]
+	expect: {phase: "running", message: "waiting for trivy to scan web: Pod train-x7k2p-head-9wz4q, container web"}
+}
+
+"a Pod run by a custom controller is judged on the Pod's own report": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & {"vela/kube": "#List": [
+		{$params: resource: kind: "Pod", $returns: values: items: [_rayPod]},
+		{$params: resource: kind: "VulnerabilityReport", $returns: values: items: [
+			(_vulns & {_name: "pod-train-x7k2p-head-9wz4q-web", _kind: "Pod", _owner: "train-x7k2p-head-9wz4q", _uid: "6a4c0e1e-0000-4000-8000-0000000000aa", _critical: 2}).out,
+		]},
+		{$params: resource: kind: "ExposedSecretReport", $returns: values: items: []},
+	]}
+	expect: {phase: "failed", message: "web: 2 CRITICAL in ml-team/ray:2.61.0-p1 (CVE-2026-1000, CVE-2026-1001)"}
+}
+
+"scan Jobs aren't read once every report is in": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out
+	resources: [_webPod, (_vulns & _webReport).out]
+	expect: {
+		phase:   "succeeded"
+		message: "web: no findings at CRITICAL or above"
+		calls: "vela/kube": "#List": [{$params: resource: kind: "Job"}] @contains() @not()
+	}
 }
 
 "a report is matched by its owner, not its name, which trivy hashes past 63 characters": test.#WorkflowStepExec & _step & {

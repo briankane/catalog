@@ -1,6 +1,7 @@
 The step goes after the deploy. It reads where each component landed from the Application's own status, and on each
 of those clusters lists the component's Pods and the reports Trivy Operator wrote for their controllers: a
-ReplicaSet's, a StatefulSet's or a DaemonSet's, or a bare Pod's own. It matches a report to its workload by owner,
+ReplicaSet's, a StatefulSet's or a DaemonSet's. A Pod whose controller is another operator's, such as a KubeRay
+RayCluster's or a Kruise CloneSet's, is scanned as a Pod, and so is a bare Pod: the step reads the Pod's own reports. It matches a report to its workload by owner,
 so a long workload name, which the operator hashes in its labels, makes no difference.
 
 Until every container has a report, the step waits, saying which it's waiting for; bound the wait with the step's
@@ -16,8 +17,8 @@ web: 2 CRITICAL in nginx:1.21 (CVE-2023-23914, CVE-2023-38545)
 count. The step's `message` output is that text, for a `notification` step; `summary` has the counts per severity,
 the exposed secrets and the images read.
 
-Pods of a kind Trivy Operator writes no report for of its own, a Job's or another operator's workload such as a Kruise
-CloneSet, are named as not scanned, never waited on. The operator scans what's running, so the image is deployed by
+A Job's Pods are named as not scanned, never waited on: Trivy Operator reports a Job a CronJob runs against the
+CronJob, which the step doesn't follow. The operator scans what's running, so the image is deployed by
 the time the step has anything to say: what a failure stops is the rest of the workflow.
 
 ## Example

@@ -77,11 +77,13 @@ template: {
 	]
 	_podless: [for t in _targets if len(*pods[t.key].$returns.values.items | []) == 0 {t.where}]
 
-	// Each Pod's controller, which trivy scans and owns the reports, or the Pod itself where it has none. Keyed by
-	// cluster, namespace and UID.
+	// What trivy scans for each Pod and owns the reports: its controller where that's a built-in workload, and the Pod
+	// itself otherwise, a bare Pod or one a custom controller such as a RayCluster runs. Keyed by cluster, namespace and
+	// UID.
+	_builtIn: ["ReplicaSet", "StatefulSet", "DaemonSet", "ReplicationController", "Job"]
 	_controllers: {
 		for t in _targets for p in *pods[t.key].$returns.values.items | []
-		let O = [for o in *p.metadata.ownerReferences | [] if (*o.controller | false) {o}, {kind: "Pod", name: p.metadata.name, uid: *p.metadata.uid | p.metadata.name}][0] {
+		let O = [for o in *p.metadata.ownerReferences | [] if (*o.controller | false) if list.Contains(_builtIn, o.kind) {o}, {kind: "Pod", name: p.metadata.name, uid: *p.metadata.uid | p.metadata.name}][0] {
 			"\(t.place)/\(O.uid)": {
 				target: t
 				uid:    O.uid
