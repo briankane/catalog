@@ -14,33 +14,29 @@ _placed: {
 	out: [{$params: policies: ["deploy-kuberay"], $returns: placements: [for c in _clusters {cluster: c, namespace: ""}]}]
 }
 
-// An operator Deployment as the chart labels it (_instance set) or as upstream's kustomize does (none).
+// An operator's pod as the chart labels it (_instance set) or as upstream's kustomize does (none). Both label the pod
+// template with the component; only kustomize puts it on the Deployment as well.
 _operator: {
 	_namespace: string
 	_instance:  *"" | string
 	out: {
-		apiVersion: "apps/v1"
-		kind:       "Deployment"
+		apiVersion: "v1"
+		kind:       "Pod"
 		metadata: {
-			name:      "kuberay-operator"
+			name:      "kuberay-operator-6d8f7b9c5-x2k4q"
 			namespace: _namespace
 			labels: {
 				"app.kubernetes.io/component": "kuberay-operator"
+				"pod-template-hash":           "6d8f7b9c5"
 				if _instance != "" {
-					"app.kubernetes.io/name":       "kuberay-operator"
-					"app.kubernetes.io/instance":   _instance
-					"app.kubernetes.io/managed-by": "Helm"
+					"app.kubernetes.io/name":     "kuberay-operator"
+					"app.kubernetes.io/instance": _instance
 				}
 				if _instance == "" {"app.kubernetes.io/name": "kuberay"}
 			}
+			ownerReferences: [{apiVersion: "apps/v1", kind: "ReplicaSet", name: "kuberay-operator-6d8f7b9c5", uid: "0b7e0c52-7f0e-4c1a-9a51-5d0c2f3e1a11", controller: true}]
 		}
-		spec: {
-			selector: matchLabels: "app.kubernetes.io/component": "kuberay-operator"
-			template: {
-				metadata: labels: "app.kubernetes.io/component": "kuberay-operator"
-				spec: containers: [{name: "kuberay-operator", image: "quay.io/kuberay/operator:v1.8.0"}]
-			}
-		}
+		spec: containers: [{name: "kuberay-operator", image: "quay.io/kuberay/operator:v1.8.0"}]
 	}
 }
 _ns: {
@@ -98,5 +94,5 @@ _ns: {
 
 "fails on a cluster it can't read": test.#WorkflowStepExec & _check & _local & {
 	mocks: "vela/kube": "#List": [{$params: cluster: "", $returns: err: "connection refused"}]
-	expect: {phase: "failed", message: "can't list Deployments on local: connection refused"}
+	expect: {phase: "failed", message: "can't list pods on local: connection refused"}
 }
