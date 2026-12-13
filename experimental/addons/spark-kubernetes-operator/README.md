@@ -1,5 +1,10 @@
 # spark-kubernetes-operator
 
+> **Deprecated.** Use the [spark-operator](../spark-operator/README.md) addon, which installs the Kubeflow Spark
+> Operator this one became. This addon's chart repository is gone, so it can't be enabled on a new cluster; its
+> `spark-workload` component binds the cluster's `edit` role for every application. See
+> [Moving from spark-kubernetes-operator](../spark-operator/docs/moving-from-spark-kubernetes-operator.md).
+
 A kubernetes operator for Apache Spark(https://github.com/GoogleCloudPlatform/spark-on-k8s-operator), it allows users to manage Spark applications and their lifecycle through native K8S tooling like `kubectl`.
 
 > Note: It's not provided by Apache Spark. But widely used by a large number of companies(https://github.com/GoogleCloudPlatform/spark-on-k8s-operator/blob/master/docs/who-is-using.md).
