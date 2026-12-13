@@ -32,6 +32,8 @@
 				_err: *_s.error | ""
 				_why: [if _err =~ "\"message\":\"" {regexp.FindSubmatch("\"message\":\"((?:[^\"\\\\]|\\\\.)*)\"", _err)[1]}, _err][0]
 				message: [
+					// The operator leaves a change it can't apply unobserved, with its error.
+					if _behind if _err != "" {"Change not applied: \(_why)"},
 					if _behind || _life == "" {"Waiting for the operator"},
 					if _life == "ROLLED_BACK" {"Rolled back: \(_why)"},
 					if _life == "FAILED" || _job == "FAILED" {"Failed: \(_why)"},
