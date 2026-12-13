@@ -120,7 +120,7 @@ let RootsSpec = {
 _roots: RootsSpec & {name: "linkerd-trust-roots-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(RootsSpec))), 0, 10))"}
 
 // The namespace holds the kept anchor, so disabling the addon leaves it (a garbage-collect rule below). Its labels are
-// the ones the linkerd CLI gives it: no injection, no admission webhooks, and privileged pods for proxy-init, or the
+// the ones the linkerd CLI gives it: no injection, no admission webhooks, and privileged pods for proxy-init, or for the
 // CNI plugin, which runs here too.
 _namespace: {
 	name: "linkerd-namespace"
@@ -138,7 +138,16 @@ _namespace: {
 				"pod-security.kubernetes.io/enforce":  "privileged"
 			}
 		}
-	}, for o in _copy.chartObjects {o & {metadata: namespace: _ns}}]
+	}]
+}
+
+// The copy's Role and RoleBinding, which the chart would hold if it took extra objects. KubeVela dry-runs a
+// component's objects before it applies any, so they wait for the namespace in a component of their own.
+_copyRole: {
+	name: "linkerd-admin-copy-role"
+	type: "k8s-objects"
+	dependsOn: ["linkerd-namespace"]
+	properties: objects: [for o in _copy.chartObjects {o & {metadata: namespace: _ns}}]
 }
 
 // The roots Job's access: read the two anchors' Secrets by name, and write the one ConfigMap. RBAC can't narrow create
@@ -411,6 +420,7 @@ _install: {
 // The addon's own components, ahead of the charts.
 _own: [if parameter.chartInstall for c in [
 	_namespace,
+	if !_es {_copyRole},
 	for c in _copy.components {c},
 	for c in _secretSource.components {c & {dependsOn: ["linkerd-namespace"]}},
 	_rootsAccess,

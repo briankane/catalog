@@ -77,7 +77,7 @@ _rootsJob: {
 	] @exact()}]
 }
 
-// The namespace, as the linkerd CLI makes it, holding the copy's Role.
+// The namespace, as the linkerd CLI makes it.
 _namespace: {
 	type: "k8s-objects"
 	properties: objects: [{
@@ -93,7 +93,14 @@ _namespace: {
 				"pod-security.kubernetes.io/enforce":  "privileged"
 			} @exact()
 		} @exact()
-	}, {
+	}] @exact()
+}
+
+// The copy's Role in linkerd, once the namespace is there.
+_copyRole: {
+	type: "k8s-objects"
+	dependsOn: ["linkerd-namespace"] @exact()
+	properties: objects: [{
 		kind: "Role"
 		metadata: {name: "linkerd-admin-copy", namespace: "linkerd"}
 		rules: [{resourceNames: ["linkerd-trust-anchor", "linkerd-trust-anchor-generated"], verbs: ["get", "update", "patch"]}, _, _] @exact()
@@ -199,6 +206,7 @@ _steps: [
 		components: {
 			"crate-linkerd":     _crateDefs
 			"linkerd-namespace": _namespace
+			"linkerd-admin-copy-role": _copyRole
 			"linkerd-admin-copy-access": properties: objects: [
 				{kind: "ServiceAccount", metadata: {name: "linkerd-admin-copy", namespace: "vela-system"}},
 				{kind: "Role", rules: [{resourceNames: ["linkerd-trust-anchor"], verbs: ["get"]}] @exact()},
@@ -235,7 +243,7 @@ _steps: [
 			policies: [
 				{type: "topology", name: "deploy-linkerd", properties: {clusterLabelSelector: {}} @exact()},
 				{type: "override", name: "linkerd-components", properties: selector: [
-					"linkerd-namespace", "linkerd-admin-copy-access", =~"^linkerd-admin-copy-[0-9a-f]{10}$", "linkerd-trust-roots-access",
+					"linkerd-namespace", "linkerd-admin-copy-role", "linkerd-admin-copy-access", =~"^linkerd-admin-copy-[0-9a-f]{10}$", "linkerd-trust-roots-access",
 					=~"^linkerd-trust-roots-[0-9a-f]{10}$", "linkerd-certificates", "linkerd-crds", "linkerd-control-plane",
 				] @exact()},
 				{type: "garbage-collect", name: "linkerd-keep-namespace", properties: rules: [
@@ -375,7 +383,7 @@ _steps: [
 				}]
 			}
 			"linkerd-admin-copy-access"?: _|_
-			"linkerd-namespace": properties: objects: [{kind: "Namespace"}] @exact()
+			"linkerd-admin-copy-role"?:   _|_
 			"linkerd-crds": dependsOn: ["linkerd-namespace", "linkerd-trust-anchor-secret-source", =~"^linkerd-trust-roots-", "linkerd-certificates"] @exact()
 		}
 		application: spec: components: [{name: =~"^linkerd-admin-copy-"}] @contains() @not()
