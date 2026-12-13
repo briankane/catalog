@@ -1,0 +1,14 @@
+name: linkerd
+version: 1.0.0
+description: Linkerd is a lightweight service mesh. Workloads join it with one annotation and get mutual TLS, per-route metrics and authorization policies, with the trust anchor generated and kept for you.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/linkerd/icon/color/linkerd-icon-color.svg
+url: https://linkerd.io
+
+tags:
+  - Graduated
+  - Service Mesh
+
+system:
+  vela: ">=1.12.0"
+  # KubeVela 1.12's floor; Linkerd's edge charts take 1.31 and later.
+  kubernetes: ">=1.33.0"
