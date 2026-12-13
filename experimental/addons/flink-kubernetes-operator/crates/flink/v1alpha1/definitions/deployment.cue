@@ -226,7 +226,7 @@ template: {
 	]
 
 	parameter: {
-		// +usage=application runs one job, from job, in a cluster of its own; session starts a cluster that session-job components submit jobs to
+		// +usage=The kind of cluster: application runs one job, from job, in a cluster of its own; session starts a cluster that session-job components submit jobs to
 		// +ui:label=Mode
 		// +ui:optionLabel=application:Application
 		// +ui:optionLabel=session:Session
@@ -237,6 +237,17 @@ template: {
 		image: *"flink:1.20" | string
 		// +usage=The image's Flink version. An official flink:X.Y image must name the same one. 1.15 to 1.18 still run but are deprecated by the operator; Default: v1_20
 		// +ui:label=Flink Version
+		// +ui:optionLabel=v1_15:Flink 1.15
+		// +ui:optionLabel=v1_16:Flink 1.16
+		// +ui:optionLabel=v1_17:Flink 1.17
+		// +ui:optionLabel=v1_18:Flink 1.18
+		// +ui:optionLabel=v1_19:Flink 1.19
+		// +ui:optionLabel=v1_20:Flink 1.20
+		// +ui:optionLabel=v2_0:Flink 2.0
+		// +ui:optionLabel=v2_1:Flink 2.1
+		// +ui:optionLabel=v2_2:Flink 2.2
+		// +ui:optionLabel=v2_3:Flink 2.3
+		// +ui:optionLabel=v2_4:Flink 2.4
 		flinkVersion: *"v1_20" | "v1_15" | "v1_16" | "v1_17" | "v1_18" | "v1_19" | "v2_0" | "v2_1" | "v2_2" | "v2_3" | "v2_4"
 		if mode == "application" {
 			// +usage=The job the cluster runs
@@ -262,7 +273,7 @@ template: {
 				// +ui:optionLabel=savepoint:Savepoint
 				// +ui:optionLabel=last-state:Last State
 				upgradeMode: *"stateless" | "savepoint" | "last-state"
-				// +usage=running, or suspended to stop the job and its cluster, keeping its state for a later start as upgradeMode keeps it
+				// +usage=Whether the job runs: running, or suspended to stop it and its cluster, keeping its state for a later start as upgradeMode keeps it
 				// +ui:label=State
 				// +ui:optionLabel=running:Running
 				// +ui:optionLabel=suspended:Suspended

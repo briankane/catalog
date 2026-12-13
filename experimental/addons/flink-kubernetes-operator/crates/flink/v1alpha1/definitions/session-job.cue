@@ -108,7 +108,7 @@ template: {
 			// +ui:optionLabel=savepoint:Savepoint
 			// +ui:optionLabel=last-state:Last State
 			upgradeMode: *"stateless" | "savepoint" | "last-state"
-			// +usage=running, or suspended to stop the job, keeping its state for a later start as upgradeMode keeps it
+			// +usage=Whether the job runs: running, or suspended to stop it, keeping its state for a later start as upgradeMode keeps it
 			// +ui:label=State
 			// +ui:optionLabel=running:Running
 			// +ui:optionLabel=suspended:Suspended

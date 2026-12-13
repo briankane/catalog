@@ -73,7 +73,7 @@ template: {
 		// +usage=The job's kind: FlinkDeployment for a deployment component, FlinkSessionJob for a session-job
 		// +ui:label=Kind
 		kind: *"FlinkDeployment" | "FlinkSessionJob"
-		// +usage=savepoint, which a job can start from after an upgrade, or checkpoint
+		// +usage=What to take: a savepoint, which a job can start from after an upgrade, or a checkpoint
 		// +ui:label=Type
 		// +ui:optionLabel=savepoint:Savepoint
 		// +ui:optionLabel=checkpoint:Checkpoint
