@@ -1,0 +1,2 @@
+kind: detect
+description: The Dex chart version the 0.x addon's HelmRelease installed, while it still manages the release

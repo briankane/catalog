@@ -1,0 +1,14 @@
+name: dex
+version: 1.0.0
+description: Dex, the OpenID Connect provider VelaUX signs in through, connecting it to GitHub, GitLab, Google, LDAP, SAML or any OIDC or OAuth 2.0 provider.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/dex/icon/color/dex-icon-color.svg
+url: https://dexidp.io/
+
+tags:
+  - Sandbox
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  # KubeVela 1.12's floor: Dex publishes no support matrix, and the chart asks for 1.20 or later.
+  kubernetes: ">=1.33.0"
