@@ -16,7 +16,7 @@ apiVersion: core.oam.dev/v1beta1
 kind: Application
 metadata:
   name: shop
-  namespace: spark-jobs
+  namespace: reports
 spec:
   components:
     - name: spark

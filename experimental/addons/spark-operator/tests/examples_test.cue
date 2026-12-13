@@ -208,7 +208,7 @@ _shop: yaml.Unmarshal(#"""
 	kind: Application
 	metadata:
 	  name: shop
-	  namespace: spark-jobs
+	  namespace: reports
 	spec:
 	  components:
 	    - name: spark
@@ -251,7 +251,7 @@ _shop: yaml.Unmarshal(#"""
 	crds: ["crds/spark.yaml"]
 	context: namespace: _shop.metadata.namespace
 	parameter: _shop.spec.workflow.steps[2].properties
-	expect: {phase: "running", message: "Waiting for SparkApplication etl in spark-jobs"}
+	expect: {phase: "running", message: "Waiting for SparkApplication etl in reports"}
 }
 
 "the wait page's etl run renders": test.#ComponentRender & {
