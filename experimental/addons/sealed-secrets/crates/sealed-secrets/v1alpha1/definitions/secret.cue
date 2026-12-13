@@ -40,7 +40,7 @@ secret: {
 						". It was sealed for another name, namespace or cluster, or another scope: reseal it with kubeseal for \(_name) in \(_ns), scope \(_scope)"
 					},
 					for w in _why if strings.Contains(w, "is not managed by SealedSecret") {
-						". Annotate that Secret sealedsecrets.bitnami.com/managed=true to hand it over"
+						". To hand it over, annotate that Secret sealedsecrets.bitnami.com/managed=true, then restart the sealed-secrets controller, which retries only on a change"
 					},
 					"",
 				][0]

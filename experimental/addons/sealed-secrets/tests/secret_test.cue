@@ -199,7 +199,7 @@ _cipher2: "AgAWx8Ij3FcqU5rKzpH1lXuoFQ6YyjaIBvtR8tq0g2fzWdN4cKb2Pvwy+eHr7Jm9aDs1o
 	}
 	expect: {
 		healthy: false
-		message: "Resource \"db-credentials\" already exists and is not managed by SealedSecret. Annotate that Secret sealedsecrets.bitnami.com/managed=true to hand it over"
+		message: "Resource \"db-credentials\" already exists and is not managed by SealedSecret. To hand it over, annotate that Secret sealedsecrets.bitnami.com/managed=true, then restart the sealed-secrets controller, which retries only on a change"
 	}
 }
 
