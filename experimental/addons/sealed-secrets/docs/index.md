@@ -137,11 +137,16 @@ sealed for, and it won't unseal there. Seal it for the namespace it lands in, or
 
 The component's status carries the controller's message. "no key could decrypt" means the value was sealed for
 another name, namespace, scope or cluster: the status says which name, namespace and scope to reseal for. "already
-exists and is not managed by SealedSecret" means a Secret of that name was there first. To hand it over, annotate it:
+exists and is not managed by SealedSecret" means a Secret of that name was there first. To hand it over, annotate
+it, then restart the controller: it has given up retrying by then, and only tries again on a change to the
+SealedSecret or a restart.
 
 ```shell
 kubectl -n shop annotate secret db-credentials sealedsecrets.bitnami.com/managed=true
+kubectl -n kube-system rollout restart deployment sealed-secrets-controller
 ```
+
+Annotate it before deploying the component and there's nothing to restart.
 
 The same is in `kubectl get sealedsecrets -n shop`, and in the controller's log in `kube-system`.
 
