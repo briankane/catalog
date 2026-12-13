@@ -78,7 +78,8 @@ The ones people reach for:
 - `minSeverity`, `ignoreUnfixed` (on by default, as the 3.x addon had it), `ignoreVulnerabilities`, `excludeImages`
   and `skipLabels` decide what gets reported at all. `skipLabels` pairs with KubeVela's `labels` trait, to keep a
   component out of the scans.
-- `targetNamespaces` and `excludeNamespaces` decide where it looks.
+- `targetNamespaces` and `excludeNamespaces` decide where it looks. Both are lists; on the command line a list goes
+  in braces, quoted so the shell leaves them alone: `vela addon enable trivy-operator 'targetNamespaces={shop,ml-team}'`.
 - `rescanInterval` is how old a report gets before the operator scans the workload again.
 - `server` runs Trivy's built-in server, one per cluster holding the database on a volume, rather than each scan Job
   downloading it. Worth it once a cluster runs more than a handful of workloads.
@@ -86,6 +87,16 @@ The ones people reach for:
   use 1Gi of memory, where the chart allows 500M: Trivy's database download goes over 500M, and a Job killed for it
   isn't retried until the workload changes, so `scan-check` would wait on it for good. Lower it only with `server`
   on, which downloads the database once for the cluster.
+- `scanJobTimeout` is how long a scan Job may run before the operator kills it, 5 minutes by default. A large image,
+  such as a 2 GB AI or data science one, can take longer than that to pull and scan.
+- `scanMode=filesystem` runs each scan Job on the workload's own node, from the workload's own image, which the node
+  already holds, with Trivy copied in to scan its files as root, rather than Trivy pulling the image again from its
+  registry. It suits large images: a 2.4 GB Ray image took about 3.5 minutes this way, against about 6 in the default
+  `image` mode. The counts can differ between the modes, so compare two images scanned in the same one.
+
+```shell
+vela addon enable trivy-operator 'targetNamespaces={ml-team}' scanJobTimeout=20m scanMode=filesystem
+```
 
 Already running Trivy Operator, from a `helm install`, your own Argo CD Application or a Flux HelmRelease?
 [Already running trivy-operator?](/addons/catalog/trivy-operator/already-running) has what the addon does with it,

@@ -61,6 +61,7 @@ _scanners: ["vulnerabilityScannerEnabled", "exposedSecretScannerEnabled", "confi
 						for s in _scanners {"\(s)": true}
 						scannerReportTTL:        "24h"
 						scanJobsConcurrentLimit: 10
+						scanJobTimeout:          "5m"
 						builtInTrivyServer:      false
 					}
 					trivyOperator: {
@@ -71,8 +72,10 @@ _scanners: ["vulnerabilityScannerEnabled", "exposedSecretScannerEnabled", "confi
 						scanJobTolerations?:         _|_
 						scanJobAffinity?:            _|_
 						scanJobPodPriorityClassName?: _|_
+						scanJobPodTemplateContainerSecurityContext?: _|_
 					}
 					trivy: {
+						command:        "image"
 						ignoreUnfixed:  true
 						severity:       "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"
 						existingSecret: false
@@ -295,6 +298,42 @@ for p, k in {
 	addon: ".."
 	parameter: rescanInterval: "daily"
 	expect: error:             =~"daily"
+}
+
+"scanJobTimeout gives each scan Job longer before the operator kills it": test.#AddonRender & {
+	addon: ".."
+	parameter: scanJobTimeout: "20m"
+	expect: components: "trivy-operator": properties: values: operator: scanJobTimeout: "20m"
+}
+
+"refuses a scanJobTimeout that isn't a duration": test.#AddonRender & {
+	addon: ".."
+	parameter: scanJobTimeout: "forever"
+	expect: error:             =~"forever"
+}
+
+"scanMode filesystem scans the image on the node, as root": test.#AddonRender & {
+	addon: ".."
+	parameter: scanMode: "filesystem"
+	expect: components: "trivy-operator": properties: values: {
+		trivy: command: "filesystem"
+		trivyOperator: scanJobPodTemplateContainerSecurityContext: {runAsUser: 0} @exact()
+	}
+}
+
+"refuses a scanMode the addon doesn't offer": test.#AddonRender & {
+	addon: ".."
+	parameter: scanMode: "rootfs"
+	expect: error:       =~"scanMode"
+}
+
+"values win over scanMode": test.#AddonRender & {
+	addon: ".."
+	parameter: {scanMode: "filesystem", values: trivyOperator: scanJobPodTemplateContainerSecurityContext: runAsUser: 1000}
+	expect: components: "trivy-operator": properties: values: {
+		trivy: command: "filesystem"
+		trivyOperator: scanJobPodTemplateContainerSecurityContext: runAsUser: 1000
+	}
 }
 
 "refuses no concurrent scans": test.#AddonRender & {

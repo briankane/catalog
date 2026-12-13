@@ -58,6 +58,7 @@ _trivy: {
 		sbomGenerationEnabled:         *parameter.scanners.sbom | _
 		scannerReportTTL:              *parameter.rescanInterval | _
 		scanJobsConcurrentLimit:       *parameter.concurrentScans | _
+		scanJobTimeout:                *parameter.scanJobTimeout | _
 		builtInTrivyServer:            *(parameter.server != _|_) | _
 	}
 	trivyOperator: {
@@ -70,8 +71,11 @@ _trivy: {
 		if parameter.tolerations != _|_ {scanJobTolerations: *parameter.tolerations | _}
 		if parameter.affinity != _|_ {scanJobAffinity: *parameter.affinity | _}
 		if parameter.priorityClassName != _|_ {scanJobPodPriorityClassName: *parameter.priorityClassName | _}
+		// Trivy reads the image's files from inside the scan Job's container, which needs root for every file.
+		if parameter.scanMode == "filesystem" {scanJobPodTemplateContainerSecurityContext: runAsUser: *0 | _}
 	}
 	trivy: {
+		command:       *parameter.scanMode | _
 		ignoreUnfixed: *parameter.ignoreUnfixed | _
 		severity:      *strings.Join([for i, s in _severities if i >= _minRank {s}], ",") | _
 		existingSecret: *parameter.existingSecret | _
