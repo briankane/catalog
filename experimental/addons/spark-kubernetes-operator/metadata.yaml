@@ -1,4 +1,4 @@
-description: A kubernetes operator for Apache Spark
+description: "Deprecated: use spark-operator. A kubernetes operator for Apache Spark"
 icon: "https://spark.apache.org/images/spark-logo.png"
 invisible: false
 name: spark-kubernetes-operator
