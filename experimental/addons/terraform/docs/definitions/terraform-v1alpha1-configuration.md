@@ -78,7 +78,7 @@ spec:
 after it, since it depends on it. The Secret `pet-name` holds `name` and `token`.
 
 An S3 bucket from the community module in git, with the credentials of the Provider `aws` that a
-`terraform-provider-aws` Config named `aws` writes:
+`terraform-provider-aws` Config made in `shop` with `name=aws` writes beside it:
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
@@ -93,6 +93,7 @@ spec:
       properties:
         provider:
           name: aws
+          namespace: shop
         region: eu-west-1
         source:
           git:

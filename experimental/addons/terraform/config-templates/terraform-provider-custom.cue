@@ -3,7 +3,7 @@ import "encoding/yaml"
 metadata: {
 	name:        "terraform-provider-custom"
 	alias:       "Terraform Provider: Custom"
-	description: "Credentials for any Terraform provider as environment variables, for terraform-controller: a Provider in namespace default, reading them from this Config's Secret. Baidu Cloud, UCloud, Elastic Cloud, vSphere, Huawei Cloud, Cloudflare and the rest go through this one"
+	description: "Credentials for any Terraform provider as environment variables, for terraform-controller: a Provider in the Config's namespace, reading them from this Config's Secret. Baidu Cloud, UCloud, Elastic Cloud, vSphere, Huawei Cloud, Cloudflare and the rest go through this one"
 	sensitive:   true
 	scope:       "system"
 }
@@ -33,8 +33,8 @@ template: {
 		kind:       "Provider"
 		metadata: {
 			name: parameter.name
-			// VelaUX lists Providers here, and a Configuration naming none uses default/default.
-			namespace: "default"
+			// KubeVela's Config controller puts every output in the Config's namespace.
+			namespace: context.namespace
 			labels:    Labels
 		}
 		spec: {
@@ -48,7 +48,7 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Name of the Provider, in namespace default, that Configurations name. A Configuration naming none uses default
+		// +usage=Name of the Provider, in the Config's namespace, that Configurations name. A Configuration naming none uses default in namespace default
 		// +ui:label=Provider Name
 		name: *"default" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		// +usage=Environment variables the Terraform provider reads its credentials from, by name, such as CLOUDFLARE_API_TOKEN, HW_ACCESS_KEY and HW_SECRET_KEY, or VSPHERE_USER and VSPHERE_PASSWORD

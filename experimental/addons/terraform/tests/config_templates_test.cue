@@ -1,6 +1,6 @@
 import "vela/test"
 
-// The provider templates, one per cloud, each writing the credentials Secret and a Provider in default.
+// The provider templates, one per cloud, each writing the credentials Secret and a Provider beside it.
 _templates: ["aws", "azure", "gcp", "alibaba", "tencent", "custom"]
 
 "ships a sensitive Config template per cloud, for the whole system": test.#AddonRender & {

@@ -3,7 +3,7 @@ import "encoding/yaml"
 metadata: {
 	name:        "terraform-provider-aws"
 	alias:       "Terraform Provider: AWS"
-	description: "AWS credentials for terraform-controller: a Provider in namespace default, reading an access key kept in this Config's Secret"
+	description: "AWS credentials for terraform-controller: a Provider in the Config's namespace, reading an access key kept in this Config's Secret"
 	sensitive:   true
 	scope:       "system"
 }
@@ -38,8 +38,8 @@ template: {
 		kind:       "Provider"
 		metadata: {
 			name: parameter.name
-			// VelaUX lists Providers here, and a Configuration naming none uses default/default.
-			namespace: "default"
+			// KubeVela's Config controller puts every output in the Config's namespace.
+			namespace: context.namespace
 			labels:    Labels
 		}
 		spec: {
@@ -53,7 +53,7 @@ template: {
 	}
 
 	parameter: {
-		// +usage=Name of the Provider, in namespace default, that Configurations name. A Configuration naming none uses default
+		// +usage=Name of the Provider, in the Config's namespace, that Configurations name. A Configuration naming none uses default in namespace default
 		// +ui:label=Provider Name
 		name: *"default" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		// +usage=The access key's ID

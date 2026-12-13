@@ -64,6 +64,7 @@ _media: yaml.Unmarshal(#"""
 	      properties:
 	        provider:
 	          name: aws
+	          namespace: shop
 	        region: eu-west-1
 	        source:
 	          git:
@@ -147,7 +148,7 @@ _render: {
 	expect: output: spec: {
 		remote: "https://github.com/terraform-aws-modules/terraform-aws-s3-bucket.git"
 		gitRef: {tag: "v4.6.0"} @exact()
-		providerRef: {name: "aws", namespace: "default"}
+		providerRef: {name: "aws", namespace: "shop"}
 		customRegion: "eu-west-1"
 		variable: {bucket: "shop-media-eu-west-1", force_destroy: true} @exact()
 		writeConnectionSecretToRef: {name: "media-bucket", namespace: "shop"}

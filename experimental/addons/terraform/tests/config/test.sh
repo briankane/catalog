@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renders each terraform-provider Config template as KubeVela's config factory does (context.name and
 # context.namespace, then the properties typed in), and checks what it writes: the Secret holds the credentials under
-# the keys terraform-controller reads for that cloud, and the Provider in default points at it and holds none of them.
+# the keys terraform-controller reads for that cloud, and the Provider beside it points at it and holds none of them.
 # vela def test has no case for a Config template, hence this. Needs cue and python3.
 #
 #   tests/config/test.sh       check every case
@@ -60,8 +60,8 @@ got = yaml.safe_load(secret["stringData"]["credentials"])
 if got != want:
     problems.append("credentials read back as %s, not %s" % (got, want))
 prov = out["outputs"]["provider"]
-if prov["metadata"]["namespace"] != "default":
-    problems.append("the Provider is in %s, not default" % prov["metadata"]["namespace"])
+if prov["metadata"]["namespace"] != secret["metadata"]["namespace"]:
+    problems.append("the Provider is in %s, not beside its Secret" % prov["metadata"]["namespace"])
 labels = prov["metadata"]["labels"]
 if labels.get("config.oam.dev/type") != "terraform-provider" or labels.get("config.oam.dev/provider") != "terraform-provider-" + cloud:
     problems.append("the Provider's labels are %s" % labels)

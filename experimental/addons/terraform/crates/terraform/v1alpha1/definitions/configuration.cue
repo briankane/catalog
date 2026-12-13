@@ -167,7 +167,7 @@ template: {
 		// +ui:label=Variables
 		// +ui:type=YAML
 		variables?: {...}
-		// +usage=The Provider holding the cloud credentials the apply runs with. Default: default in namespace default, which Configs made from the terraform-provider templates write when named default
+		// +usage=The Provider holding the cloud credentials the apply runs with. Default: default in namespace default, which a terraform-provider Config made in default with that name writes
 		// +ui:label=Provider
 		provider?: {
 			// +usage=The Provider's name. Default: default
