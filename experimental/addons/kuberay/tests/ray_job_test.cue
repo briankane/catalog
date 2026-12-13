@@ -112,6 +112,11 @@ _job: {
 	expect: error: =~"cluster.workerGroups: cpu is named twice: each group needs a name of its own"
 }
 
+"refuses authSecret with auth disabled, under cluster": test.#ComponentRender & _job & {
+	parameter: {entrypoint: "python x.py", cluster: {auth: "disabled", authSecret: "ray-token"}}
+	expect: error: =~"cluster.authSecret holds the token auth token asks for"
+}
+
 "volcanoQueue labels the job, which KubeRay gang-schedules with its cluster": test.#ComponentRender & _job & {
 	parameter: {entrypoint: "python x.py", cluster: volcanoQueue: "research"}
 	expect: output: metadata: labels: {"ray.io/scheduler-name": "volcano", "volcano.sh/queue-name": "research"}

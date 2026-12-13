@@ -18,6 +18,7 @@ _head: {
 				name:  "ray-head"
 				image: "rayproject/ray:2.61.0"
 				resources: {requests: {cpu: "1", memory: "2Gi"}, limits: {cpu: "1", memory: "2Gi"}} @exact()
+				ports: [{name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}] @exact()
 			}] @exact()
 		} @exact()
 	} @exact()
@@ -223,6 +224,26 @@ _head: {
 	expect: output: spec: {
 		authOptions: {mode: "disabled"} @exact()
 	}
+}
+
+"authSecret names the token Secret instead of one KubeRay makes per cluster, so a pod monitor can read it": test.#ComponentRender & _cluster & {
+	parameter: authSecret: "ray-token"
+	expect: output: spec: {
+		authOptions: {mode: "token", secretName: "ray-token"} @exact()
+	}
+}
+
+"refuses authSecret with auth disabled, which has no token": test.#ComponentRender & _cluster & {
+	parameter: {auth: "disabled", authSecret: "ray-token"}
+	expect: error: =~"authSecret holds the token auth token asks for: with auth disabled there is none, so drop it or set auth token"
+}
+
+// The autoscaler's and the dashboard's metrics, which KubeRay's Grafana dashboards read for Node Count and the
+// autoscaler panels, are on the head alone; named, so a pod monitor and the head's Service reach them.
+"the head names the autoscaler and dashboard metrics ports": test.#ComponentRender & _cluster & {
+	expect: output: spec: headGroupSpec: template: spec: containers: [{
+		ports: [{name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}] @exact()
+	}]
 }
 
 "volcanoQueue puts the cluster in a Volcano queue, gang scheduled": test.#ComponentRender & _cluster & {

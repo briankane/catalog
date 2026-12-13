@@ -90,6 +90,11 @@ _fruit: {
 	expect: error: =~"applications: b takes route / from a: give each its own routePrefix"
 }
 
+"refuses authSecret with auth disabled, under cluster": test.#ComponentRender & _service & {
+	parameter: {applications: [{name: "a", importPath: "a:x"}], cluster: {auth: "disabled", authSecret: "ray-token"}}
+	expect: error: =~"cluster.authSecret holds the token auth token asks for"
+}
+
 "refuses a service with no applications": test.#ComponentRender & _service & {
 	parameter: applications: []
 	expect: error: =~"applications"
