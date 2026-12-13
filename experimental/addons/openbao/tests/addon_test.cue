@@ -561,3 +561,8 @@ _copyJob: {
 	parameter: unseal: "shamir"
 	expect: error: =~"unseal can't change from static to shamir"
 }
+
+"the injector rolls one pod at a time with no surge, which the chart's one pod per node would leave Pending": test.#AddonRender & {
+	addon: ".."
+	expect: components: openbao: properties: values: injector: strategy: {type: "RollingUpdate", rollingUpdate: {maxSurge: 0, maxUnavailable: 1}} @exact()
+}
