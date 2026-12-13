@@ -10,14 +10,14 @@ _shapeIn: {
 	env: [{name: "A", value: "1"}]
 	volumes: [{name: "data", mountPath: "/data", claim: "datasets"}]
 	autoscaling: idleTimeoutSeconds: 30
-	auth: "disabled"
+	authSecret: "ray-token"
 	imagePullSecrets: ["mirror"]
 	serviceAccountName: "ray"
 }
 
 _shape: {
 	rayVersion: "2.61.0"
-	authOptions: {mode: "disabled"} @exact()
+	authOptions: {mode: "token", secretName: "ray-token"} @exact()
 	enableInTreeAutoscaling: true
 	autoscalerOptions: {version: "v2", idleTimeoutSeconds: 30, upscalingMode: "Default"} @exact()
 	headGroupSpec: {
@@ -30,6 +30,7 @@ _shape: {
 					@exact()
 					name:  "ray-head"
 					image: "rayproject/ray:2.61.0-py312-cpu"
+					ports: [{@exact(), name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {@exact(), name: "dash-metrics", containerPort: 44227, protocol: "TCP"}] @exact()
 					resources: {requests: {cpu: "1", memory: "2Gi"} @exact(), limits: {cpu: "1", memory: "2Gi"} @exact()} @exact()
 					env: [{@exact(), name: "A", value: "1"}] @exact()
 					volumeMounts: [{@exact(), name: "data", mountPath: "/data"}] @exact()

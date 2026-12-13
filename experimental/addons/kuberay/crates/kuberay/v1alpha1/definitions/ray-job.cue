@@ -139,6 +139,9 @@ template: {
 			}
 		}
 	}
+	// The autoscaler's and the dashboard's metrics, served on the head alone at Ray's default ports, named for pod
+	// monitors; KubeRay adds its own ports beside them.
+	_headPorts: [{name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}]
 	// _pod is a Ray pod spec around the container _main.
 	_pod: {
 		_main: {...}
@@ -161,7 +164,10 @@ template: {
 	// custom resource as a JSON merge patch, which would put the rendered ones back.
 	_spec: {
 		rayVersion: _c.rayVersion
-		authOptions: mode: _c.auth
+		authOptions: {
+			mode: _c.auth
+			if _c.authSecret != _|_ {secretName: _c.authSecret}
+		}
 		if _c.autoscaling != _|_ {
 			enableInTreeAutoscaling: true
 			autoscalerOptions: {
@@ -182,7 +188,7 @@ template: {
 			template: {
 				metadata: labels: _podLabels
 				let Res = {cpu: _c.head.cpu, memory: _c.head.memory}
-				spec: (_pod & {_main: (_container & {_name: "ray-head", _res: {requests: Res, limits: Res}}).out}).out
+				spec: (_pod & {_main: (_container & {_name: "ray-head", _res: {requests: Res, limits: Res}}).out & {ports: _headPorts}}).out
 			}
 		}
 		if len(_groups) > 0 {
@@ -226,6 +232,7 @@ template: {
 		for g in _groups if g.gpuResource != _|_ if g.gpu == _|_ {"\(_at)workerGroups \(g.name): gpuResource names the device to count, so set gpu too"},
 		for e in *_c.env | [] if e.value != _|_ if e.secret != _|_ {"\(_at)env \(e.name) sets both value and secret: give one"},
 		for v in _vols if len([for k in ["claim", "configMap", "secret"] if v[k] != _|_ {k}]) != 1 {"\(_at)volumes \(v.name): give one of claim, configMap or secret"},
+		if _c.authSecret != _|_ if _c.auth == "disabled" {"\(_at)authSecret holds the token auth token asks for: with auth disabled there is none, so drop it or set auth token"},
 	]
 
 	errs: [
@@ -448,6 +455,11 @@ template: {
 			// +ui:optionLabel=token:Token
 			// +ui:optionLabel=disabled:Disabled
 			auth: *"token" | "disabled"
+			// +usage=A Secret in the namespace holding the token, under the key auth_token, for KubeRay to use instead of making one named for each cluster. Name one to reach every cluster with one token, such as a pod monitor scraping Ray's metrics, which token auth covers too
+			// +ui:advanced
+			// +ui:label=Auth Secret
+			// +ui:type=SecretSelect
+			authSecret?: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 			// +usage=Volcano queue to gang-schedule the cluster in: the head and every worker start together or not at all. Needs the addon's batchScheduler volcano
 			// +ui:advanced
 			// +ui:label=Volcano Queue
