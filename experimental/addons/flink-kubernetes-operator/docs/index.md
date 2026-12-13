@@ -184,7 +184,9 @@ What else stays, on each cluster:
 
 - The webhook's certificate Secret, `webhook-server-cert` in the operator's namespace: cert-manager leaves what it
   issues. `kubectl -n flink-operator delete secret webhook-server-cert`.
-- With `installWith=flux`, the chart's `flink` service account, Role and RoleBinding, when `createJobServiceAccount`
-  made them: Helm leaves objects it was told to keep. `kubectl -n flink-operator delete serviceaccount,role,rolebinding -l app.kubernetes.io/name=flink-kubernetes-operator`.
+- The job Role and RoleBinding, `flink` and `flink-role-binding`, in a namespace the chart had stopped writing them
+  to: the operator's own once `watchNamespaces` is set, or after an upgrade from 1.4.0, whose chart wrote them there.
+  The chart tells Helm to keep them when it drops them.
+  `kubectl -n flink-operator delete role flink && kubectl -n flink-operator delete rolebinding flink-role-binding`.
 - The CRDs, when nothing uses them any more:
   `kubectl delete crd flinkdeployments.flink.apache.org flinksessionjobs.flink.apache.org flinkstatesnapshots.flink.apache.org flinkbluegreendeployments.flink.apache.org`.
