@@ -201,5 +201,5 @@ for s in ["ApplyFailed", "DestroyFailed", "ConfigurationSpecNotValid", "Provider
 		metadata: generation: 1
 		status: {observedGeneration: 1, apply: {state: "Available", message: "ok"}}
 	}
-	expect: {healthy: true, message: "Available, no outputs", details: {state: "Available", outputs: ""}}
+	expect: {healthy: true, message: "Available, no outputs", details: {state: "Available"} @exact()}
 }

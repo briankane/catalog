@@ -5,9 +5,10 @@ app's namespace, where a workload reads them with `secretKeyRef`. Deleting the c
 unless `deleteResource` is false.
 
 Its status is healthy once the apply has finished for the latest change, and says which region it applied in and how
-many outputs it wrote. The details name the outputs, never their values: read those from the connection Secret. A
-failure (a bad credential, an invalid region, HCL that doesn't apply) is unhealthy with the controller's message, and
-the apply Job's log has the rest:
+many outputs it wrote. The details name the outputs, never their values: read those from the connection Secret. Until
+then it is unhealthy with the controller's message, such as `Authorizing: provider not found`. HCL that doesn't apply
+is the exception: terraform-controller 0.9 never spots the error in the Job's log, so the component stays
+`ProvisioningAndChecking` while the Job retries, and only the log says why:
 
 ```shell
 kubectl -n <namespace> logs job/<component>-apply
