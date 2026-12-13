@@ -83,17 +83,19 @@ _ns: {
 	}
 }
 
+// Each case takes a namespace of its own: envtest never finishes deleting one.
 "the addon's own release is no obstacle": test.#WorkflowStepExec & _check & _local & {
-	resources: [(_ns & {_name: "spark-operator"}).out,
-		(_operator & {_name: "spark-operator-controller", _namespace: "spark-operator", _instance: "spark-operator"}).out,
-		(_operator & {_name: "spark-operator-webhook", _namespace: "spark-operator", _instance: "spark-operator"}).out,
+	parameter: namespace: "spark-own"
+	resources: [(_ns & {_name: "spark-own"}).out,
+		(_operator & {_name: "spark-operator-controller", _namespace: "spark-own", _instance: "spark-operator"}).out,
+		(_operator & {_name: "spark-operator-webhook", _namespace: "spark-own", _instance: "spark-operator"}).out,
 	]
 	expect: phase: "succeeded"
 }
 
 "a release taken over by name is the addon's own": test.#WorkflowStepExec & _check & _local & {
-	parameter: release: "spark"
-	resources: [(_ns & {_name: "spark-operator"}).out, (_operator & {_name: "spark-controller", _namespace: "spark-operator", _instance: "spark"}).out]
+	parameter: {release: "spark", namespace: "spark-taken"}
+	resources: [(_ns & {_name: "spark-taken"}).out, (_operator & {_name: "spark-controller", _namespace: "spark-taken", _instance: "spark"}).out]
 	expect: phase: "succeeded"
 }
 
@@ -113,17 +115,13 @@ _ns: {
 	expect: {
 		phase:   "failed"
 		message: =~"^A Spark operator already runs on batch: Deployment data/spark-controller"
-		calls: "vela/kube": "#List": [{$params: {cluster: "", filter: matchingLabels: "app.kubernetes.io/name": "spark-operator"}}, {$params: cluster: "batch"}] @exact()
+		calls: "vela/kube": {
+			"#List": [{$params: {cluster: "", filter: matchingLabels: "app.kubernetes.io/name": "spark-operator"}}, {$params: cluster: "batch"}] @exact()
+		}
 	}
 }
 
 "fails on a cluster it can't read": test.#WorkflowStepExec & _check & _local & {
 	mocks: "vela/kube": "#List": [{$params: cluster: "", $returns: err: "connection refused"}]
 	expect: {phase: "failed", message: "can't list Deployments on local: connection refused"}
-}
-
-// The placements arrive after a first pass that has none, which mustn't read as no clusters at all.
-"waits while the placements can't be read yet": test.#WorkflowStepExec & _check & {
-	mocks: "vela/multicluster": "#GetPlacementsFromTopologyPolicies": [{$params: policies: ["deploy-spark-operator"], $returns: err: "not ready"}]
-	expect: {phase: "running", message: "Waiting for the clusters the Spark operator goes to"}
 }

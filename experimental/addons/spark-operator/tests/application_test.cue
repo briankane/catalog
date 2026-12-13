@@ -73,11 +73,15 @@ _sc: {
 		executor: env: [{name: "AWS_SECRET_ACCESS_KEY", secret: {name: "s3", key: "secret-key"}}]
 	}
 	expect: output: spec: {
-		driver: env: [
-			{name: "STAGE", value: "prod", valueFrom?: _|_},
-			{name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "s3", key: "access-key"}, value?: _|_},
-		] @exact()
-		executor: env: [{name: "AWS_SECRET_ACCESS_KEY", valueFrom: secretKeyRef: {name: "s3", key: "secret-key"}}] @exact()
+		driver: {
+			env: [
+				{name: "STAGE", value: "prod", valueFrom?: _|_},
+				{name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "s3", key: "access-key"}, value?: _|_},
+			] @exact()
+		}
+		executor: {
+			env: [{name: "AWS_SECRET_ACCESS_KEY", valueFrom: secretKeyRef: {name: "s3", key: "secret-key"}}] @exact()
+		}
 	}
 }
 
@@ -100,16 +104,20 @@ _sc: {
 			{name: "data", persistentVolumeClaim: claimName: "spark-data"},
 			{name: "scratch", emptyDir: sizeLimit: "10Gi"},
 		] @exact()
-		driver: volumeMounts: [
-			{name: "script", mountPath: "/opt/app", readOnly?: _|_},
-			{name: "creds", mountPath: "/etc/creds", readOnly: true, subPath?: _|_},
-			{name: "scratch", mountPath: "/scratch"},
-		] @exact()
-		executor: volumeMounts: [
-			{name: "script", mountPath: "/opt/app", readOnly?: _|_},
-			{name: "data", mountPath: "/data"},
-			{name: "scratch", mountPath: "/scratch"},
-		] @exact()
+		driver: {
+			volumeMounts: [
+				{name: "script", mountPath: "/opt/app", readOnly?: _|_},
+				{name: "creds", mountPath: "/etc/creds", readOnly: true, subPath?: _|_},
+				{name: "scratch", mountPath: "/scratch"},
+			] @exact()
+		}
+		executor: {
+			volumeMounts: [
+				{name: "script", mountPath: "/opt/app", readOnly?: _|_},
+				{name: "data", mountPath: "/data"},
+				{name: "scratch", mountPath: "/scratch"},
+			] @exact()
+		}
 	}
 }
 
@@ -124,8 +132,12 @@ _sc: {
 		driver: gpu: {name: "amd.com/gpu", quantity: 1}
 	}
 	expect: output: spec: {
-		executor: gpu: {name: "nvidia.com/gpu", quantity: 1} @exact()
-		driver: gpu: {name: "amd.com/gpu", quantity: 1} @exact()
+		executor: {
+			gpu: {name: "nvidia.com/gpu", quantity: 1} @exact()
+		}
+		driver: {
+			gpu: {name: "amd.com/gpu", quantity: 1} @exact()
+		}
 	}
 }
 
@@ -146,7 +158,9 @@ _sc: {
 			labels: {team: "data"} @exact()
 			annotations: {"example.com/owner": "data"} @exact()
 		}
-		executor: tolerations: [{key: "spot", operator: "Exists", effect: "NoSchedule"}] @exact()
+		executor: {
+			tolerations: [{key: "spot", operator: "Exists", effect: "NoSchedule"}] @exact()
+		}
 	}
 }
 
@@ -165,7 +179,9 @@ _sc: {
 
 "dynamic allocation between a floor and a ceiling of executors": test.#ComponentRender & _app & {
 	parameter: dynamicAllocation: {minExecutors: 1, maxExecutors: 10}
-	expect: output: spec: dynamicAllocation: {enabled: true, minExecutors: 1, maxExecutors: 10} @exact()
+	expect: output: spec: {
+		dynamicAllocation: {enabled: true, minExecutors: 1, maxExecutors: 10} @exact()
+	}
 }
 
 "sparkConf, hadoopConf and their ConfigMaps pass through": test.#ComponentRender & _app & {
@@ -210,7 +226,9 @@ _sc: {
 
 "restartPolicy OnFailure with its retries": test.#ComponentRender & _app & {
 	parameter: restartPolicy: {type: "OnFailure", onFailureRetries: 3, onFailureRetryInterval: 10, onSubmissionFailureRetries: 5, onSubmissionFailureRetryInterval: 20}
-	expect: output: spec: restartPolicy: {type: "OnFailure", onFailureRetries: 3, onFailureRetryInterval: 10, onSubmissionFailureRetries: 5, onSubmissionFailureRetryInterval: 20} @exact()
+	expect: output: spec: {
+		restartPolicy: {type: "OnFailure", onFailureRetries: 3, onFailureRetryInterval: 10, onSubmissionFailureRetries: 5, onSubmissionFailureRetryInterval: 20} @exact()
+	}
 }
 
 "refuses OnFailure without retries, which would never retry": test.#ComponentRender & _app & {
@@ -232,14 +250,14 @@ _sc: {
 		dynamicAllocation: maxExecutors: 4
 	}
 	expect: output: spec: {
-		suspend?:            _|_
-		timeToLiveSeconds?:  _|_
-		nodeSelector?:       _|_
-		mode?:               _|_
-		managedBy?:          _|_
-		driver: template?:   _|_
-		executor: template?: _|_
-		driver: sidecars?:   _|_
+		suspend?:           _|_
+		timeToLiveSeconds?: _|_
+		nodeSelector?:      _|_
+		mode?:              _|_
+		managedBy?:         _|_
+		driver: template?:    _|_
+		executor: template?:  _|_
+		driver: sidecars?:    _|_
 		driver: hostNetwork?: _|_
 	}
 }
