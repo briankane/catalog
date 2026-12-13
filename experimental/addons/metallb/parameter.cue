@@ -12,7 +12,7 @@ parameter: {
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=What announces addresses over BGP: frr-k8s (FRR-K8s, MetalLB's default, with BFD and IPv6) or native (MetalLB's own, lighter, with no BFD). Layer 2 pools work the same on both. Switching to native removes the FRR-K8s pods and leaves its CRDs
+	// +usage=What announces addresses over BGP: frr-k8s (FRR-K8s, MetalLB's default, with BFD and IPv6) or native (MetalLB's own, lighter, with no BFD). Layer 2 pools work the same on both. Switching to native removes FRR-K8s, and on the vela installer its four CRDs with any FRRConfiguration written by hand. Take bfd off every bgp-peer first: on native, a peer with BFD stops the speakers loading any configuration, layer 2 pools included
 	// +ui:label=BGP Backend
 	// +ui:optionLabel=frr-k8s:FRR-K8s (BFD, IPv6)
 	// +ui:optionLabel=native:Native (lighter, no BFD)

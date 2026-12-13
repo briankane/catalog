@@ -126,7 +126,7 @@ template: {
 		// +ui:label=Password Secret
 		// +ui:placeholder=tor-a-bgp
 		passwordSecret?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-		// +usage=Bidirectional Forwarding Detection on the session, so a dead link drops it in under a second rather than at the hold time. Needs the FRR-K8s backend. Leave its fields empty for FRR's defaults
+		// +usage=Bidirectional Forwarding Detection on the session, so a dead link drops it in under a second rather than at the hold time. Needs the addon's FRR-K8s backend: on native, a peer with BFD stops the speakers loading any configuration, layer 2 pools included. Leave its fields empty for FRR's defaults
 		// +ui:advanced
 		// +ui:label=BFD
 		bfd?: {
