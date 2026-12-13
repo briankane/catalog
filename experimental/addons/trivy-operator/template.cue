@@ -164,7 +164,7 @@ _migrate: {
 	// the release it holds.
 	access: [
 		{apiGroups: ["helm.toolkit.fluxcd.io"], resources: ["helmreleases"], resourceNames: ["aqua-trivy-system-helm"], verbs: ["get", "delete"]},
-		{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["helm-controller"], verbs: ["get"]},
+		{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["fluxcd-helm-controller", "helm-controller"], verbs: ["get"]},
 	]
 }
 
