@@ -133,11 +133,11 @@ the operator's chart only makes one in its own namespace. So whoever applies the
 ### Upgrades and state
 
 A change to a running job reaches it by its `upgradeMode`. `stateless`, the default, starts it again empty.
-`savepoint` has the operator take a savepoint, then start the new job from it, and needs `savepointsDir`;
-`last-state` starts from the latest checkpoint, and needs `checkpoints.dir` and `highAvailability`. Both directories
-must be somewhere every JobManager and TaskManager can reach: an object store, or a volume they all mount. A
-[`snapshot`](/addons/catalog/flink-kubernetes-operator/definitions/flink-v1alpha1-snapshot) step takes a savepoint
-whenever the workflow says, to start a later job from with `job.initialSavepointPath`.
+`savepoint` has the operator take a savepoint, then start the new job from it, and needs `savepointsDir` and
+`checkpoints.dir`; `last-state` starts from the latest checkpoint, and needs `checkpoints.dir` and
+`highAvailability`. Both directories must be somewhere every JobManager and TaskManager can reach: an object
+store, or a volume they all mount. A [`snapshot`](/addons/catalog/flink-kubernetes-operator/definitions/flink-v1alpha1-snapshot) step takes a
+savepoint whenever the workflow says, to start a later job from with `job.initialSavepointPath`.
 
 `job.state: suspended` stops the job, and its cluster, keeping its state as `upgradeMode` keeps it; `running` starts
 it again.

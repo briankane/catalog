@@ -214,6 +214,10 @@ template: {
 		if Mode == "savepoint" if parameter.savepointsDir == _|_ {
 			"upgradeMode savepoint needs savepointsDir, where the operator writes the savepoint it upgrades from"
 		},
+		// The operator's webhook wants a checkpoint directory for any upgrade that keeps state.
+		if Mode == "savepoint" if parameter.checkpoints == _|_ {
+			"upgradeMode savepoint needs checkpoints.dir as well, which the operator requires for any upgrade that keeps state"
+		},
 		if Mode == "last-state" if parameter.checkpoints == _|_ || !parameter.highAvailability {
 			"upgradeMode last-state needs checkpoints.dir and highAvailability, which keep the job's latest checkpoint for the upgrade"
 		},
