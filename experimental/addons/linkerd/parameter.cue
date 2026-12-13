@@ -9,6 +9,7 @@ parameter: {
 	// +ui:section=Trust
 	// +ui:label=Trust Anchor Secret
 	// +ui:placeholder=linkerd-trust-anchor
+	// +ui:showWhen=secretSource == "config"
 	trustAnchorSecret: *"linkerd-trust-anchor" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	// +usage=What a meshed pod accepts on a port no authorization covers. all-unauthenticated: anything (Linkerd's default). all-authenticated: meshed callers only. cluster-unauthenticated and cluster-authenticated: the same, from the cluster's own networks only. deny: nothing, so every port needs an authorization. audit: anything, logging what deny would refuse. The mesh trait sets it per workload
 	// +ui:label=Default Inbound Policy
@@ -199,6 +200,31 @@ parameter: {
 	// +ui:section=Pods
 	// +ui:label=Image Pull Secrets
 	imagePullSecrets?: [...string]
+	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
+// +usage=Where the addon's credentials come from: config, a Secret named beside each credential that you make before or after enabling, by hand or as a Config in VelaUX or with vela config create (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
+// +ui:section=Credentials
+// +ui:label=Secret Source
+// +ui:optionLabel=config:Secret or Config
+// +ui:optionLabel=external-secrets:External Secrets
+secretSource: *"config" | "external-secrets"
+if secretSource == "external-secrets" {
+	// +usage=The store the credentials come from. Each one's remote key is set beside the credential it replaces
+	// +ui:section=Credentials
+	// +ui:label=Secret Store
+	secretStore: {
+		// +usage=The store's name
+		// +ui:label=Name
+		// +ui:placeholder=platform
+		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		// +usage=ClusterSecretStore, or a SecretStore in the namespace the credentials go to
+		// +ui:label=Kind
+		kind: *"ClusterSecretStore" | "SecretStore"
+		// +usage=How often External Secrets reads the store again, as a duration such as 1h or 15m. A rotated credential reaches the addon's Secret at the next read
+		// +ui:label=Refresh Interval
+		refreshInterval: *"1h" | =~"^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$"
+	}
+}
+	// --- end shared secret source parameters ---
 	if secretSource == "external-secrets" {
 		// +usage=Where the trust anchor's certificate and private key are in the store, each as PEM. External Secrets keeps them in linkerd/linkerd-trust-anchor on every cluster, so every cluster's mesh shares the root
 		// +ui:section=Credentials
@@ -234,32 +260,6 @@ parameter: {
 			}
 		}
 	}
-
-	// --- shared secret source parameters: synced from hack/addon-secret-source/parameter.cue, do not edit ---
-// +usage=Where the addon's credentials come from: config, a Secret named beside each credential that you make before or after enabling, by hand or as a Config in VelaUX or with vela config create (the default), or external-secrets, synced from a secret store by External Secrets. external-secrets needs the external-secrets addon 1.0.0 or later, and the store on every cluster this addon installs to
-// +ui:section=Credentials
-// +ui:label=Secret Source
-// +ui:optionLabel=config:Secret or Config
-// +ui:optionLabel=external-secrets:External Secrets
-secretSource: *"config" | "external-secrets"
-if secretSource == "external-secrets" {
-	// +usage=The store the credentials come from. Each one's remote key is set beside the credential it replaces
-	// +ui:section=Credentials
-	// +ui:label=Secret Store
-	secretStore: {
-		// +usage=The store's name
-		// +ui:label=Name
-		// +ui:placeholder=platform
-		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
-		// +usage=ClusterSecretStore, or a SecretStore in the namespace the credentials go to
-		// +ui:label=Kind
-		kind: *"ClusterSecretStore" | "SecretStore"
-		// +usage=How often External Secrets reads the store again, as a duration such as 1h or 15m. A rotated credential reaches the addon's Secret at the next read
-		// +ui:label=Refresh Interval
-		refreshInterval: *"1h" | =~"^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$"
-	}
-}
-	// --- end shared secret source parameters ---
 
 	// --- shared install parameters: synced from hack/addon-install/parameter.cue, do not edit ---
 // +usage=Install the chart. Set false for the definitions alone, beside a tool you already run another way
