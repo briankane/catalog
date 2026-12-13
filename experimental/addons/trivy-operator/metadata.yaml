@@ -1,0 +1,13 @@
+name: trivy-operator
+version: 4.0.0
+description: Trivy Operator scans the workloads in each cluster for vulnerabilities, exposed secrets and misconfigurations, and keeps the results as Kubernetes reports.
+icon: https://raw.githubusercontent.com/aquasecurity/trivy/main/docs/imgs/logo.png
+url: https://github.com/aquasecurity/trivy-operator
+
+tags:
+  - Non-CNCF
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
