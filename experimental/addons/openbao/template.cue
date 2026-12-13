@@ -234,6 +234,9 @@ _install: {
 			replicas: *[if _ha {2}, 1][0] | _
 			logLevel: *parameter.logLevel | _
 			if _ha {podDisruptionBudget: *{maxUnavailable: 1} | _}
+
+			// The chart keeps each injector on a node of its own, so a surge pod has nowhere to go.
+			strategy: *{type: "RollingUpdate", rollingUpdate: {maxSurge: 0, maxUnavailable: 1}} | _
 			if parameter.agentImage != _|_ {agentImage: *parameter.agentImage | _}
 			if _registry != "" {
 				image: registry:      *_registry | _
