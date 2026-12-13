@@ -37,10 +37,12 @@ _csc: {
 				instances: 1
 				cores:     1
 				memory:    "512m"
-				template: spec: {
-					securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}
-					containers: [{name: "spark-kubernetes-executor", securityContext: _csc}]
-				} @exact()
+				template: {
+					spec: {
+						securityContext: {runAsNonRoot: true, runAsUser: 185, runAsGroup: 185, seccompProfile: type: "RuntimeDefault"}
+						containers: [{name: "spark-kubernetes-executor", securityContext: _csc}]
+					} @exact()
+				}
 			} @exact()
 		} @exact()
 	}
@@ -124,4 +126,9 @@ _csc: {
 "not healthy once failed": test.#ComponentStatus & _connect & {
 	observed: output: status: state: "Failed"
 	expect: {healthy: false, message: "Failed"}
+}
+
+"refuses an owned sparkConf key beside ordinary ones": test.#ComponentRender & _connect & {
+	parameter: sparkConf: {"spark.sql.shuffle.partitions": "64", "spark.kubernetes.namespace": "kube-system"}
+	expect: error: =~"sparkConf spark.kubernetes.namespace is the operator's to set"
 }

@@ -366,3 +366,8 @@ _status: {
 	observed: output: status: (_status & {_state: "UNKNOWN"}).out
 	expect: {healthy: true, message: "The driver's state is unknown"}
 }
+
+"refuses an owned sparkConf key beside ordinary ones": test.#ComponentRender & _app & {
+	parameter: sparkConf: {"spark.sql.shuffle.partitions": "64", "spark.kubernetes.namespace": "kube-system"}
+	expect: error: =~"sparkConf spark.kubernetes.namespace is the operator's to set"
+}
