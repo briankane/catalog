@@ -40,6 +40,7 @@ template: {
 	_progress: [
 		if _state == "" {"not submitted yet"},
 		if _state == "SUBMITTED" {"submitted"},
+		if _state == "RUNNING" if _running == 0 {"running, starting executors"},
 		if _state == "RUNNING" if _running == 1 {"running, 1 executor"},
 		if _state == "RUNNING" {"running, \(_running) executors"},
 		if _state == "SUSPENDING" || _state == "SUSPENDED" {"suspended, waiting in a queue"},

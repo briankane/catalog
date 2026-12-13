@@ -46,6 +46,12 @@ _run: {
 	expect: {phase: "running", message: "Waiting for SparkApplication etl to complete: running, 2 executors"}
 }
 
+"waits while the driver starts its executors, without counting none": test.#WorkflowStepExec & _wait & {
+	parameter: application: "etl"
+	resources: [(_run & {_state: "RUNNING"}).out]
+	expect: {phase: "running", message: "Waiting for SparkApplication etl to complete: running, starting executors"}
+}
+
 "waits while it is suspended in a queue": test.#WorkflowStepExec & _wait & {
 	parameter: application: "etl"
 	resources: [(_run & {_state: "SUSPENDED"}).out]
