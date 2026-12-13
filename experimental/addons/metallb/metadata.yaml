@@ -1,0 +1,13 @@
+name: metallb
+version: 1.0.0
+description: MetalLB gives LoadBalancer Services an address on clusters with no cloud load balancer, announcing it over layer 2 or BGP, with components for address pools and BGP peers and a trait that gives a component a Service of its own on a pool's address.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/metallb/icon/color/metallb-icon-color.svg
+url: https://metallb.universe.tf
+
+tags:
+  - Sandbox
+  - Service Proxy
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
