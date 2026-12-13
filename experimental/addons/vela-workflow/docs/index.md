@@ -168,3 +168,10 @@ the addon is enabled again.
 
 - [Upgrading from 0.7.3](/addons/catalog/vela-workflow/upgrading#upgrading-from-073), the addon released before this one.
 - [Already running vela-workflow?](./already-running.md), for a controller installed with Helm, Flux or Argo CD.
+
+A plain `helm install` of the chart writes the addon's four steps itself, so `vela addon enable` refuses them as
+belonging to no addon. Add `--override-definitions`, and `releaseName=<the release>` to take the release over:
+
+```shell
+vela addon enable vela-workflow --override-definitions releaseName=workflow
+```
