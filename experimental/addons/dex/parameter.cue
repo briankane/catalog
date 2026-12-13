@@ -18,7 +18,7 @@ parameter: {
 	// +ui:label=Connector Secrets
 	// +ui:rowKey=env
 	connectorSecrets?: [...{
-		// +usage=Environment variable to set, which a connector field names as $<variable>
+		// +usage=Environment variable to set, which a connector field reads as $ followed by its name
 		// +ui:label=Variable
 		// +ui:placeholder=GITHUB_CLIENT_SECRET
 		env: string & =~"^[A-Za-z_][A-Za-z0-9_]*$"
