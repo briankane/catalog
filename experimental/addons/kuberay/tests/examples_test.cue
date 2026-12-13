@@ -411,7 +411,7 @@ _monitored: yaml.Unmarshal(#"""
 		for e in _eps {authOptions: secretName: e.authorization.credentials.name}
 		headGroupSpec: template: {
 			metadata: labels: "app.oam.dev/component": _monitored.spec.components[1].properties.objects[0].spec.selector.matchLabels["app.oam.dev/component"]
-			spec: containers: [{ports: [{name: _eps[0].port}, {name: _eps[1].port}]}]
+			spec: containers: [{ports: [_, _, _, _, {name: _eps[0].port}, {name: _eps[1].port}, _]}]
 		}
 	}
 }

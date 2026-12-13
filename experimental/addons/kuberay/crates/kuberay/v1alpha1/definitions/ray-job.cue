@@ -139,9 +139,17 @@ template: {
 			}
 		}
 	}
-	// The autoscaler's and the dashboard's metrics, served on the head alone at Ray's default ports, named for pod
-	// monitors; KubeRay adds its own ports beside them.
-	_headPorts: [{name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}]
+	// KubeRay adds its own head ports (GCS, dashboard, client, metrics, Serve) only to a head with none, so the head
+	// names them all, beside the autoscaler's and the dashboard's metrics that KubeRay's Grafana dashboards read.
+	_headPorts: [
+		{name: "gcs-server", containerPort: 6379, protocol: "TCP"},
+		{name: "dashboard", containerPort: 8265, protocol: "TCP"},
+		{name: "client", containerPort: 10001, protocol: "TCP"},
+		{name: "metrics", containerPort: 8080, protocol: "TCP"},
+		{name: "as-metrics", containerPort: 44217, protocol: "TCP"},
+		{name: "dash-metrics", containerPort: 44227, protocol: "TCP"},
+		{name: "serve", containerPort: 8000, protocol: "TCP"},
+	]
 	// _pod is a Ray pod spec around the container _main.
 	_pod: {
 		_main: {...}

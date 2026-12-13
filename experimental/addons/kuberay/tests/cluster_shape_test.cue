@@ -30,7 +30,7 @@ _shape: {
 					@exact()
 					name:  "ray-head"
 					image: "rayproject/ray:2.61.0-py312-cpu"
-					ports: [{@exact(), name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {@exact(), name: "dash-metrics", containerPort: 44227, protocol: "TCP"}] @exact()
+					ports: [{@exact(), name: "gcs-server", containerPort: 6379, protocol: "TCP"}, {@exact(), name: "dashboard", containerPort: 8265, protocol: "TCP"}, {@exact(), name: "client", containerPort: 10001, protocol: "TCP"}, {@exact(), name: "metrics", containerPort: 8080, protocol: "TCP"}, {@exact(), name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {@exact(), name: "dash-metrics", containerPort: 44227, protocol: "TCP"}, {@exact(), name: "serve", containerPort: 8000, protocol: "TCP"}] @exact()
 					resources: {requests: {cpu: "1", memory: "2Gi"} @exact(), limits: {cpu: "1", memory: "2Gi"} @exact()} @exact()
 					env: [{@exact(), name: "A", value: "1"}] @exact()
 					volumeMounts: [{@exact(), name: "data", mountPath: "/data"}] @exact()
