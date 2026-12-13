@@ -305,3 +305,79 @@ _crdsJob: {
 	facts: {vela: "v1.12.0", kubernetes: "v1.32.4"}
 	expect: error: =~"1\\.33"
 }
+
+"deploys the chart to every cluster, and the resource tree rule to the hub": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: {
+		policies: [{
+			name: "sealed-secrets-clusters"
+			type: "topology"
+			properties: clusterLabelSelector: {}
+		}, {
+			name: "sealed-secrets-hub"
+			type: "topology"
+			properties: clusters: ["local"]
+		}, {
+			name: "sealed-secrets-chart"
+			type: "override"
+			properties: selector: ["sealed-secrets", "sealed-secrets-crds-access", =~"^sealed-secrets-crds-[0-9a-f]{10}$"] @exact()
+		}, {
+			name: "sealed-secrets-tree"
+			type: "override"
+			properties: selector: ["sealed-secrets-topology"]
+		}] @contains()
+		workflow: steps: [{
+			name: "install-owners"
+			type: "sealed-secrets-install-check"
+		}, {
+			name: "deploy"
+			type: "deploy"
+			properties: policies: ["sealed-secrets-clusters", "sealed-secrets-chart"]
+		}, {
+			name: "deploy-hub"
+			type: "deploy"
+			properties: policies: ["sealed-secrets-hub", "sealed-secrets-tree"]
+		}, {
+			name: "crate-sealed-secrets"
+			type: "apply-component"
+		}]
+	}
+}
+
+"the resource tree rule shows the Secret under its SealedSecret": test.#AddonRender & {
+	addon: ".."
+	expect: components: "sealed-secrets-topology": {
+		type: "k8s-objects"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ConfigMap"
+			metadata: {
+				name:      "sealed-secrets-topology"
+				namespace: "vela-system"
+				labels: {"rules.oam.dev/resources": "true", "rules.oam.dev/resource-format": "json"}
+			}
+			data: rules: #"[{"parentResourceType":{"group":"bitnami.com","kind":"SealedSecret"},"childrenResourceType":[{"apiVersion":"v1","kind":"Secret"}]}]"#
+		}] @exact()
+	}
+}
+
+"clusters names where the chart goes, and the tree rule stays on the hub": test.#AddonRender & {
+	addon: ".."
+	parameter: clusters: ["prod-east", "prod-west"]
+	expect: application: spec: policies: [{
+		name: "sealed-secrets-clusters"
+		properties: {clusters: ["prod-east", "prod-west"], clusterLabelSelector?: _|_}
+	}, {
+		name: "sealed-secrets-hub"
+		properties: clusters: ["local"]
+	}] @contains()
+}
+
+"chartInstall false still ships the tree rule, to the hub": test.#AddonRender & {
+	addon: ".."
+	parameter: chartInstall: false
+	expect: {
+		components: "sealed-secrets-topology": type: "k8s-objects"
+		application: spec: workflow: steps: [{name: "deploy-hub"}] @contains()
+	}
+}

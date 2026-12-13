@@ -44,11 +44,27 @@ _install: {
 	}
 }
 
+_installNames: [for c in _install.components {c.name}]
+
+// The chart deploys where sealed-secrets-clusters places it, and the tree rule on the hub.
+_install: {
+	topologies: ["sealed-secrets-clusters"]
+	deploySteps: [if len(_installNames) > 0 {
+		name: "deploy"
+		type: "deploy"
+		properties: policies: ["sealed-secrets-clusters", "sealed-secrets-chart"]
+	}, {
+		name: "deploy-hub"
+		type: "deploy"
+		properties: policies: ["sealed-secrets-hub", "sealed-secrets-tree"]
+	}]
+}
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}]
+		components: [for c in _install.components {c}, _topology]
 		policies: [for p in _install.policies {p}, {
 			// Every cluster, or those clusters names: a SealedSecret unseals only where a controller runs.
 			type: "topology"
@@ -57,6 +73,21 @@ output: {
 				if parameter.clusters != _|_ {clusters: parameter.clusters}
 				if parameter.clusters == _|_ {clusterLabelSelector: {}}
 			}
+		}, {
+			// VelaUX reads the resource tree rules on the hub, wherever the controller runs.
+			type: "topology"
+			name: "sealed-secrets-hub"
+			properties: clusters: ["local"]
+		}, if len(_installNames) > 0 {
+			type: "override"
+			name: "sealed-secrets-chart"
+			properties: selector: _installNames
+		}, {
+			type: "override"
+			name: "sealed-secrets-tree"
+			properties: selector: [_topology.name]
 		}]
+		// The shared install's steps around these deploy steps; with no chart, the hub's alone.
+		workflow: steps: _install.steps
 	}
 }
