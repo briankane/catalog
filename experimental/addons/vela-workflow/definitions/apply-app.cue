@@ -24,7 +24,7 @@ template: {
 						kind:       "ConfigMap"
 						metadata: {
 							name:      parameter.ref.name
-							namespace: parameter.ref.namespace
+							namespace: [if parameter.ref.namespace != _|_ {parameter.ref.namespace}, context.namespace][0]
 						}
 					}
 				}
@@ -44,13 +44,15 @@ template: {
 	}
 	parameter: {
 		// +usage=The Application to apply, as its manifest
+		// +ui:label=Application
 		data?: {...}
 		// +usage=A ConfigMap holding the Application's manifest under one key
+		// +ui:label=From a ConfigMap
 		ref?: {
 			// +usage=The ConfigMap's name
 			name: string
 			// +usage=The ConfigMap's namespace. Default: the run's
-			namespace: *context.namespace | string
+			namespace?: string
 			// +usage=What holds the manifest. Only configMap is read
 			type: *"configMap" | string
 			// +usage=The key holding the manifest

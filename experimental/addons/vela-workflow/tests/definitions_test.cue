@@ -63,6 +63,15 @@ _app: {
 	expect: {phase: "succeeded", message: "Application read successfully"}
 }
 
+"read-app reads from the run's namespace when given none": test.#WorkflowStepExec & {
+	definition: "../definitions/read-app"
+	context: namespace: "releases"
+	parameter: name: "shop"
+	// What a read returns is unified with what it asked for, so a read elsewhere conflicts with this.
+	mocks: "vela/op": "#Read": [{$returns: value: metadata: {name: "shop", namespace: "releases"}}]
+	expect: {phase: "succeeded", message: "Application read successfully"}
+}
+
 "read-app says when the Application isn't there": test.#WorkflowStepExec & {
 	definition: "../definitions/read-app"
 	parameter: name: "shop"

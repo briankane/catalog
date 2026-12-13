@@ -71,14 +71,17 @@ template: {
 
 	parameter: {
 		// +usage=The addon's name
+		// +ui:label=Addon
 		addonName: string
 		// +usage=More arguments for vela addon, such as --version=1.0.0 or key=value parameters
+		// +ui:label=Arguments
 		args?: [...string]
 		// +usage=The vela CLI image to run. Use the version of KubeVela on the cluster: an older CLI can't read addons written for a newer KubeVela
 		image: *"oamdev/vela-cli:v1.12.0" | string
 		// +usage=What to do with the addon
 		operation: *"enable" | "upgrade" | "disable"
 		// +usage=The ServiceAccount the Job runs as, in vela-system. Default: KubeVela's own, which can enable any addon
+		// +ui:label=Service account
 		serviceAccountName: *"kubevela-vela-core" | string
 	}
 }
