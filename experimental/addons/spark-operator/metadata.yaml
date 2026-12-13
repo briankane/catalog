@@ -1,0 +1,12 @@
+name: spark-operator
+version: 1.0.0
+description: The Kubeflow Spark Operator runs Apache Spark on Kubernetes, with Spark applications, scheduled runs and Spark Connect servers as components, and a workflow step that waits for a run to finish.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubeflow/icon/color/kubeflow-icon.svg
+url: https://github.com/kubeflow/spark-operator
+
+tags:
+  - Graduated
+  - Data Architecture
+
+system:
+  vela: ">=1.12.0"
