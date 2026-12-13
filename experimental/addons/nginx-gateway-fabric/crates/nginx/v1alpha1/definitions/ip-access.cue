@@ -7,7 +7,7 @@
 		status: {
 			healthPolicy: #"""
 				_ancestors: *context.outputs.policy.status.ancestors | []
-				_bad: [for a in _ancestors for c in a.conditions if c.type == "Accepted" && c.status != "True" {c}]
+				_bad: [for a in _ancestors for c in a.conditions if (c.type == "Accepted" || c.type == "Programmed") && c.status != "True" {c}]
 				isHealth: len(_ancestors) > 0 && len(_bad) == 0
 				"""#
 			customStatus: #"""
@@ -15,12 +15,12 @@
 
 				_ancestors: *context.outputs.policy.status.ancestors | []
 				_target: context.outputs.policy.spec.targetRefs[0]
-				_bad: [for a in _ancestors for c in a.conditions if c.type == "Accepted" && c.status != "True" {
+				_bad: [for a in _ancestors for c in a.conditions if (c.type == "Accepted" || c.type == "Programmed") && c.status != "True" {
 					[if c.message != _|_ if c.message != "" {"\(c.type): \(c.message)"}, "\(c.type): \(c.reason)"][0]
 				}]
 				message: [
 					for m in _bad {m},
-					if len(_ancestors) > 0 {"Accepted by \(strings.Join([for a in _ancestors {a.ancestorRef.name}], ", "))"},
+					if len(_ancestors) > 0 {"Accepted on \(strings.Join([for a in _ancestors {"\(*a.ancestorRef.kind | "Gateway") \(a.ancestorRef.name)"}], ", "))"},
 					"Waiting for NGINX Gateway Fabric: it reports on the policy once \(_target.kind) \(_target.name) is attached to one of its Gateways",
 				][0]
 				"""#

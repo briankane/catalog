@@ -6,7 +6,7 @@ _rs: {
 	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "shop"}
 }
 
-_accepted: status: ancestors: [{ancestorRef: name: "edge", conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: ""}]}]
+_accepted: status: ancestors: [{ancestorRef: {group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "shop", namespace: "shop"}, conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: ""}]}]
 
 "request body settings make a ClientSettingsPolicy alone": test.#TraitRender & _rs & {
 	parameter: {maxBodySize: "10m", bodyBufferSize: "16k", bodyTimeout: "30s"}
@@ -80,14 +80,14 @@ _accepted: status: ancestors: [{ancestorRef: name: "edge", conditions: [{type: "
 "healthy once both are accepted, with what each applies": test.#TraitStatus & _rs & {
 	parameter: {maxBodySize: "1k", readTimeout: "3s"}
 	observed: outputs: {client: _accepted, proxy: _accepted}
-	expect: {healthy: true, message: "Accepted by edge", details: {route: "HTTPRoute shop", maxBodySize: "1k", readTimeout: "3s"}}
+	expect: {healthy: true, message: "Accepted on HTTPRoute shop", details: {route: "HTTPRoute shop", maxBodySize: "1k", readTimeout: "3s"}}
 }
 
 "one refused is the trait's state": test.#TraitStatus & _rs & {
 	parameter: {maxBodySize: "1k", readTimeout: "3s"}
 	observed: outputs: {
 		client: _accepted
-		proxy: status: ancestors: [{ancestorRef: name: "edge", conditions: [{type: "Accepted", status: "False", reason: "Conflicted", message: "Conflicts with ProxySettingsPolicy shop/other"}]}]
+		proxy: status: ancestors: [{ancestorRef: {group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "shop", namespace: "shop"}, conditions: [{type: "Accepted", status: "False", reason: "Conflicted", message: "Conflicts with ProxySettingsPolicy shop/other"}]}]
 	}
 	expect: {healthy: false, message: "ProxySettingsPolicy Accepted: Conflicts with ProxySettingsPolicy shop/other"}
 }
@@ -101,5 +101,5 @@ _accepted: status: ancestors: [{ancestorRef: name: "edge", conditions: [{type: "
 "one policy alone is judged alone": test.#TraitStatus & _rs & {
 	parameter: maxBodySize: "1k"
 	observed: outputs: client: _accepted
-	expect: {healthy: true, message: "Accepted by edge"}
+	expect: {healthy: true, message: "Accepted on HTTPRoute shop"}
 }

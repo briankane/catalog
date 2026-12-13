@@ -64,13 +64,13 @@ _rl: {
 
 "healthy once NGINX Gateway Fabric accepts it on every Gateway": test.#TraitStatus & _rl & {
 	parameter: {rate: "10r/s", burst: 20}
-	observed: outputs: policy: status: ancestors: [{ancestorRef: name: "edge", controllerName: "gateway.nginx.org/nginx-gateway-controller", conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: "The Policy is accepted"}]}]
-	expect: {healthy: true, message: "Accepted by edge", details: {route: "HTTPRoute shop", rate: "10r/s", burst: "20"}}
+	observed: outputs: policy: status: ancestors: [{ancestorRef: {group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "shop", namespace: "shop"}, controllerName: "gateway.nginx.org/nginx-gateway-controller", conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: "The Policy is accepted"}]}]
+	expect: {healthy: true, message: "Accepted on HTTPRoute shop", details: {route: "HTTPRoute shop", rate: "10r/s", burst: "20"}}
 }
 
 "a refusal from NGINX Gateway Fabric is unhealthy, with its message": test.#TraitStatus & _rl & {
 	parameter: rate: "10r/s"
-	observed: outputs: policy: status: ancestors: [{ancestorRef: name: "edge", conditions: [{type: "Accepted", status: "False", reason: "Conflicted", message: "Conflicts with another RateLimitPolicy"}]}]
+	observed: outputs: policy: status: ancestors: [{ancestorRef: {group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: "shop", namespace: "shop"}, conditions: [{type: "Accepted", status: "False", reason: "Conflicted", message: "Conflicts with another RateLimitPolicy"}]}]
 	expect: {healthy: false, message: "Accepted: Conflicts with another RateLimitPolicy"}
 }
 
@@ -82,4 +82,10 @@ _rl: {
 		message: "Waiting for NGINX Gateway Fabric: it reports on the policy once HTTPRoute shop is attached to one of its Gateways"
 		details: {route: "HTTPRoute shop", rate: "10r/s", burst?: _|_}
 	}
+}
+
+"accepted but not yet programmed into NGINX is unhealthy": test.#TraitStatus & _rl & {
+	parameter: rate: "10r/s"
+	observed: outputs: policy: status: ancestors: [{ancestorRef: {kind: "HTTPRoute", name: "shop"}, conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: "The Policy is accepted"}, {type: "Programmed", status: "False", reason: "Pending", message: "Waiting for the data plane"}]}]
+	expect: {healthy: false, message: "Programmed: Waiting for the data plane"}
 }
