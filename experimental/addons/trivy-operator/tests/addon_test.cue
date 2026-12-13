@@ -9,7 +9,7 @@ _crateDefs: properties: objects: [{
 		properties: {
 			objects: [
 				for k, names in {
-					WorkflowStepDefinition: ["scan-check"]
+					WorkflowStepDefinition: ["scan-check", "image-check"]
 					SourceDefinition: ["vulnerabilities"]
 				} for n in names {
 					kind: k
