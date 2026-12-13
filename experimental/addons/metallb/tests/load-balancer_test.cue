@@ -11,7 +11,7 @@ _lb: {
 	expect: outputs: service: {
 		apiVersion: "v1"
 		kind:       "Service"
-		metadata: {name: "shop-lb", annotations?: _|_}
+		metadata: {name: "shop-lb", annotations: {} @exact()}
 		spec: {
 			type: "LoadBalancer"
 			selector: {"app.oam.dev/component": "shop"} @exact()
@@ -95,7 +95,7 @@ _svc: {
 	parameter: {ports: [{port: 80}], pool: "lb-pools"}
 	expect: {
 		healthy: false
-		message: "Waiting for an address: no pool matches, or every pool is full. kubectl describe service shop-lb -n shop shows MetalLB's events"
+		message: "Waiting for an address: no pool matches, or every pool is full. kubectl describe service shop-lb shows MetalLB's events"
 		details: {service: "shop-lb", pool: "lb-pools", ports: "80"}
 	}
 }
