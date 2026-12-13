@@ -244,6 +244,106 @@ _rayPod: (_pod & {_name: "train-x7k2p-head-9wz4q", _kind: "RayCluster", _owner: 
 	expect: {phase: "failed", message: "web: 2 CRITICAL in ml-team/ray:2.61.0-p1 (CVE-2026-1000, CVE-2026-1001)"}
 }
 
+// _scanJob is trivy's scan Job for the web ReplicaSet, in the operator's namespace.
+_scanJob: {
+	_kind:       *"ReplicaSet" | string
+	_owner:      *"web-7d9f" | string
+	_conditions: *[] | [...{...}]
+	out: {
+		apiVersion: "batch/v1"
+		kind:       "Job"
+		metadata: {
+			name:      "scan-vulnerabilityreport-7b5d9c6f8"
+			namespace: "trivy-system"
+			labels: {
+				"app.kubernetes.io/managed-by":      "trivy-operator"
+				"vulnerabilityReport.scanner":       "Trivy"
+				"trivy-operator.resource.kind":      _kind
+				"trivy-operator.resource.name":      _owner
+				"trivy-operator.resource.namespace": "shop"
+			}
+		}
+		spec: {activeDeadlineSeconds: 300, backoffLimit: 0}
+		status: {
+			if len(_conditions) == 0 {active: 1}
+			conditions: _conditions
+		}
+	}
+}
+
+// _jobEvent is the Job controller's event on a scan Job that failed.
+_jobEvent: {
+	_reason: string
+	_job:    *"scan-vulnerabilityreport-7b5d9c6f8" | string
+	_count:  *1 | int
+	_message: *[if _reason == "DeadlineExceeded" {"Job was active longer than specified deadline"}, "Job has reached the specified backoff limit"][0] | string
+	out: {
+		apiVersion: "v1"
+		kind:       "Event"
+		metadata: {name: "\(_job).18a3f2", namespace: "trivy-system"}
+		involvedObject: {apiVersion: "batch/v1", kind: "Job", name: _job, namespace: "trivy-system"}
+		reason:  _reason
+		message: _message
+		type:    [if _reason == "SuccessfulCreate" {"Normal"}, "Warning"][0]
+		count:   _count
+	}
+}
+
+// _scanning answers the step's reads of trivy's scan Jobs and the events on them.
+_scanning: {
+	_jobs: [...{...}]
+	_events: [...{...}]
+	out: "vela/kube": "#List": [
+		{$params: resource: kind: "Job", $returns: values: items: _jobs},
+		{$params: resource: kind: "Event", $returns: values: items: _events},
+	]
+}
+
+"fails, naming the scan Job, when trivy's scan timed out": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob & {_conditions: [{type: "Failed", status: "True", reason: "DeadlineExceeded", message: "Job was active longer than specified deadline"}]}).out]}).out
+	resources: [_webPod]
+	expect: {phase: "failed", message: "trivy's scan of web: ReplicaSet web-7d9f timed out after 5m (Job scan-vulnerabilityreport-7b5d9c6f8 in trivy-system): raise the addon's scanJobTimeout, or scan a large image with its scanMode filesystem"}
+}
+
+"fails when an earlier scan Job of the same workload timed out, while trivy runs it again": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob).out], _events: [(_jobEvent & {_reason: "DeadlineExceeded", _count: 2}).out]}).out
+	resources: [_webPod]
+	expect: {phase: "failed", message: "trivy's scan of web: ReplicaSet web-7d9f timed out after 5m (Job scan-vulnerabilityreport-7b5d9c6f8 in trivy-system): raise the addon's scanJobTimeout, or scan a large image with its scanMode filesystem"}
+}
+
+"waits, naming the failure, when a scan Job failed for another reason": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob).out], _events: [(_jobEvent & {_reason: "BackoffLimitExceeded", _count: 2}).out]}).out
+	resources: [_webPod]
+	expect: {phase: "running", message: "waiting for trivy to scan web: ReplicaSet web-7d9f, container web; scan Job scan-vulnerabilityreport-7b5d9c6f8 in trivy-system failed 2 times (Job has reached the specified backoff limit): trivy-operator's logs name the reason"}
+}
+
+"waits as before while the scan Job runs": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob).out]}).out
+	resources: [_webPod]
+	expect: {phase: "running", message: "waiting for trivy to scan web: ReplicaSet web-7d9f, container web"}
+}
+
+"a scan Job that finished, kept by the chart's scanJobTTL, isn't a failure": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob & {_conditions: [{type: "Complete", status: "True", reason: "CompletionsReached"}]}).out]}).out
+	resources: [_webPod]
+	expect: {phase: "running", message: "waiting for trivy to scan web: ReplicaSet web-7d9f, container web"}
+}
+
+"events on other scan Jobs, and the scan Job's other events, are left out": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob).out], _events: [
+		(_jobEvent & {_reason: "DeadlineExceeded", _job: "scan-vulnerabilityreport-5c4f8b7d6"}).out,
+		(_jobEvent & {_reason: "SuccessfulCreate", _message: "Created pod: scan-vulnerabilityreport-7b5d9c6f8-x2x9q"}).out,
+	]}).out
+	resources: [_webPod]
+	expect: {phase: "running", message: "waiting for trivy to scan web: ReplicaSet web-7d9f, container web"}
+}
+
+"another workload's failed scan Job is left out": test.#WorkflowStepExec & _step & {
+	mocks: (_app & {_services: _web}).out & (_scanning & {_jobs: [(_scanJob & {_owner: "api-5f5f", _conditions: [{type: "Failed", status: "True", reason: "DeadlineExceeded"}]}).out], _events: [(_jobEvent & {_reason: "DeadlineExceeded"}).out]}).out
+	resources: [_webPod]
+	expect: {phase: "running", message: "waiting for trivy to scan web: ReplicaSet web-7d9f, container web"}
+}
+
 "scan Jobs aren't read once every report is in": test.#WorkflowStepExec & _step & {
 	mocks: (_app & {_services: _web}).out
 	resources: [_webPod, (_vulns & _webReport).out]

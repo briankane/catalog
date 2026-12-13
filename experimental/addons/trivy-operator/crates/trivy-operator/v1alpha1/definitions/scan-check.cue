@@ -111,11 +111,76 @@ template: {
 	}
 
 	_missing: [
-		for u, c in _controllers if list.Contains(_scannedKinds, c.kind) for n in c.containers
-		if len([for r in _vulns[u] if (*r.metadata.labels["trivy-operator.container.name"] | "") == n {r}]) == 0 {
-			"\(c.target.where): \(c.kind) \(c.name), container \(n)"
+		for k, c in _controllers if list.Contains(_scannedKinds, c.kind) for n in c.containers
+		if len([for r in _vulns[k] if (*r.metadata.labels["trivy-operator.container.name"] | "") == n {r}]) == 0 {
+			u:    k
+			text: "\(c.target.where): \(c.kind) \(c.name), container \(n)"
 		},
 	]
+
+	// trivy's scan Jobs, read only while a report is missing, to say when one failed. The operator deletes a finished
+	// Job at once, unless the chart's scanJobTTL keeps it, and gives each workload's Job the same name every time, so a
+	// failure shows on the Job itself or, while trivy runs it again, in the events on its name.
+	_waiting: {for m in _missing {(m.u): _controllers[m.u]}}
+	scanJobs: {
+		for cl, _ in {for _, c in _waiting {(c.target.cluster): true}} {
+			(cl): kube.#List & {$params: {
+				cluster: [if cl != "local" {cl}, ""][0]
+				resource: {apiVersion: "batch/v1", kind: "Job"}
+				filter: matchingLabels: "app.kubernetes.io/managed-by": "trivy-operator"
+			}}
+		}
+	}
+	_jobOf: {
+		for u, c in _waiting
+		let Jobs = [for j in *scanJobs[c.target.cluster].$returns.values.items | []
+			let L = *j.metadata.labels | {}
+			if (*L["trivy-operator.resource.kind"] | "") == c.kind
+			if (*L["trivy-operator.resource.name"] | "") == c.name
+			if (*L["trivy-operator.resource.namespace"] | "") == c.target.namespace {j}]
+		if len(Jobs) > 0 {
+			(u): {job: Jobs[0], place: "\(c.target.cluster)/\(Jobs[0].metadata.namespace)"}
+		}
+	}
+	scanJobEvents: {
+		for _, j in _jobOf {
+			(j.place): kube.#List & {$params: {
+				cluster: [if j.place !~ "^local/" {strings.Split(j.place, "/")[0]}, ""][0]
+				resource: {apiVersion: "v1", kind: "Event"}
+				filter: namespace: j.job.metadata.namespace
+			}}
+		}
+	}
+	_failures: {
+		for u, j in _jobOf
+		let Name = j.job.metadata.name
+		let Conditions = [for x in *j.job.status.conditions | [] if x.type == "Failed" if x.status == "True" {
+			reason: *x.reason | "", message: *x.message | x.type
+		}]
+		let Events = [for e in *scanJobEvents[j.place].$returns.values.items | []
+			if (*e.involvedObject.kind | "") == "Job" if (*e.involvedObject.name | "") == Name
+			if list.Contains(["DeadlineExceeded", "BackoffLimitExceeded"], *e.reason | "") {
+				reason: e.reason, message: *e.message | e.reason, count: *e.count | 1
+			}]
+		let All = [for x in Conditions {x}, for e in Events {e}]
+		let S = *j.job.spec.activeDeadlineSeconds | 0
+		if len(All) > 0 {
+			(u): {
+				job:       "\(Name) in \(j.job.metadata.namespace)"
+				timedOut:  len([for f in All if f.reason == "DeadlineExceeded" {f}]) > 0
+				times:     list.Max([len(Conditions), list.Sum([for e in Events {e.count}])])
+				message:   All[0].message
+				deadline: [if S > 0 && rem(S, 3600) == 0 {"\(div(S, 3600))h"}, if S > 0 && rem(S, 60) == 0 {"\(div(S, 60))m"}, "\(S)s"][0]
+			}
+		}
+	}
+	_timedOut: [for u, f in _failures if f.timedOut {
+		"trivy's scan of \(_controllers[u].target.where): \(_controllers[u].kind) \(_controllers[u].name) timed out after \(f.deadline) (Job \(f.job))"
+	}]
+	_failed: [for u, f in _failures if !f.timedOut {
+		let Times = [if f.times == 1 {"once"}, "\(f.times) times"][0]
+		"scan Job \(f.job) failed \(Times) (\(f.message))"
+	}]
 	_unscanned: [for u, c in _controllers if !list.Contains(_scannedKinds, c.kind) {"\(c.target.where) (\(c.kind) \(c.name))"}]
 
 	_ranks: {UNKNOWN: 0, LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4}
@@ -168,7 +233,11 @@ template: {
 		if len(_targets) == 0 {wait: "waiting for the Application to report where its components run"},
 		if len(_readErrors) > 0 {wait: "waiting for trivy's \(_readErrors[0])"},
 		if len(_podless) > 0 {wait: "waiting for the Pods of \(strings.Join(_podless, ", "))"},
-		if len(_missing) > 0 {wait: "waiting for trivy to scan \(strings.Join(_missing, "; "))"},
+		if len(_timedOut) > 0 {fail: "\(strings.Join(_timedOut, "; ")): raise the addon's scanJobTimeout, or scan a large image with its scanMode filesystem"},
+		if len(_missing) > 0 {
+			let Failed = [if len(_failed) > 0 {"; \(strings.Join(_failed, "; ")): trivy-operator's logs name the reason"}, ""][0]
+			wait: "waiting for trivy to scan \(strings.Join([for m in _missing {m.text}], "; "))\(Failed)"
+		},
 		if _over if parameter.onFindings == "fail" {fail: message},
 		{done: message},
 	][0]

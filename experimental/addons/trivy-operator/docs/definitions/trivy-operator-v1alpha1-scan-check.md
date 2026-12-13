@@ -5,7 +5,14 @@ RayCluster's or a Kruise CloneSet's, is scanned as a Pod, and so is a bare Pod: 
 so a long workload name, which the operator hashes in its labels, makes no difference.
 
 Until every container has a report, the step waits, saying which it's waiting for; bound the wait with the step's
-`timeout`. A first scan takes a minute or two, longer the first time a cluster downloads Trivy's database. Then it
+`timeout`. A first scan takes a minute or two, longer the first time a cluster downloads Trivy's database.
+
+While it waits, it also reads the operator's scan Job for each workload not yet reported on. A scan Job the operator
+killed at the addon's `scanJobTimeout` fails the step, naming the Job, since the same image would only time out again:
+raise `scanJobTimeout`, or for a large image set the addon's `scanMode` to `filesystem`. A scan Job that failed some
+other way is named in the waiting message, and trivy-operator's logs say why. The operator deletes a finished scan Job
+at once, so the step sees a failure while the operator runs the Job again, from the events on it, which Kubernetes
+keeps for an hour. Then it
 adds up the findings at `failOn` or above, vulnerabilities and, with `secrets`, exposed secrets, and fails the
 workflow naming the counts, the image and the worst IDs:
 

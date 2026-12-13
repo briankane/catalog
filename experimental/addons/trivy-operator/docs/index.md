@@ -88,7 +88,8 @@ The ones people reach for:
   isn't retried until the workload changes, so `scan-check` would wait on it for good. Lower it only with `server`
   on, which downloads the database once for the cluster.
 - `scanJobTimeout` is how long a scan Job may run before the operator kills it, 5 minutes by default. A large image,
-  such as a 2 GB AI or data science one, can take longer than that to pull and scan.
+  such as a 2 GB AI or data science one, can take longer than that to pull and scan; `scan-check` fails, naming the
+  Job, when one times out.
 - `scanMode=filesystem` runs each scan Job on the workload's own node, from the workload's own image, which the node
   already holds, with Trivy copied in to scan its files as root, rather than Trivy pulling the image again from its
   registry. It suits large images: a 2.4 GB Ray image took about 3.5 minutes this way, against about 6 in the default
