@@ -231,6 +231,19 @@ _selectorsOpen: {
 	expect: components: prometheus: properties: values: grafana: sidecar: datasources: alertmanager: enabled: true
 }
 
+"pod-monitor goes on any component whose pods carry its label, Ray's included": test.#AddonRender & {
+	addon: ".."
+	expect: components: "crate-prometheus": properties: objects: [{
+		spec: components: [{
+			properties: objects: [{
+				kind: "TraitDefinition"
+				metadata: name: "prometheus-v1alpha1-pod-monitor"
+				spec: appliesToWorkloads: ["*"] @exact()
+			}] @contains()
+		}]
+	}]
+}
+
 "grafana's dashboards and data source can be turned off": test.#AddonRender & {
 	addon: ".."
 	parameter: values: grafana: {forceDeployDatasources: false, forceDeployDashboards: false}

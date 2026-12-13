@@ -126,6 +126,29 @@ _pod_monitorPage: yaml.Unmarshal(#"""
 	            port: metrics
 	"""#)
 
+_pod_monitorRayPage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: ray-lab
+	  namespace: ml-team
+	spec:
+	  components:
+	    - name: lab
+	      type: kuberay/v1alpha1/ray-cluster
+	      properties:
+	        authSecret: ray-token
+	      traits:
+	        - type: prometheus/v1alpha1/pod-monitor
+	          properties:
+	            port: metrics
+	            podTargetLabels:
+	              - ray.io/cluster
+	            bearerToken:
+	              secret: ray-token
+	              key: auth_token
+	"""#)
+
 _scrape_configPage: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
@@ -211,6 +234,15 @@ _trait: {
 	expect: outputs: monitor: spec: {
 		selector: matchLabels: "app.oam.dev/component": "billing"
 		podMetricsEndpoints: [{port: "metrics", portNumber?: _|_}]
+	}
+}
+
+"the pod-monitor page's Ray cluster is scraped with its token, by reference, labelled with its cluster": test.#TraitRender & _trait & {
+	_page: _pod_monitorRayPage
+	expect: outputs: monitor: spec: {
+		selector: matchLabels: {"app.oam.dev/component": "lab"} @exact()
+		podTargetLabels: ["ray.io/cluster"] @exact()
+		podMetricsEndpoints: [{port: "metrics", authorization: {type: "Bearer", credentials: {name: "ray-token", key: "auth_token"} @exact()}}]
 	}
 }
 
