@@ -19,12 +19,13 @@ template: {
 	_placed: [if _at.$returns != _|_ for p in _at.$returns.placements {p.cluster}]
 	_clusters: [if len(parameter.policies) == 0 {"local"}, for i, c in _placed if !list.Contains(list.Slice(_placed, 0, i), c) {c}]
 
-	// The chart and upstream's kustomize both label the operator's Deployment with this component.
+	// The chart and upstream's kustomize both label the operator's pods with this component; only kustomize labels its
+	// Deployment too.
 	operators: {for c in _clusters {
 		(c): kube.#List & {$params: {
 			// The hub reads as no cluster.
 			cluster: [if c == "local" {""}, c][0]
-			resource: {apiVersion: "apps/v1", kind: "Deployment"}
+			resource: {apiVersion: "v1", kind: "Pod"}
 			filter: matchingLabels: "app.kubernetes.io/component": "kuberay-operator"
 		}}
 	}}
@@ -32,18 +33,21 @@ template: {
 	_found: [for c in _clusters if operators[c].$returns != _|_ {
 		let R = operators[c].$returns
 		let Items = *R.values.items | []
-		let Foreign = [for d in Items
-			let L = *d.metadata.labels | {}
+		let Foreign = [for p in Items
+			let L = *p.metadata.labels | {}
 			let Instance = *L["app.kubernetes.io/instance"] | ""
-			if !(d.metadata.namespace == parameter.namespace && Instance == parameter.release) {
-				namespace: d.metadata.namespace
-				name:      d.metadata.name
-				release:   Instance
+			let Owner = *p.metadata.ownerReferences[0].name | p.metadata.name
+			let Hash = *L["pod-template-hash"] | ""
+			if !(p.metadata.namespace == parameter.namespace && Instance == parameter.release) {
+				namespace: p.metadata.namespace
+				// A Deployment's ReplicaSet is the Deployment's name and the pod template's hash.
+				name:    [if Hash != "" {strings.TrimSuffix(Owner, "-"+Hash)}, Owner][0]
+				release: Instance
 			}]
 		let F = Foreign[0]
 		cluster: c
 		problem: [
-			if R.err != _|_ {"can't list Deployments on \(c): \(R.err)"},
+			if R.err != _|_ {"can't list pods on \(c): \(R.err)"},
 			if len(Foreign) > 0 if F.release != "" {
 				"KubeRay already runs on \(c): Deployment \(F.namespace)/\(F.name), from Helm release \(F.namespace)/\(F.release). Two operators would reconcile every RayCluster twice. Remove it first (RayClusters, RayJobs, RayServices and the CRDs stay), set namespace=\(F.namespace)\([if F.release != parameter.release {" releaseName=\(F.release)"}, ""][0]) to take that release over in place, or set chartInstall=false to keep it and install the definitions alone"
 			},
