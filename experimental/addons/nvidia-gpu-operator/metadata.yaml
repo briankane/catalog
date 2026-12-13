@@ -1,0 +1,13 @@
+name: nvidia-gpu-operator
+version: 1.0.0
+description: Runs NVIDIA's GPU Operator, which installs the driver, container toolkit, device plugin and monitoring on every GPU node, so workloads can ask for GPUs.
+icon: https://assets.nvidiagrid.net/ngc/logos/GPUoperator.png
+url: https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/overview.html
+
+tags:
+  - Non-CNCF
+  - Orchestration and Scheduling
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
