@@ -85,6 +85,15 @@ Any git, registry or `.terraformrc` Secret or ConfigMap a Configuration names mu
 Once set, `jobNamespace` can move to another namespace but can't be unset: terraform-controller then keys each
 Configuration's state by its UID, and has no way back.
 
+Set on a live install, it moves each Configuration's state over without a new apply. Each one's last Job and its
+`variable-<name>` Secret, with the Provider's credentials, stay in the app's namespace until the Configuration is
+deleted. To clear them sooner:
+
+```shell
+kubectl -n <namespace> delete job <name>-apply
+kubectl -n <namespace> delete secret variable-<name>
+```
+
 ### Installing with Flux or Argo CD
 
 `installWith=flux` installs the chart as a Flux HelmRelease, and needs the fluxcd addon 4.0.0 or later; `installWith=argo`
@@ -246,8 +255,11 @@ What stays behind, on each cluster the controller ran on:
 - the CRDs, and any Configuration and Provider left in them;
 - the state Secrets, `tfstate-default-*` in `vela-system`;
 - the connection Secrets Configurations wrote, in their apps' namespaces;
-- what the controller made for its Jobs: the ClusterRole `tf-executor-clusterrole`, and in each namespace a Job ran in,
-  the ServiceAccount `tf-executor-service-account` and the ClusterRoleBinding `<namespace>-tf-executor-clusterrole-binding`.
+- the Configs made from the addon's templates, with their Secrets and Providers: the Configs show `the template does
+  not exist` until the addon is back;
+- what the controller made for its Jobs, for each namespace a Job ran in: the ServiceAccount
+  `tf-executor-service-account` there, and the ClusterRole `<namespace>-tf-executor-clusterrole` and its
+  ClusterRoleBinding `<namespace>-tf-executor-clusterrole-binding`.
 
 ```shell
 kubectl get configurations.terraform.core.oam.dev -A
