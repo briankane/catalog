@@ -262,17 +262,19 @@ vela addon enable metallb values.speaker.nodeSelector.metallb-speaker=true
 
 ## Disabling
 
-`vela addon disable metallb` uninstalls MetalLB, and every Service it served keeps its last address in its status, with
-nothing answering for it. What stays:
+`vela addon disable metallb` refuses while an Application uses one of the addon's definitions, and names them. Delete
+those first, or disable with `--force`: their pools, peers and Services stay as they are, but they can't be updated
+until the addon is back.
+
+Disabling uninstalls MetalLB and removes the definitions. Every Service it served keeps its last address in its
+status, with nothing answering for it. What stays:
 
 | | vela (default) | flux | argo |
 | --- | --- | --- | --- |
 | MetalLB's CRDs, and every pool, peer and advertisement in them | kept with `keepCRDs` (the default); `keepCRDs=false` deletes them | kept with `keepCRDs`; `keepCRDs=false` deletes them | kept: Argo CD never deletes a CRD |
-| The `metallb-system` namespace | kept | kept | kept |
-| `metallb-memberlist` and the webhook certificate Secrets, made by the controller | kept, in the namespace | kept | kept |
+| The `metallb-system` namespace, empty but for those | kept | kept | kept |
 
-The Applications using `address-pool` and `bgp-peer` keep their objects too, as they own them. To clear the lot,
-delete those Applications first, then:
+To clear the lot, delete the Applications using the definitions, then:
 
 ```shell
 kubectl delete namespace metallb-system
