@@ -50,11 +50,12 @@ _observedJob: {
 	_lifecycle: *"STABLE" | string
 	_job:       *"RUNNING" | string
 	_error:     *"" | string
+	_gen:       *1 | int
 	output: {
 		metadata: generation: 1
 		spec: {deploymentName: "session", job: parallelism: 2}
 		status: {
-			observedGeneration: 1
+			observedGeneration: _gen
 			lifecycleState:     _lifecycle
 			if _job != "" {jobStatus: {state: _job, jobId: "c41b7e", jobName: "TopSpeedWindowing"}}
 			if _error != "" {error: _error}
@@ -81,6 +82,11 @@ _jobStatus: _sessionJob & {parameter: {deployment: "session", job: {jarURI: _jar
 "unhealthy with the operator's error when the session cluster is missing": test.#ComponentStatus & _jobStatus & {
 	observed: _observedJob & {_lifecycle: "FAILED", _job: "", _error: #"{"type":"org.apache.flink.kubernetes.operator.exception.MissingSessionJobException","message":"Session cluster session not found"}"#}
 	expect: {healthy: false, message: "Failed: Session cluster session not found"}
+}
+
+"unhealthy with why when the operator can't apply a change": test.#ComponentStatus & _jobStatus & {
+	observed: _observedJob & {_gen: 0, _error: #"{"message":"Job could not be upgraded with savepoint"}"#}
+	expect: {healthy: false, message: "Change not applied: Job could not be upgraded with savepoint"}
 }
 
 "waiting for the operator before any status": test.#ComponentStatus & _jobStatus & {

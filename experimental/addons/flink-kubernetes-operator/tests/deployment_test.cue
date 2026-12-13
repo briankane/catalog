@@ -348,6 +348,11 @@ _status: _deployment & {parameter: job: {jarURI: _jar, parallelism: 2}}
 	expect: {healthy: false, message: "Waiting for the operator"}
 }
 
+"unhealthy with why when the operator can't apply a change": test.#ComponentStatus & _status & {
+	observed: _observed & {_gen: 0, _error: #"{"type":"org.apache.flink.kubernetes.operator.exception.UpgradeFailureException","message":"Savepoint Error"}"#}
+	expect: {healthy: false, message: "Change not applied: Savepoint Error"}
+}
+
 "waiting for the operator before any status": test.#ComponentStatus & _status & {
 	expect: {healthy: false, message: "Waiting for the operator"}
 }
