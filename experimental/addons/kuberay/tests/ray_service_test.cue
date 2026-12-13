@@ -9,7 +9,7 @@ _fruit: {
 	name:        "fruit_app"
 	importPath:  "fruit.deployment_graph"
 	routePrefix: "/fruit"
-	runtimeEnv: workingDir: "https://github.com/ray-project/test_dag/archive/78b4a5da38796123d9f9ffff59bab2792a043e95.zip"
+	runtimeEnv: workingDir: "https://github.com/ray-project/test_dag/archive/e58e12a051b484b3ce5988685a91d4d0dbc4c1c2.zip"
 }
 
 "one Serve application on a cluster of its own, upgraded by a new cluster": test.#ComponentRender & _service & {
@@ -25,7 +25,7 @@ _fruit: {
 				    name: fruit_app
 				    route_prefix: /fruit
 				    runtime_env:
-				      working_dir: https://github.com/ray-project/test_dag/archive/78b4a5da38796123d9f9ffff59bab2792a043e95.zip
+				      working_dir: https://github.com/ray-project/test_dag/archive/e58e12a051b484b3ce5988685a91d4d0dbc4c1c2.zip
 
 				"""
 			upgradeStrategy: {type: "NewCluster"} @exact()
