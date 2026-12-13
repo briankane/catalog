@@ -220,7 +220,15 @@ _selectorsOpen: {
 "alertmanager false and grafana true": test.#AddonRender & {
 	addon: ".."
 	parameter: {alertmanager: false, grafana: true}
-	expect: components: prometheus: properties: values: {alertmanager: enabled: false, grafana: enabled: true}
+	expect: components: prometheus: properties: values: {
+		alertmanager: enabled: false
+		grafana: {enabled: true, sidecar: datasources: alertmanager: enabled: false}
+	}
+}
+
+"Grafana gets the Alertmanager data source while Alertmanager runs": test.#AddonRender & {
+	addon: ".."
+	expect: components: prometheus: properties: values: grafana: sidecar: datasources: alertmanager: enabled: true
 }
 
 "grafana's dashboards and data source can be turned off": test.#AddonRender & {

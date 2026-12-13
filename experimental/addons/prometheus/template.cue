@@ -100,6 +100,8 @@ _install: {
 			// grafana addon's sidecars load them.
 			forceDeployDatasources: *true | _
 			forceDeployDashboards:  *true | _
+			// The chart ships the Alertmanager data source whether or not Alertmanager runs.
+			sidecar: datasources: alertmanager: enabled: *parameter.alertmanager | _
 			_pods
 		}
 		nodeExporter: enabled: *parameter.nodeExporter | _
