@@ -178,11 +178,48 @@ Two ways, for two kinds of app:
 
 - **Files in the pod, no Kubernetes Secret at all**: the [`openbao/v1alpha1/agent-inject`](/addons/catalog/openbao/)
   trait. The addon's injector adds an agent to the pod, which signs in as the pod's service account and writes each
-  secret to `/vault/secrets/<name>`, keeping it current. The value never lands in etcd. Its page has examples.
-- **A Kubernetes Secret**, for an app that reads environment variables from one: External Secrets' `store` component
-  with its `openbao` provider, signing in with a service account of the namespace and the role `apps`, then an
-  `external-secret` for each Secret. One store per namespace keeps the tenancy; one ClusterSecretStore reading every
-  folder would not.
+  secret to `/vault/secrets/<name>`, keeping it current. The value never lands in etcd. Its page has examples. The
+  injector only sees pods made while it runs: an app deployed before it was Ready needs a restart
+  (`kubectl rollout restart`).
+- **A Kubernetes Secret**, for an app that reads environment variables from one: the
+  [external-secrets addon](/addons/catalog/external-secrets/)'s `store` with its `openBao` provider, signing in as a
+  service account of the namespace with the role `apps`, then an `external-secret` for each Secret. Keys are relative
+  to the mount, so `apps/shop/db`:
+
+  ```yaml
+  apiVersion: core.oam.dev/v1beta1
+  kind: Application
+  metadata:
+    name: shop-secrets
+    namespace: shop
+  spec:
+    components:
+      - name: shop-secrets
+        type: external-secrets/v1alpha1/store
+        properties:
+          provider:
+            openBao:
+              server: http://openbao.openbao.svc:8200
+              path: secret
+              auth:
+                kubernetes:
+                  role: apps
+                  serviceAccountRef:
+                    name: default
+      - name: shop-db
+        type: external-secrets/v1alpha1/external-secret
+        dependsOn: [shop-secrets]
+        properties:
+          store:
+            name: shop-secrets
+          data:
+            - key: password
+              remoteKey: apps/shop/db
+              property: password
+  ```
+
+  One store per namespace keeps the tenancy. One ClusterSecretStore reading every folder would not, and the addon
+  makes none.
 
 ## Using Vault instead
 
