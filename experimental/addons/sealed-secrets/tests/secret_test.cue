@@ -14,10 +14,13 @@ _cipher2: "AgAWx8Ij3FcqU5rKzpH1lXuoFQ6YyjaIBvtR8tq0g2fzWdN4cKb2Pvwy+eHr7Jm9aDs1o
 	expect: output: {
 		apiVersion: "bitnami.com/v1alpha1"
 		kind:       "SealedSecret"
+		// The test harness stamps the namespace; the definition writes none.
 		metadata: {
-			name:         "db-credentials"
-			namespace?:   _|_
-			annotations?: _|_
+			name: "db-credentials"
+			annotations: {
+				"sealedsecrets.bitnami.com/namespace-wide"?: _|_
+				"sealedsecrets.bitnami.com/cluster-wide"?:   _|_
+			}
 		}
 		spec: {
 			encryptedData: {username: _cipher, password: _cipher2} @exact()
@@ -171,7 +174,9 @@ _cipher2: "AgAWx8Ij3FcqU5rKzpH1lXuoFQ6YyjaIBvtR8tq0g2fzWdN4cKb2Pvwy+eHr7Jm9aDs1o
 	}
 }
 
-"unhealthy with the controller's message and what usually causes it when no key decrypts": test.#ComponentStatus & _secret & {
+"unhealthy with the controller's message and what usually causes it when no key decrypts": test.#ComponentStatus & {
+	definition: _secret.definition
+	context: {name: "db-credentials", namespace: "other"}
 	parameter: encryptedData: password: _cipher
 	observed: output: {
 		metadata: {name: "db-credentials", namespace: "other", generation: 1}
