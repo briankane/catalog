@@ -18,7 +18,7 @@ _head: {
 				name:  "ray-head"
 				image: "rayproject/ray:2.61.0"
 				resources: {requests: {cpu: "1", memory: "2Gi"}, limits: {cpu: "1", memory: "2Gi"}} @exact()
-				ports: [{name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}] @exact()
+				ports: [{name: "gcs-server", containerPort: 6379, protocol: "TCP"}, {name: "dashboard", containerPort: 8265, protocol: "TCP"}, {name: "client", containerPort: 10001, protocol: "TCP"}, {name: "metrics", containerPort: 8080, protocol: "TCP"}, {name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}, {name: "serve", containerPort: 8000, protocol: "TCP"}] @exact()
 			}] @exact()
 		} @exact()
 	} @exact()
@@ -238,11 +238,11 @@ _head: {
 	expect: error: =~"authSecret holds the token auth token asks for: with auth disabled there is none, so drop it or set auth token"
 }
 
-// The autoscaler's and the dashboard's metrics, which KubeRay's Grafana dashboards read for Node Count and the
-// autoscaler panels, are on the head alone; named, so a pod monitor and the head's Service reach them.
-"the head names the autoscaler and dashboard metrics ports": test.#ComponentRender & _cluster & {
+// KubeRay adds its own head ports only to a head with none, so the head names them all: KubeRay's (GCS, dashboard,
+// client, metrics) and the autoscaler's and dashboard's metrics, which KubeRay's Grafana dashboards read.
+"the head names KubeRay's ports and the autoscaler and dashboard metrics ports": test.#ComponentRender & _cluster & {
 	expect: output: spec: headGroupSpec: template: spec: containers: [{
-		ports: [{name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}] @exact()
+		ports: [{name: "gcs-server", containerPort: 6379, protocol: "TCP"}, {name: "dashboard", containerPort: 8265, protocol: "TCP"}, {name: "client", containerPort: 10001, protocol: "TCP"}, {name: "metrics", containerPort: 8080, protocol: "TCP"}, {name: "as-metrics", containerPort: 44217, protocol: "TCP"}, {name: "dash-metrics", containerPort: 44227, protocol: "TCP"}, {name: "serve", containerPort: 8000, protocol: "TCP"}] @exact()
 	}]
 }
 
