@@ -147,8 +147,9 @@ _install: {
 	topologies: ["deploy-trivy-operator"]
 }
 
-// The reports trivy writes for what it scans, which VelaUX's resource tree shows under it. Trivy writes them, not
-// KubeVela, so the tree finds them only through these rules, added to the built-in children of each kind.
+// The reports trivy writes for what it scans, which VelaUX's resource tree shows under it: a built-in workload, or a
+// Pod whose controller isn't one, such as a RayCluster's. Trivy writes them, not KubeVela, so the tree finds them only
+// through these rules, added to the built-in children of each kind.
 _relation: {
 	name: "trivy-operator-relation"
 	type: "k8s-objects"
@@ -163,8 +164,8 @@ _relation: {
 				"rules.oam.dev/resource-format": "json"
 			}
 		}
-		data: rules: json.Marshal([for k in ["ReplicaSet", "StatefulSet", "DaemonSet"] {
-			parentResourceType: {group: "apps", kind: k}
+		data: rules: json.Marshal([for k in [["apps", "ReplicaSet"], ["apps", "StatefulSet"], ["apps", "DaemonSet"], ["", "Pod"]] {
+			parentResourceType: {group: k[0], kind: k[1]}
 			childrenResourceType: [for r in ["VulnerabilityReport", "ExposedSecretReport", "ConfigAuditReport"] {
 				apiVersion: "aquasecurity.github.io/v1alpha1"
 				kind:       r
