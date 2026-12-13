@@ -129,6 +129,12 @@ it landed on, then fails the workflow on vulnerabilities or exposed secrets at `
 The image is already running by the time the scan has anything to say, as the operator scans what's deployed. What the
 step stops is the rest of the workflow: the promotion, the next environment, the notification that it went out fine.
 
+To stop an image before it runs at all,
+[`image-check`](/addons/catalog/trivy-operator/definitions/trivy-operator-v1alpha1-image-check) goes ahead of the
+deploy: it has the operator scan the images from a suspended CronJob that never runs, then fails the workflow on
+findings at `failOn` or above, and deletes the CronJob. It needs the default `scanMode=image`, and the images pullable
+from their registry, with `imagePullSecrets` for a private one.
+
 ## Promoting a clean image
 
 The [`vulnerabilities`](/addons/catalog/trivy-operator/definitions/trivy-operator-v1alpha1-vulnerabilities) source

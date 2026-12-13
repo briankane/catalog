@@ -15,6 +15,7 @@ vela addon enable trivy-operator installWith=flux     # through a Flux HelmRelea
 
 | Definition | Type | What it is |
 | --- | --- | --- |
+| `trivy-operator/v1alpha1/image-check` | Workflow step | Scans images before anything runs them, then fails or warns on findings at a severity |
 | `trivy-operator/v1alpha1/scan-check` | Workflow step | Waits for the component's scan, then fails or warns on findings at a severity |
 | `trivy-operator/v1alpha1/vulnerabilities` | Source | Another component's latest scan, with its images by digest, for promoting a clean image |
 | `trivy-check` | Workflow step | 3.x's step, kept as it was and deprecated |

@@ -163,3 +163,57 @@ _web: {
 	resources: [(_web & {_ns: "staging", _high: 2}).pod, (_web & {_ns: "staging", _high: 2}).report]
 	expect: error: user: ["staging/storefront component web has 2 HIGH, at or above HIGH, in nginx:1.21"]
 }
+
+_imageCheckPage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: training
+	  namespace: ml-team
+	spec:
+	  components:
+	    - name: train
+	      type: webservice
+	      properties:
+	        image: registry.example.com/ml-team/ray:2.61.0-p1
+	        imagePullSecrets: [registry-login]
+	  workflow:
+	    steps:
+	      - name: scan
+	        type: trivy-operator/v1alpha1/image-check
+	        timeout: 20m
+	        properties:
+	          images: [registry.example.com/ml-team/ray:2.61.0-p1]
+	          imagePullSecrets: [registry-login]
+	      - name: train
+	        type: apply-component
+	        properties:
+	          component: train
+	"""#)
+
+"the image-check page's step makes a suspended CronJob of the training image, with the registry login": test.#WorkflowStepExec & {
+	let S = _imageCheckPage.spec.workflow.steps[0]
+	definition: S.type
+	parameter:  S.properties
+	crds: ["crds"]
+	context: {appName: _imageCheckPage.metadata.name, namespace: _imageCheckPage.metadata.namespace}
+	mocks: "vela/kube": "#Read": {
+		$params: value: kind: "Application"
+		$returns: value: metadata: uid: "7c1d0e2f-0000-4000-8000-0000000000a2"
+	}
+	expect: {
+		phase:   "running"
+		message: "waiting for trivy to scan registry.example.com/ml-team/ray:2.61.0-p1"
+		calls: "vela/kube": "#Apply": [{$params: value: {
+			kind: "CronJob"
+			metadata: namespace: "ml-team"
+			spec: {
+				suspend: true
+				jobTemplate: spec: template: spec: {
+					containers: [{name: "image-0", image: "registry.example.com/ml-team/ray:2.61.0-p1"}] @exact()
+					imagePullSecrets: [{name: "registry-login"}] @exact()
+				}
+			}
+		}}] @contains()
+	}
+}
