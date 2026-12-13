@@ -131,16 +131,7 @@ _crates: {name: "crate-metallb", type: "apply-component"}
 	}
 }
 
-// What the controller writes after the chart applies: the CA in both webhook configurations and the conversion
-// webhook, and the two webhook certificates.
-_ignored: [
-	{group: "admissionregistration.k8s.io", kind: "ValidatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]},
-	{group: "apiextensions.k8s.io", kind: "CustomResourceDefinition", name: "bgppeers.metallb.io", jqPathExpressions: [".spec.conversion.webhook.clientConfig.caBundle"]},
-	{kind: "Secret", name: "metallb-webhook-cert", jsonPointers: ["/data"]},
-	{kind: "Secret", name: "frr-k8s-webhook-server-cert", jsonPointers: ["/data"]},
-]
-
-"argo: an Argo CD Application that leaves what the controller writes, needing argocd 1": test.#AddonRender & {
+"argo: an Argo CD Application, server-side, with nothing left out of its diff, needing argocd 1": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
@@ -150,8 +141,10 @@ _ignored: [
 			spec: {
 				source: {repoURL: _repo, chart: "metallb", targetRevision: "0.16.2", helm: {releaseName: "metallb", values: =~"frrk8s:\n  enabled: true"}}
 				destination: namespace: "metallb-system"
-				ignoreDifferences: _ignored @exact()
-				syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true", "RespectIgnoreDifferences=true"]
+				// The chart leaves the CA bundles and the webhook certificates' data unset, so a server-side sync never
+				// touches what the controller writes into them.
+				ignoreDifferences?: _|_
+				syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]
 			}
 		}] @exact()
 		application: spec: workflow: steps: [
@@ -193,12 +186,6 @@ _ignored: [
 		}
 		application: spec: workflow: steps: [{name: "install-owners", properties: crdNames: [for p in _metallbCRDs {"\(p).metallb.io"}]}, _, _]
 	}
-}
-
-"argo on native leaves FRR-K8s's certificate out of the diff rules": test.#AddonRender & {
-	addon: ".."
-	parameter: {installWith: "argo", bgpBackend: "native"}
-	expect: components: metallb: properties: objects: [{spec: ignoreDifferences: [_ignored[0], _ignored[1], _ignored[2]] @exact()}]
 }
 
 "refuses a BGP backend MetalLB doesn't have": test.#AddonRender & {

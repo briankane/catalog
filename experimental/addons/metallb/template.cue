@@ -24,14 +24,6 @@ _install: {
 		version: parameter.version
 		// The first chart with FRR-K8s as its BGP switch and metrics over HTTPS alone, the values the addon writes.
 		minVersion: "0.16.0"
-		// The controller writes its CA into the webhook configurations and the conversion webhook, and fills the
-		// webhook certificates the chart applies empty, which Argo CD would otherwise put back on each sync.
-		ignoreDifferences: [
-			{group: "admissionregistration.k8s.io", kind: "ValidatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]},
-			{group: "apiextensions.k8s.io", kind: "CustomResourceDefinition", name: "bgppeers.metallb.io", jqPathExpressions: [".spec.conversion.webhook.clientConfig.caBundle"]},
-			{kind: "Secret", name: "metallb-webhook-cert", jsonPointers: ["/data"]},
-			if FRR {kind: "Secret", name: "frr-k8s-webhook-server-cert", jsonPointers: ["/data"]},
-		]
 	}
 	keepCRDs: parameter.keepCRDs
 
