@@ -16,7 +16,7 @@ template: {
 			kind:       "Application"
 			metadata: {
 				name:      parameter.name
-				namespace: parameter.namespace
+				namespace: [if parameter.namespace != _|_ {parameter.namespace}, context.namespace][0]
 			}
 		}
 	}
@@ -38,6 +38,6 @@ template: {
 		// +usage=The Application's name
 		name: string
 		// +usage=The Application's namespace. Default: the run's
-		namespace: *context.namespace | string
+		namespace?: string
 	}
 }
