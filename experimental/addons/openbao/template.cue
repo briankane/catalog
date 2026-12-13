@@ -43,8 +43,9 @@ if parameter.secretSource == "external-secrets" {
 // request blocks are read from HCL alone, not from the JSON form of the config.
 _open:     "{{\"{{\"}}"
 _accessor: "' + responses.kubernetes.read.data.accessor + '"
-// The apps policy: a pod reads its own namespace's folder, named in the token by the service account it signed in with.
-_appsPolicy:  "'path \\\"secret/data/apps/\(_open)identity.entity.aliases.\(_accessor).metadata.service_account_namespace}}/*\\\" {\\\\n  capabilities = [\\\"read\\\"]\\\\n}\\\\npath \\\"secret/metadata/apps/\(_open)identity.entity.aliases.\(_accessor).metadata.service_account_namespace}}/*\\\" {\\\\n  capabilities = [\\\"read\\\", \\\"list\\\"]\\\\n}\\\\n'"
+// The apps policy: a pod reads its own namespace's folder, named in the token by the service account it signed in with,
+// and the secret mount's settings, which External Secrets checks before it reads.
+_appsPolicy:  "'path \\\"secret/data/apps/\(_open)identity.entity.aliases.\(_accessor).metadata.service_account_namespace}}/*\\\" {\\\\n  capabilities = [\\\"read\\\"]\\\\n}\\\\npath \\\"secret/metadata/apps/\(_open)identity.entity.aliases.\(_accessor).metadata.service_account_namespace}}/*\\\" {\\\\n  capabilities = [\\\"read\\\", \\\"list\\\"]\\\\n}\\\\npath \\\"sys/mounts/secret\\\" {\\\\n  capabilities = [\\\"read\\\"]\\\\n}\\\\n'"
 _adminPolicy: "path \\\"*\\\" {\\n  capabilities = [\\\"create\\\", \\\"read\\\", \\\"update\\\", \\\"patch\\\", \\\"delete\\\", \\\"list\\\", \\\"sudo\\\"]\\n}\\n"
 
 _listener: strings.Join([
