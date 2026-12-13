@@ -25,7 +25,7 @@ _install: {
 		fullnameOverride: *"sealed-secrets-controller" | _
 		// The SealedSecret's Synced condition and observedGeneration, which the secret component's health reads.
 		updateStatus:   *true | _
-		keyrenewperiod: *parameter.keyRenewPeriod | _
+		keyrenewperiod: *"\(parameter.keyRenewPeriod)" | _
 		metrics: {
 			serviceMonitor: enabled: *parameter.monitoring | _
 			prometheusRule: enabled: *parameter.monitoring | _

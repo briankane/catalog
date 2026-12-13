@@ -147,6 +147,12 @@ _crdsJob: {
 	expect: components: "sealed-secrets": properties: values: keyrenewperiod: "0"
 }
 
+"keyRenewPeriod 0 from the CLI, which arrives as a number, turns renewal off too": test.#AddonRender & {
+	addon: ".."
+	parameter: keyRenewPeriod: 0
+	expect: components: "sealed-secrets": properties: values: keyrenewperiod: "0"
+}
+
 "keyRenewPeriod takes a Go duration": test.#AddonRender & {
 	addon: ".."
 	parameter: keyRenewPeriod: "2160h"
