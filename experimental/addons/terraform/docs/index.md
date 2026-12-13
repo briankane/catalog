@@ -131,17 +131,19 @@ Each cloud's credentials are a Config, made from the addon's template for that c
 | `terraform-provider-tencent` | an API key's SecretId and SecretKey, the region |
 | `terraform-provider-custom` | environment variables by name, and a region |
 
-Each writes the credentials to the Config's Secret in `vela-system`, and a Provider in `default` that reads them,
-named for the template's `name` field. A Configuration names the Provider in its `provider`; one naming none uses the
-Provider `default`. Make one from VelaUX's Configs page, or the CLI:
+Each writes the credentials to the Config's Secret, and beside it a Provider that reads them, named for the
+template's `name` field. A Configuration names the Provider, with its namespace, in its `provider`; one naming none uses
+the Provider `default` in namespace `default`. So make the Config for that one in `default`:
 
 ```shell
-vela config create aws -t terraform-provider-aws name=default region=eu-west-1 \
+vela config create aws -n default -t terraform-provider-aws name=default region=eu-west-1 \
   accessKeyID=AKIA... secretAccessKey=...
 ```
 
-The Configs are sensitive, so VelaUX never shows the values again, and they never pass through an Application. The
-Provider also shows up in VelaUX's cloud Targets.
+A Config made on VelaUX's Configs page lands in `vela-system`, and its Provider with it: a Configuration names it as
+`provider: {name: <name>, namespace: vela-system}`. VelaUX's cloud Targets list only the Providers in `default`.
+
+The Configs are sensitive, so VelaUX never shows the values again, and they never pass through an Application.
 
 Clouds with no template of their own go through `terraform-provider-custom`, whose variables terraform-controller
 passes to the Terraform Jobs as they are. The ones its Terraform providers read:
@@ -156,7 +158,7 @@ passes to the Terraform Jobs as they are. The ones its Terraform providers read:
 | Cloudflare | `CLOUDFLARE_API_TOKEN` |
 
 ```shell
-vela config create cloudflare -t terraform-provider-custom name=cloudflare env.CLOUDFLARE_API_TOKEN=...
+vela config create cloudflare -n default -t terraform-provider-custom name=cloudflare env.CLOUDFLARE_API_TOKEN=...
 ```
 
 Credentials kept in a vault or written by GitOps skip the Config: make the Secret there, in the shape terraform-controller
