@@ -107,7 +107,7 @@ _pool: {
 
 "refuses an address that is neither a CIDR nor a range": test.#ComponentRender & _pool & {
 	parameter: addresses: ["10.98.0.200"]
-	expect: error: =~"10\\.98\\.0\\.200"
+	expect: error: =~"10\\.98\\.0\\.200.*out of bound|does not match"
 }
 
 "refuses an IPv4 address with an octet past 255": test.#ComponentRender & _pool & {
