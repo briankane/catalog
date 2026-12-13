@@ -8,7 +8,7 @@ parameter: {
 	// +ui:label=Namespace
 	// +ui:placeholder=metallb-system
 	namespace: *"metallb-system" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,63}$"
-	// +usage=Install on the named clusters. Leave empty for every cluster, joined later ones included. MetalLB gives no address until a pool is placed on a cluster, so a cluster with a cloud load balancer can carry it unused, but name the bare-metal clusters in a mixed fleet
+	// +usage=Install on the named clusters. Default: the hub alone. Name only clusters where nothing else serves LoadBalancer Services, such as k3s's servicelb or a cloud's load balancer, or set loadBalancerClass: MetalLB, even with no pool, takes the address the other gave a Service with no class
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]

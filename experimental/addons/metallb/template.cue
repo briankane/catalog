@@ -102,7 +102,9 @@ output: {
 				name: "metallb"
 				properties: {
 					if parameter.clusters != _|_ if len(parameter.clusters) > 0 {clusters: parameter.clusters}
-					if parameter.clusters == _|_ || len(*parameter.clusters | []) == 0 {clusterLabelSelector: {}}
+					// MetalLB with no pool still clears the address another load balancer gave a Service, so it goes
+					// to the hub alone unless clusters are named.
+					if parameter.clusters == _|_ || len(*parameter.clusters | []) == 0 {clusters: ["local"]}
 				}
 			},
 		]
