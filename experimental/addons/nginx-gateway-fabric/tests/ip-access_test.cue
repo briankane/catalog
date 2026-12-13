@@ -62,7 +62,7 @@ _ip: {
 "healthy once NGINX Gateway Fabric accepts it": test.#TraitStatus & _ip & {
 	parameter: allow: ["10.0.0.0/8"]
 	observed: outputs: policy: status: ancestors: [{ancestorRef: name: "edge", conditions: [{type: "Accepted", status: "True", reason: "Accepted", message: ""}]}]
-	expect: {healthy: true, message: "Accepted by edge", details: {route: "HTTPRoute shop", action: "Allow", sources: "10.0.0.0/8"}}
+	expect: {healthy: true, message: "Accepted on Gateway edge", details: {route: "HTTPRoute shop", action: "Allow", sources: "10.0.0.0/8"}}
 }
 
 "a refusal is unhealthy, with its message": test.#TraitStatus & _ip & {

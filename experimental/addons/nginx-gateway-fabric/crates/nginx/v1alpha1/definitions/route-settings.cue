@@ -8,7 +8,7 @@
 			healthPolicy: #"""
 				_policies: [for k in ["client", "proxy"] if context.outputs[k] != _|_ {context.outputs[k]}]
 				_waiting: [for p in _policies if len(*p.status.ancestors | []) == 0 {p}]
-				_bad: [for p in _policies for a in *p.status.ancestors | [] for c in a.conditions if c.type == "Accepted" && c.status != "True" {c}]
+				_bad: [for p in _policies for a in *p.status.ancestors | [] for c in a.conditions if (c.type == "Accepted" || c.type == "Programmed") && c.status != "True" {c}]
 				isHealth: len(_waiting) == 0 && len(_bad) == 0
 				"""#
 			customStatus: #"""
@@ -19,15 +19,15 @@
 
 				_policies: [for k in ["client", "proxy"] if context.outputs[k] != _|_ {context.outputs[k]}]
 				_waiting: [for p in _policies if len(*p.status.ancestors | []) == 0 {p}]
-				_bad: [for p in _policies for a in *p.status.ancestors | [] for c in a.conditions if c.type == "Accepted" && c.status != "True" {
+				_bad: [for p in _policies for a in *p.status.ancestors | [] for c in a.conditions if (c.type == "Accepted" || c.type == "Programmed") && c.status != "True" {
 					[if c.message != _|_ if c.message != "" {"\(p.kind) \(c.type): \(c.message)"}, "\(p.kind) \(c.type): \(c.reason)"][0]
 				}]
 				_target: [for p in _policies if p.kind == "ClientSettingsPolicy" {p.spec.targetRef}, for p in _policies {p.spec.targetRefs[0]}][0]
-				_gateways: [for p in _policies for a in *p.status.ancestors | [] {a.ancestorRef.name}]
+				_ancestors: [for p in _policies for a in *p.status.ancestors | [] {"\(*a.ancestorRef.kind | "Gateway") \(a.ancestorRef.name)"}]
 				message: [
 					for m in _bad {m},
 					if len(_waiting) > 0 {"Waiting for NGINX Gateway Fabric: it reports on the policy once \(_target.kind) \(_target.name) is attached to one of its Gateways"},
-					"Accepted by \(strings.Join([for i, g in _gateways if !list.Contains(list.Slice(_gateways, 0, i), g) {g}], ", "))",
+					"Accepted on \(strings.Join([for i, a in _ancestors if !list.Contains(list.Slice(_ancestors, 0, i), a) {a}], ", "))",
 				][0]
 				"""#
 			details: #"""
