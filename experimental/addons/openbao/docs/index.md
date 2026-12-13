@@ -73,8 +73,8 @@ kubectl get secret openbao-unseal -n openbao -o jsonpath='{.data.key}' | base64 
 kubectl create secret generic openbao-unseal -n vela-system --from-file=key=openbao-unseal.key
 ```
 
-Never put a different key in `vela-system` after the first start: the addon copies it over the one the data was
-sealed with, and the server can't unseal at its next restart.
+Once the key is in `openbao`, copied or generated, the addon never writes it again, so a different Secret made in
+`vela-system` later can't take the place of the key the data was sealed with. Changing the key is a rotation, below.
 
 The key stays when the addon is disabled, beside the volume, so enabling it again opens the same data.
 
@@ -87,6 +87,7 @@ A Job does the copy, so the key never passes through KubeVela, which records wha
 - **Check the key.** A Secret in `vela-system` without `key` isn't copied: the Job's log says so and it checks again
   every 10 seconds.
 - **Leave your own alone.** A Secret of that name you make in `openbao` yourself is used as it is.
+- **Never replace the key.** Once it has copied or generated the key, the Job leaves it as it is on every run after.
 
 With [External Secrets](/addons/catalog/external-secrets/), the key can come from a store backed by a cloud KMS
 instead, which is the source of trust OpenBao's docs have in mind. Set `secretSource=external-secrets`, the store, and
