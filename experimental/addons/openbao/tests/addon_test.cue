@@ -17,7 +17,8 @@ _crateDefs: properties: objects: [{
 // No component installs the chart.
 _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 
-// The config a fresh server starts with by default, whole: one server on pebbledb, unsealed by the key file, with an
+// The config a fresh server starts with by default, whole. The apps policy may read the secret mount's settings, which
+// External Secrets checks before it reads a secret: one server on pebbledb, unsealed by the key file, with an
 // audit log, and set up at first start. Every {{ is written {{"{{"}}, since the chart runs the config through Helm's tpl.
 _defaultConfig: """
 	ui = true
@@ -86,7 +87,7 @@ _defaultConfig: """
 	      policy = {
 	        eval_source = "cel"
 	        eval_type = "string"
-	        expression = "'path \\"secret/data/apps/{{"{{"}}identity.entity.aliases.' + responses.kubernetes.read.data.accessor + '.metadata.service_account_namespace}}/*\\" {\\\\n  capabilities = [\\"read\\"]\\\\n}\\\\npath \\"secret/metadata/apps/{{"{{"}}identity.entity.aliases.' + responses.kubernetes.read.data.accessor + '.metadata.service_account_namespace}}/*\\" {\\\\n  capabilities = [\\"read\\", \\"list\\"]\\\\n}\\\\n'"
+	        expression = "'path \\"secret/data/apps/{{"{{"}}identity.entity.aliases.' + responses.kubernetes.read.data.accessor + '.metadata.service_account_namespace}}/*\\" {\\\\n  capabilities = [\\"read\\"]\\\\n}\\\\npath \\"secret/metadata/apps/{{"{{"}}identity.entity.aliases.' + responses.kubernetes.read.data.accessor + '.metadata.service_account_namespace}}/*\\" {\\\\n  capabilities = [\\"read\\", \\"list\\"]\\\\n}\\\\npath \\"sys/mounts/secret\\" {\\\\n  capabilities = [\\"read\\"]\\\\n}\\\\n'"
 	      }
 	    }
 	  }
