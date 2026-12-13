@@ -23,6 +23,9 @@ Some things to know:
 - **Outputs are in the Configuration's own status as plain text**, sensitive ones included (terraform-controller#82),
   so anyone who can read Configurations in the namespace can read them. The Application's status never carries them.
 - A change to the HCL or the variables runs a new apply. A change to the addon's `runner` waits for the next one.
+- **Deleting it runs `terraform destroy`, and waits for it.** HCL that never applied can't be destroyed either, so the
+  deletion waits for good: set `forceDelete: true` on the component, or on the Configuration if the Application is
+  already being deleted, and the controller lets it go without a destroy.
 
 ## Examples
 
