@@ -19,7 +19,7 @@ vela addon enable nvidia-gpu-operator installWith=flux        # through a Flux H
 | `nvidia-gpu/v1alpha1/gpu-claim` | Trait | Experimental: GPUs claimed through Dynamic Resource Allocation, with `allocation=dra` |
 | `nvidia-gpu/v1alpha1/driver` | Component | An NVIDIADriver: the driver one node pool runs, with `driver=pools` |
 
-Needs KubeVela 1.12 or later and Kubernetes 1.33 or later (1.34.2 for `allocation=dra`). `version` is an exact chart
+Needs KubeVela 1.12 or later and Kubernetes 1.33 or later (1.34.2 for `allocation=dra`, which installs with Flux or Argo CD). `version` is an exact chart
 version from v26.3.0, on the 26.3 or 26.7 line. The CRDs come from the release's tag through a Job and upgrade with it;
 disabling leaves them.
 

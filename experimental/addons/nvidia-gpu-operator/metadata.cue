@@ -6,7 +6,7 @@ scenarios: {
 		hidden:    true
 		qualifier: "with Dynamic Resource Allocation"
 		when:      parameter.chartInstall && parameter.allocation == "dra"
-		example: parameter: allocation: "dra"
+		example: parameter: {allocation: "dra", installWith: "argo"}
 	}
 }
 

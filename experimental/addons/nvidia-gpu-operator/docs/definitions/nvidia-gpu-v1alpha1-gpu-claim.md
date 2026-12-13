@@ -1,4 +1,4 @@
-Experimental, as Dynamic Resource Allocation is in the GPU Operator. Needs the addon's `allocation` set to `dra`.
+Experimental, as Dynamic Resource Allocation is in the GPU Operator. Needs the addon's `allocation` set to `dra`, which installs with Flux or Argo CD.
 
 The trait asks for GPUs through Dynamic Resource Allocation rather than a resource limit: a claim for `count` GPUs of
 the `gpu.nvidia.com` device class, which the scheduler allocates as it places each pod. With `share` off, each pod

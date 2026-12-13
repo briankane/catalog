@@ -38,6 +38,11 @@ _base: "\(strings.TrimSuffix(parameter.crdsURL, "/"))/\(_tag)/deployments/gpu-op
 
 _dra: parameter.allocation == "dra"
 if parameter.chartInstall && _dra {
+	// The chart refuses a GPUCluster unless the cluster serves resource.k8s.io's DeviceClass, and the vela installer's
+	// admission dry run renders with Helm's default API versions, not the cluster's.
+	if parameter.installWith == "vela" {
+		_refuseDRAVela: "allocation dra needs installWith flux or argo: KubeVela's helmchart checks the chart in a dry run that doesn't see the cluster's DRA API, which the chart refuses to render without": true & false
+	}
 	if _line == "26.3" {
 		_refuseDRALine: "allocation dra needs chart v26.7.0 or later, the first with GPUCluster: version \(parameter.version) is on the 26.3 line": true & false
 	}

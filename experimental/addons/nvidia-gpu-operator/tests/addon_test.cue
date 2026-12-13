@@ -203,37 +203,49 @@ _pullSecretKeys: ["validator", "operator", "driver", "toolkit", "devicePlugin", 
 
 "allocation dra deploys a GPUCluster in place of the ClusterPolicy, with drivers through NVIDIADriver": test.#AddonRender & {
 	addon: ".."
-	parameter: allocation: "dra"
+	parameter: {allocation: "dra", installWith: "flux"}
 	facts: {vela: "v1.12.0", kubernetes: "v1.35.0"}
 	expect: {
-		components: "gpu-operator": properties: values: {
-			clusterPolicy: deployCR: false
-			gpuCluster: deployCR:    true
-			driver: {enabled: true, nvidiaDriverCRD: enabled: true}
-		}
+		components: "gpu-operator": properties: objects: [_, {
+			kind: "HelmRelease"
+			spec: values: {
+				clusterPolicy: deployCR: false
+				gpuCluster: deployCR:    true
+				driver: {enabled: true, nvidiaDriverCRD: enabled: true}
+			}
+		}]
 		plan: scenarios: dra: true
 	}
 }
 
 "allocation dra with preinstalled drivers needs no NVIDIADriver": test.#AddonRender & {
 	addon: ".."
-	parameter: {allocation: "dra", driver: "preinstalled"}
-	expect: components: "gpu-operator": properties: values: {
-		gpuCluster: deployCR: true
-		driver: {enabled: false, nvidiaDriverCRD?: _|_}
-	}
+	parameter: {allocation: "dra", driver: "preinstalled", installWith: "flux"}
+	expect: components: "gpu-operator": properties: objects: [_, {
+		kind: "HelmRelease"
+		spec: values: {
+			gpuCluster: deployCR: true
+			driver: {enabled: false, nvidiaDriverCRD?: _|_}
+		}
+	}]
+}
+
+"refuses allocation dra on the vela installer, whose dry run can't see the DRA API": test.#AddonRender & {
+	addon: ".."
+	parameter: allocation: "dra"
+	expect: error: =~"allocation dra needs installWith flux or argo: KubeVela's helmchart checks the chart in a dry run that doesn't see the cluster's DRA API, which the chart refuses to render without"
 }
 
 "refuses allocation dra below Kubernetes 1.34.2, naming the cluster's": test.#AddonRender & {
 	addon: ".."
-	parameter: allocation: "dra"
+	parameter: {allocation: "dra", installWith: "argo"}
 	facts: {vela: "v1.12.0", kubernetes: "v1.34.1"}
 	expect: error: =~"allocation dra needs Kubernetes 1\\.34\\.2 or later; the cluster is 1\\.34\\.1"
 }
 
 "refuses allocation dra on a 26.3 chart, which has no GPUCluster": test.#AddonRender & {
 	addon: ".."
-	parameter: {allocation: "dra", version: "v26.3.3"}
+	parameter: {allocation: "dra", version: "v26.3.3", installWith: "argo"}
 	expect: error: =~"allocation dra needs chart v26\\.7\\.0 or later"
 }
 
@@ -317,7 +329,7 @@ _pullSecretKeys: ["validator", "operator", "driver", "toolkit", "devicePlugin", 
 
 "refuses sharing with allocation dra": test.#AddonRender & {
 	addon: ".."
-	parameter: {allocation: "dra", sharing: "time-slicing"}
+	parameter: {allocation: "dra", sharing: "time-slicing", installWith: "argo"}
 	expect: error: =~"sharing is set in NVIDIA's device plugin: it needs allocation device-plugin"
 }
 
