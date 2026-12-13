@@ -346,3 +346,9 @@ _ready: [
 	observed: output: status: {state: "ready", desiredWorkerReplicas: 1, readyWorkerReplicas: 1, desiredCPU: "2"}
 	expect: {healthy: true, message: "Ready: 1 of 1 workers, 2 CPU"}
 }
+
+"one worker under the autoscaler is a worker": test.#ComponentStatus & _cluster & {
+	parameter: {autoscaling: {}, workerGroups: [{name: "cpu", replicas: 1, maxReplicas: 4}]}
+	observed: output: status: {conditions: _ready, desiredWorkerReplicas: 1, readyWorkerReplicas: 1, minWorkerReplicas: 0, maxWorkerReplicas: 4, desiredCPU: "2"}
+	expect: {healthy: true, message: "Ready: 1 worker (0 to 4), 2 CPU"}
+}
