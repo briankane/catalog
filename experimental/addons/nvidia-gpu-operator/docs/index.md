@@ -140,8 +140,13 @@ APIs, so it would refuse every cluster; Flux and Argo CD render against the clus
 
 ```shell
 vela addon enable nvidia-gpu-operator allocation=dra installWith=argo
-``` It is experimental in the GPU Operator, and so is `gpu-claim`. The two allocations can't run in one
-cluster, and `sharing` is the device plugin's, so it isn't taken with `dra`.
+```
+
+It is experimental in the GPU Operator, and so is `gpu-claim`. The two allocations can't run in one cluster, and
+`sharing` is the device plugin's, so it isn't taken with `dra`. Switching an install on Flux or Argo CD to `dra` swaps
+the ClusterPolicy for a GPUCluster. Moving from the default installer to Flux or Argo CD at the same time leaves the old
+ClusterPolicy behind, and the operator refuses to run a GPUCluster beside it: delete it with
+`kubectl delete clusterpolicy cluster-policy`.
 
 ## Monitoring
 
@@ -219,7 +224,11 @@ Disabling removes the operator, Node Feature Discovery and every pod the operato
 
 - the CRDs, on every installer, and any NVIDIADriver resources in them;
 - the driver loaded on each GPU node until it reboots, with the toolkit's containerd configuration;
-- the `nvidia.com/*` and `feature.node.kubernetes.io/*` labels on the nodes, where nothing pruned them.
+- the `nvidia.com/*` and `feature.node.kubernetes.io/*` labels on the nodes, where nothing pruned them;
+- the `gpu-operator` namespace, empty.
+
+On K3s, the operator takes over the `nvidia` RuntimeClass K3s ships, and disabling deletes it with the operator's own;
+K3s applies it again from its `runtimes.yaml` manifest when the server restarts.
 
 Clear them on each cluster, once nothing uses GPUs:
 
