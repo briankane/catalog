@@ -6,7 +6,8 @@ when they sit idle.
 The component is healthy once the head and every worker are ready. Its message counts what is up, such as
 `Ready: 2 workers (0 to 4), 3 CPU`, and its details name the head's Service and the dashboard on it, port 8265. Reach
 the dashboard with `kubectl port-forward`; `auth: token`, the default, asks for the token KubeRay keeps in a Secret named
-for the cluster.
+for the cluster, or in the Secret `authSecret` names. Prometheus needs that token too: see
+[Metrics](/addons/catalog/kuberay/guide#metrics).
 
 With `autoscaling`, KubeVela's next apply puts each group's `replicas` back where the autoscaler moved them: add the
 [apply-once policy](/addons/catalog/kuberay/guide#autoscaling-and-kubevelas-re-applies) on `spec.workerGroupSpecs`.

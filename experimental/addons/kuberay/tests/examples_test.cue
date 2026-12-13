@@ -340,3 +340,78 @@ _fruit: yaml.Unmarshal(#"""
 	parameter: _c.properties
 	expect: output: spec: serveConfigV2: =~"import_path: fruit.deployment_graph"
 }
+
+_monitored: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: ray-batch
+	  namespace: ray
+	spec:
+	  components:
+	    - name: hello
+	      type: kuberay/v1alpha1/ray-job
+	      properties:
+	        entrypoint: python -c "import ray; ray.init(); print(ray.cluster_resources())"
+	        cluster:
+	          authSecret: ray-token
+	      traits:
+	        - type: prometheus/v1alpha1/pod-monitor
+	          properties:
+	            port: metrics
+	            podTargetLabels: ["ray.io/cluster"]
+	            bearerToken:
+	              secret: ray-token
+	              key: auth_token
+	    - name: hello-head-metrics
+	      type: k8s-objects
+	      properties:
+	        objects:
+	          - apiVersion: monitoring.coreos.com/v1
+	            kind: PodMonitor
+	            metadata:
+	              name: hello-head
+	            spec:
+	              selector:
+	                matchLabels:
+	                  app.oam.dev/component: hello
+	                  ray.io/node-type: head
+	              podMetricsEndpoints:
+	                - port: as-metrics
+	                  authorization:
+	                    type: Bearer
+	                    credentials:
+	                      name: ray-token
+	                      key: auth_token
+	                  relabelings:
+	                    - sourceLabels: [__meta_kubernetes_pod_label_ray_io_cluster]
+	                      targetLabel: ray_io_cluster
+	                - port: dash-metrics
+	                  authorization:
+	                    type: Bearer
+	                    credentials:
+	                      name: ray-token
+	                      key: auth_token
+	                  relabelings:
+	                    - sourceLabels: [__meta_kubernetes_pod_label_ray_io_cluster]
+	                      targetLabel: ray_io_cluster
+	"""#)
+
+// The guide's monitors send the Secret the job names, and scrape the ports its pods name.
+"the guide's monitored job renders: the Secret and the metrics ports its monitors scrape": test.#ComponentRender & {
+	_c:         _monitored.spec.components[0]
+	_trait:     _c.traits[0].properties
+	_eps:       _monitored.spec.components[1].properties.objects[0].spec.podMetricsEndpoints
+	definition: "kuberay/v1alpha1/ray-job"
+	context: {name: _c.name, namespace: _monitored.metadata.namespace, appName: _monitored.metadata.name}
+	parameter: _c.properties
+	expect: output: spec: rayClusterSpec: {
+		authOptions: {mode: "token", secretName: "ray-token"} @exact()
+		authOptions: secretName: _trait.bearerToken.secret
+		for e in _eps {authOptions: secretName: e.authorization.credentials.name}
+		headGroupSpec: template: {
+			metadata: labels: "app.oam.dev/component": _monitored.spec.components[1].properties.objects[0].spec.selector.matchLabels["app.oam.dev/component"]
+			spec: containers: [{ports: [{name: _eps[0].port}, {name: _eps[1].port}]}]
+		}
+	}
+}
