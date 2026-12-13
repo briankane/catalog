@@ -82,7 +82,9 @@ The ones people reach for:
 - `rescanInterval` is how old a report gets before the operator scans the workload again.
 - `server` runs Trivy's built-in server, one per cluster holding the database on a volume, rather than each scan Job
   downloading it. Worth it once a cluster runs more than a handful of workloads.
-- `scanJobResources` sizes the scan Jobs, which are what fills a node while a cluster is being scanned.
+- `scanJobResources` sizes the scan Jobs, which are what fills a node while a cluster is being scanned. The chart
+  caps each at 500M, which Trivy's database download can go over; a Job killed for it isn't retried until the workload
+  changes, so `scan-check` waits on it. `scanJobResources.limits.memory=1Gi`, or `server`, avoids it.
 
 Already running Trivy Operator, from a `helm install`, your own Argo CD Application or a Flux HelmRelease?
 [Already running trivy-operator?](/addons/catalog/trivy-operator/already-running) has what the addon does with it,
