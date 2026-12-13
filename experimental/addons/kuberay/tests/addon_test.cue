@@ -415,7 +415,7 @@ _values: properties: values: _
 	expect: components: "kuberay-operator": properties: values: {replicas: 3, reconcileConcurrency: 4}
 }
 
-"the resource tree rules show what KubeRay makes for each kind, on the hub": test.#AddonRender & {
+"the resource tree rules show what KubeRay makes for each kind, Volcano's PodGroup included, on the hub": test.#AddonRender & {
 	addon: ".."
 	expect: components: "kuberay-topology": {
 		type: "k8s-objects"
@@ -427,7 +427,7 @@ _values: properties: values: _
 				namespace: "vela-system"
 				labels: {"rules.oam.dev/resources": "true", "rules.oam.dev/resource-format": "json"}
 			}
-			data: rules: #"[{"parentResourceType":{"group":"ray.io","kind":"RayCluster"},"childrenResourceType":[{"apiVersion":"v1","kind":"Pod"},{"apiVersion":"v1","kind":"Service"}]},{"parentResourceType":{"group":"ray.io","kind":"RayJob"},"childrenResourceType":[{"apiVersion":"ray.io/v1","kind":"RayCluster"},{"apiVersion":"batch/v1","kind":"Job"}]},{"parentResourceType":{"group":"ray.io","kind":"RayService"},"childrenResourceType":[{"apiVersion":"ray.io/v1","kind":"RayCluster"},{"apiVersion":"v1","kind":"Service"}]}]"#
+			data: rules: #"[{"parentResourceType":{"group":"ray.io","kind":"RayCluster"},"childrenResourceType":[{"apiVersion":"v1","kind":"Pod"},{"apiVersion":"v1","kind":"Service"},{"apiVersion":"scheduling.volcano.sh/v1beta1","kind":"PodGroup"}]},{"parentResourceType":{"group":"ray.io","kind":"RayJob"},"childrenResourceType":[{"apiVersion":"ray.io/v1","kind":"RayCluster"},{"apiVersion":"batch/v1","kind":"Job"},{"apiVersion":"scheduling.volcano.sh/v1beta1","kind":"PodGroup"}]},{"parentResourceType":{"group":"ray.io","kind":"RayService"},"childrenResourceType":[{"apiVersion":"ray.io/v1","kind":"RayCluster"},{"apiVersion":"v1","kind":"Service"}]}]"#
 		}]
 	}
 }
