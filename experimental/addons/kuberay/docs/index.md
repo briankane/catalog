@@ -33,7 +33,7 @@ This installs the KubeRay operator `1.8.0` from its chart at `https://ray-projec
 fleet where some clusters have the GPUs, name those:
 
 ```shell
-vela addon enable kuberay clusters=gpu-west,gpu-east
+vela addon enable kuberay --clusters=gpu-west,gpu-east
 ```
 
 Check it is running:
@@ -78,6 +78,10 @@ parameter, the hidden `values` parameter passes
 are, such as `reconcileConcurrency`, `configuration.defaultContainerEnvs` (environment on every Ray container in the
 cluster) or `env` (the operator's own switches). They override what the parameters set. Nothing checks them, so use it
 at your own risk.
+
+To change a parameter on an installed addon, use `vela addon upgrade kuberay batchScheduler=volcano`, which keeps the
+rest as they were enabled. `vela addon enable` with parameters replaces them all, so anything you leave out goes back
+to its default.
 
 - `batchScheduler` hands Ray pods to a batch scheduler, so each Ray cluster starts whole or not at all: `volcano`
   enables the volcano addon 2.0.0 or later first; `yunikorn`, `kai-scheduler` and `scheduler-plugins` must already run
