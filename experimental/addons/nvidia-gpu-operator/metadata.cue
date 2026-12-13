@@ -25,3 +25,7 @@ upgrades: {
 	defaults: {downgrade: "deny", patchDowngrade: "deny", major: "deny", skipMinor: "deny"}
 	allow: [{from: "~26.3.0", to: "~26.7.0", reason: "NVIDIA supports upgrades to the next release line"}]
 }
+
+// The crate is named for what Applications use, nvidia-gpu/v1alpha1/gpu, short enough for VelaUX's type names. Its one
+// line is always on, with the chart or without it.
+crates: "nvidia-gpu": lines: v1alpha1: {}
