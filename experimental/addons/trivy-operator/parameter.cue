@@ -78,6 +78,16 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Concurrent Scans
 	concurrentScans: *10 | int & >=1
+	// +usage=How long a scan Job may run before the operator kills it, as a duration such as 20m. A large image, such as a 2 GB AI or data science one, can take longer than the default to pull and scan. Default: 5m
+	// +ui:advanced
+	// +ui:label=Scan Job Timeout
+	// +ui:type=Duration
+	// +ui:placeholder=5m
+	scanJobTimeout: *"5m" | =~"^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
+	// +usage=How a scan Job reads an image. image: Trivy pulls the image from its registry and scans it. filesystem: the scan Job runs the workload's own image, already on the node, with Trivy copied in, and scans its files as root; faster for a large image, never pulled twice, but its counts can differ from image mode's. Default: image
+	// +ui:advanced
+	// +ui:label=Scan Mode
+	scanMode: *"image" | "filesystem"
 	// +usage=Run Trivy's built-in server: one per cluster, holding the vulnerability database on a volume claim, so each scan Job asks it rather than downloading the database itself. The claim is left behind on disable
 	// +ui:label=Trivy Server
 	server?: {
