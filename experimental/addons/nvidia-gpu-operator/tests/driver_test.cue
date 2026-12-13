@@ -79,7 +79,7 @@ _status: test.#ComponentStatus & _base & {
 	observed: output: status: {state: "ready", namespace: "gpu-operator", conditions: [{type: "Ready", status: "True", reason: "Reconciled", message: "", lastTransitionTime: "2026-12-13T10:00:00Z"}]}
 	expect: {
 		healthy: true
-		message: "Driver 580.95.05 ready on the nodes with pool=h100"
+		message: "Driver 580.95.05 ready on every node with pool=h100"
 		details: {state: "ready", version: "580.95.05", nodeSelector: "pool=h100"}
 	}
 }
@@ -91,15 +91,15 @@ _status: test.#ComponentStatus & _base & {
 	]}
 	expect: {
 		healthy: false
-		message: "Installing driver 580.95.05 on the nodes with pool=h100: Waiting for driver pod to be ready"
+		message: "Installing driver 580.95.05 on every node with pool=h100: Waiting for driver pod to be ready"
 	}
 }
 
-"disabled when the addon runs the driver itself": _status & {
+"disabled unless the addon is enabled with driver=pools": _status & {
 	observed: output: status: {state: "disabled", conditions: [{type: "Error", status: "True", reason: "Reconciled", message: "useNvidiaDriverCRD is not enabled in ClusterPolicy", lastTransitionTime: "2026-12-13T10:00:00Z"}]}
 	expect: {
 		healthy: false
-		message: "The operator ignores NVIDIADriver resources while it runs the driver itself: enable the nvidia-gpu-operator addon with driver=pools"
+		message: "The operator takes no NVIDIADriver resources unless the nvidia-gpu-operator addon is enabled with driver=pools"
 	}
 }
 
