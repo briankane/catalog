@@ -160,7 +160,7 @@ _ssc: {
 	expect: {
 		healthy: true
 		message: "Next run at 2026-12-14T02:00:00Z; last run nightly-pi-1765591200000000000 succeeded"
-		details: {state: "Scheduled", nextRun: "2026-12-14T02:00:00Z", lastRun: "2026-12-13T02:00:00Z", lastRunName: "nightly-pi-1765591200000000000", succeeded: "nightly-pi-1765591200000000000"} @exact()
+		details: {state: "Scheduled", schedule: "0 2 * * *", nextRun: "2026-12-14T02:00:00Z", lastRun: "2026-12-13T02:00:00Z", lastRunName: "nightly-pi-1765591200000000000", succeeded: "nightly-pi-1765591200000000000"} @exact()
 	}
 }
 

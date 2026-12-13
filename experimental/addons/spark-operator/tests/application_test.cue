@@ -115,7 +115,7 @@ _sc: {
 
 "refuses a volume with no source": test.#ComponentRender & _app & {
 	parameter: volumes: [{name: "x", mountPath: "/x"}]
-	expect: error: =~"from"
+	expect: error: =~"volume x needs from: a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory"
 }
 
 "GPUs on the executors, as nvidia.com/gpu unless named": test.#ComponentRender & _app & {
@@ -325,17 +325,17 @@ _status: {
 }
 
 "healthy while failing, as a retry may follow": test.#ComponentStatus & _app & {
-	observed: output: status: (_status & {_state: "FAILING", _extra: errorMessage: "driver container failed with ExitCode: 1"}).out
+	observed: output: status: (_status & {_state: "FAILING", _extra: applicationState: errorMessage: "driver container failed with ExitCode: 1"}).out
 	expect: {healthy: true, message: "Failing: driver container failed with ExitCode: 1"}
 }
 
 "not healthy once failed, saying why": test.#ComponentStatus & _app & {
-	observed: output: status: (_status & {_state: "FAILED", _extra: {errorMessage: "driver container failed with ExitCode: 1, Reason: Error", terminationTime: "2026-12-13T10:05:12Z"}}).out
+	observed: output: status: (_status & {_state: "FAILED", _extra: {applicationState: errorMessage: "driver container failed with ExitCode: 1, Reason: Error", terminationTime: "2026-12-13T10:05:12Z"}}).out
 	expect: {healthy: false, message: "Failed: driver container failed with ExitCode: 1, Reason: Error", details: state: "FAILED"}
 }
 
 "not healthy when it can't be submitted, saying why": test.#ComponentStatus & _app & {
-	observed: output: status: (_status & {_state: "SUBMISSION_FAILED", _extra: errorMessage: "serviceaccounts \"spark\" not found"}).out
+	observed: output: status: (_status & {_state: "SUBMISSION_FAILED", _extra: applicationState: errorMessage: "serviceaccounts \"spark\" not found"}).out
 	expect: {healthy: false, message: "Submission failed: serviceaccounts \"spark\" not found"}
 }
 
