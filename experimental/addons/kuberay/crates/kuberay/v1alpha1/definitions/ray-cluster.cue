@@ -29,9 +29,10 @@ import "list"
 				_ready: (_true.HeadPodReady != _|_ && _true.RayClusterProvisioned != _|_) || (!_hasConds && _state == "ready")
 				_desired: *_s.desiredWorkerReplicas | 0
 				_up: *_s.readyWorkerReplicas | 0
+				_ws: [if _up == 1 {"worker"}, "workers"][0]
 				_auto: (*context.output.spec.enableInTreeAutoscaling | false) == true
 				_workers: [
-					if _auto {"\(_up) workers (\(*_s.minWorkerReplicas | 0) to \(*_s.maxWorkerReplicas | 0))"},
+					if _auto {"\(_up) \(_ws) (\(*_s.minWorkerReplicas | 0) to \(*_s.maxWorkerReplicas | 0))"},
 					if _desired == 0 {"head only"},
 					"\(_up) of \(_desired) workers",
 				][0]
