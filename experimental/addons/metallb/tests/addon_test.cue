@@ -27,7 +27,7 @@ _frrCRDs: ["bgpsessionstates", "frrconfigurations", "frrk8sconfigurations", "frr
 _deploy: {name: "deploy-metallb", type: "deploy", properties: policies: ["metallb-components", "metallb"]}
 _crates: {name: "crate-metallb", type: "apply-component"}
 
-"installs MetalLB 0.16.2 into metallb-system on every cluster, with FRR-K8s for BGP": test.#AddonRender & {
+"installs MetalLB 0.16.2 into metallb-system on the hub, with FRR-K8s for BGP": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: metallb: {
@@ -70,7 +70,7 @@ _crates: {name: "crate-metallb", type: "apply-component"}
 		components: "crate-metallb": _crateDefs
 		application: spec: {
 			policies: [
-				{type: "topology", name: "metallb", properties: {clusterLabelSelector: {}} @exact()},
+				{type: "topology", name: "metallb", properties: {clusters: ["local"]} @exact()},
 				{type: "override", name: "metallb-components", properties: selector: ["metallb"]},
 				{type: "garbage-collect", name: "metallb-keep-crds", properties: rules: [{
 					selector: {componentNames: ["metallb"], resourceTypes: ["CustomResourceDefinition"]}
@@ -319,7 +319,7 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 	expect: error:      =~"namespace"
 }
 
-"named clusters replace every cluster": test.#AddonRender & {
+"named clusters replace the hub": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["local", "edge-1"]
 	expect: application: spec: policies: [{type: "topology", name: "metallb", properties: {clusters: ["local", "edge-1"], clusterLabelSelector?: _|_}}] @contains()
