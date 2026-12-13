@@ -254,7 +254,12 @@ _install: {
 }
 
 // Addon templates take no errs, so a refusal is a conflict whose path is the message.
+// The parameters the running addon was enabled or last changed with, as the user gave them, so without defaults.
 _previous: [if context.addon.previousParameters != _|_ {context.addon.previousParameters}, {}][0]
+_previousUnseal: [
+	if context.addon.previousParameters != _|_ {[if _previous.unseal != _|_ {_previous.unseal}, "static"][0]},
+	parameter.unseal,
+][0]
 _problems: [
 	if _server if parameter.externalAddress != _|_ {
 		"externalAddress is for server false, the injector alone against a server elsewhere: set server, or leave externalAddress unset"
@@ -271,8 +276,8 @@ _problems: [
 	if parameter.secretSource == "external-secrets" if !_static {
 		"secretSource external-secrets keeps the static unseal key from the store: it needs server true and unseal static"
 	},
-	if _previous.unseal != _|_ if _previous.unseal != parameter.unseal {
-		"unseal can't change from \(_previous.unseal) to \(parameter.unseal) on a running server: moving its data between seals is a migration done by hand, and the guide has it"
+	if _previousUnseal != parameter.unseal {
+		"unseal can't change from \(_previousUnseal) to \(parameter.unseal) on a running server: moving its data between seals is a migration done by hand, and the guide has it"
 	},
 ]
 if len(_problems) > 0 {
