@@ -159,6 +159,7 @@ template: {
 				volumes: [for v in _vols {
 					name: v.name
 					if v.claim != _|_ {persistentVolumeClaim: claimName: v.claim}
+					if v.newClaim != _|_ {persistentVolumeClaim: claimName: v.newClaim.name}
 					if v.configMap != _|_ {configMap: name: v.configMap}
 					if v.secret != _|_ {secret: secretName: v.secret}
 				}]
@@ -167,6 +168,26 @@ template: {
 			if _c.serviceAccountName != _|_ {serviceAccountName: _c.serviceAccountName}
 		}
 	}
+
+	// A volume's newClaim is a PersistentVolumeClaim the component makes beside the cluster, and deletes with it. The API
+	// server refuses any change to a claim's spec but a larger size, so storageClassName, which the cluster's default
+	// fills in, is rendered only where given.
+	outputs: {
+		for v in _vols if v.newClaim != _|_ {
+			"claim-\(v.newClaim.name)": {
+				apiVersion: "v1"
+				kind:       "PersistentVolumeClaim"
+				metadata: name: v.newClaim.name
+				spec: {
+					accessModes: [v.newClaim.accessMode]
+					if v.newClaim.storageClass != _|_ {storageClassName: v.newClaim.storageClass}
+					resources: requests: storage: v.newClaim.size
+				}
+			}
+		}
+	}
+	// The volumes that make a claim.
+	_made: [for v in _vols if v.newClaim != _|_ {v}]
 
 	// Never suspend, managedBy or a group's scaleStrategy: Kueue and the autoscaler write those, and KubeVela applies a
 	// custom resource as a JSON merge patch, which would put the rendered ones back.
@@ -239,7 +260,8 @@ template: {
 		for i, g in _groups if g.minReplicas <= _max[i] if g.replicas < g.minReplicas || g.replicas > _max[i] {"\(_at)workerGroups \(g.name): replicas \(g.replicas) is outside minReplicas \(g.minReplicas) and maxReplicas \(_max[i])"},
 		for g in _groups if g.gpuResource != _|_ if g.gpu == _|_ {"\(_at)workerGroups \(g.name): gpuResource names the device to count, so set gpu too"},
 		for e in *_c.env | [] if e.value != _|_ if e.secret != _|_ {"\(_at)env \(e.name) sets both value and secret: give one"},
-		for v in _vols if len([for k in ["claim", "configMap", "secret"] if v[k] != _|_ {k}]) != 1 {"\(_at)volumes \(v.name): give one of claim, configMap or secret"},
+		for v in _vols if len([for k in ["claim", "newClaim", "configMap", "secret"] if v[k] != _|_ {k}]) != 1 {"\(_at)volumes \(v.name): give one of claim, newClaim, configMap or secret"},
+		for i, v in _made for w in list.Slice(_made, 0, i) if w.newClaim.name == v.newClaim.name {"\(_at)volumes \(w.name) and \(v.name) both make claim \(v.newClaim.name): make it in one and name it with claim in the other"},
 		if _c.authSecret != _|_ if _c.auth == "disabled" {"\(_at)authSecret holds the token auth token asks for: with auth disabled there is none, so drop it or set auth token"},
 	]
 
@@ -411,7 +433,7 @@ template: {
 					key: string
 				}
 			}]
-			// +usage=Volumes mounted on every Ray container, each a PersistentVolumeClaim, ConfigMap or Secret in the namespace
+			// +usage=Volumes mounted on every Ray container, each a PersistentVolumeClaim, ConfigMap or Secret in the namespace, or a claim the component makes
 			// +ui:advanced
 			// +ui:label=Volumes
 			// +ui:rowKey=name
@@ -426,9 +448,28 @@ template: {
 				// +usage=Mount it read-only
 				// +ui:label=Read Only
 				readOnly: *false | bool
-				// +usage=A PersistentVolumeClaim to mount
+				// +usage=A PersistentVolumeClaim to mount that is already there, or that another component makes
 				// +ui:label=Claim
 				claim?: string
+				// +usage=A PersistentVolumeClaim the component makes and mounts, deleted with the component. Another component mounts it by naming it in claim
+				// +ui:label=New Claim
+				newClaim?: {
+					// +usage=Claim name, unique in the namespace
+					// +ui:label=Name
+					// +ui:placeholder=models
+					name: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+					// +usage=Storage it asks for, such as 10Gi. Once made it can only grow, and only on a StorageClass that allows expansion
+					// +ui:label=Size
+					// +ui:type=Memory
+					size: =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+					// +usage=ReadWriteOnce mounts it on one node, ReadWriteMany on many, which a cluster spread over nodes needs, ReadOnlyMany read-only on many, ReadWriteOncePod on one pod. Fixed once made. Default: ReadWriteOnce
+					// +ui:label=Access Mode
+					accessMode: *"ReadWriteOnce" | "ReadWriteMany" | "ReadOnlyMany" | "ReadWriteOncePod"
+					// +usage=StorageClass to provision it from. Fixed once made. Default: the cluster's default StorageClass
+					// +ui:advanced
+					// +ui:label=Storage Class
+					storageClass?: string
+				}
 				// +usage=A ConfigMap to mount
 				// +ui:label=ConfigMap
 				configMap?: string
