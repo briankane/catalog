@@ -194,7 +194,7 @@ _head: {
 
 "refuses a volume with no source, or more than one": test.#ComponentRender & _cluster & {
 	parameter: volumes: [{name: "data", mountPath: "/data", claim: "a", secret: "b"}]
-	expect: error: =~"volumes data: give one of claim, configMap or secret"
+	expect: error: =~"volumes data: give one of claim, newClaim, configMap or secret"
 }
 
 "autoscaling turns on Ray's autoscaler, v2, with idle termination": test.#ComponentRender & _cluster & {
