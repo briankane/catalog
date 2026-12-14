@@ -3,6 +3,10 @@ run to the end. The component is healthy unless the run fails, and its message s
 field runs it again. Each namespace that runs Spark needs a [service-account](/addons/catalog/spark-operator/definitions/spark-v1alpha1-service-account)
 component, which the driver runs as.
 
+A volume `from: newClaim` makes the PersistentVolumeClaim it mounts, deleted with the component, for this run to write
+and later components to read: see
+[Volumes and the claims a run makes](/addons/catalog/spark-operator/guide#volumes-and-the-claims-a-run-makes).
+
 ## Examples
 
 SparkPi from the examples jar in the Spark image, on two executors, with the namespace's service account beside it.

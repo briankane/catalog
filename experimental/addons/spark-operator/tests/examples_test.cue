@@ -1,4 +1,4 @@
-// Each case renders the YAML its docs/definitions/ page shows, character for character: change the two together.
+// Each case renders the YAML a docs page shows, character for character: change the two together.
 
 import (
 	"encoding/yaml"
@@ -260,4 +260,44 @@ _shop: yaml.Unmarshal(#"""
 	context: {name: _c.name, namespace: _shop.metadata.namespace}
 	parameter: _c.properties
 	expect: output: spec: arguments: ["200"]
+}
+
+_prep: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: prep
+	  namespace: spark-jobs
+	spec:
+	  components:
+	    - name: spark
+	      type: spark/v1alpha1/service-account
+	    - name: prep-data
+	      type: spark/v1alpha1/application
+	      dependsOn: ["spark"]
+	      properties:
+	        type: Python
+	        mainApplicationFile: local:///opt/app/prep.py
+	        volumes:
+	          - name: code
+	            mountPath: /opt/app
+	            from:
+	              configMap: prep-script
+	          - name: data
+	            mountPath: /data
+	            from:
+	              newClaim:
+	                name: training-data
+	                size: 10Gi
+	"""#)
+
+"the guide's run makes the claim its training set goes on": test.#ComponentRender & {
+	_c:         _prep.spec.components[1]
+	definition: "spark/v1alpha1/application"
+	context: {name: _c.name, namespace: _prep.metadata.namespace, appName: _prep.metadata.name}
+	parameter: _c.properties
+	expect: {
+		output: spec: volumes: [{name: "code", configMap: name: "prep-script"}, {name: "data", persistentVolumeClaim: claimName: "training-data"}]
+		outputs: {"claim-training-data": {kind: "PersistentVolumeClaim", metadata: name: "training-data", spec: resources: requests: storage: "10Gi"}} @exact()
+	}
 }

@@ -222,6 +222,67 @@ kubectl create secret generic s3 -n spark-jobs --from-literal=access-key=... --f
 The `apache/spark:4.2.1` image doesn't carry the `hadoop-aws` jar `s3a` needs: add it through `deps.packages`
 (`org.apache.hadoop:hadoop-aws` at the image's Hadoop version), or build an image with it.
 
+### Volumes and the claims a run makes
+
+A volume mounts a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory, on the driver, the executors or
+both (`mountOn`). `from: persistentVolumeClaim` names a claim that is already there, or that another component makes;
+`from: newClaim` makes one, rendered beside the SparkApplication and applied with it. Here a run writes its training
+set onto a claim it makes, for a later component to read:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: prep
+  namespace: spark-jobs
+spec:
+  components:
+    - name: spark
+      type: spark/v1alpha1/service-account
+    - name: prep-data
+      type: spark/v1alpha1/application
+      dependsOn: ["spark"]
+      properties:
+        type: Python
+        mainApplicationFile: local:///opt/app/prep.py
+        volumes:
+          - name: code
+            mountPath: /opt/app
+            from:
+              configMap: prep-script
+          - name: data
+            mountPath: /data
+            from:
+              newClaim:
+                name: training-data
+                size: 10Gi
+```
+
+A [Ray job](/addons/catalog/kuberay/guide#volumes) reading it names it with `claim: training-data`; another Spark run
+with `from: persistentVolumeClaim: training-data`. Only one component makes a claim, and two volumes of one component
+making the same claim are refused.
+
+The claim goes with the component: removing it, or deleting the Application, deletes the claim and its data. A
+`scheduled-application` makes its claim once, for every run to mount. Kubernetes refuses any change to a claim once it
+is made but a larger `size`, on a StorageClass that allows expansion, so a different `accessMode` or `storageClass`
+needs a claim of a new name. `ReadWriteOnce`, the default, mounts on one node: executors spread over several need
+`accessMode: ReadWriteMany`, from a StorageClass that provides it.
+
+To keep the data after the Application, keep the claim with a `garbage-collect` rule, and mount it with
+`persistentVolumeClaim` from then on:
+
+```yaml
+  policies:
+    - name: keep-training-data
+      type: garbage-collect
+      properties:
+        rules:
+          - selector:
+              resourceTypes: ["PersistentVolumeClaim"]
+              resourceNames: ["training-data"]
+            strategy: never
+```
+
 ### What the definitions leave out
 
 The definitions take typed fields only. There is no pod template, no sidecars or init containers, no host network
