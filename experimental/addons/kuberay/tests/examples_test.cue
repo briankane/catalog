@@ -341,6 +341,80 @@ _fruit: yaml.Unmarshal(#"""
 	expect: output: spec: serveConfigV2: =~"import_path: fruit.deployment_graph"
 }
 
+_models: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: ray-models
+	  namespace: ray
+	spec:
+	  components:
+	    - name: train
+	      type: kuberay/v1alpha1/ray-job
+	      properties:
+	        entrypoint: python train.py --out /models
+	        runtimeEnv:
+	          workingDir: https://github.com/example/jobs/archive/main.zip
+	        cluster:
+	          volumes:
+	            - name: models
+	              mountPath: /models
+	              newClaim:
+	                name: models
+	                size: 10Gi
+	    - name: predict
+	      type: kuberay/v1alpha1/ray-service
+	      properties:
+	        applications:
+	          - name: predict
+	            importPath: serve_model:app
+	            runtimeEnv:
+	              workingDir: https://github.com/example/jobs/archive/main.zip
+	        cluster:
+	          volumes:
+	            - name: models
+	              mountPath: /models
+	              readOnly: true
+	              claim: models
+	  workflow:
+	    steps:
+	      - name: train
+	        type: apply-component
+	        properties:
+	          component: train
+	      - name: wait-for-training
+	        type: kuberay/v1alpha1/wait
+	        timeout: 1h
+	        properties:
+	          name: train
+	      - name: predict
+	        type: apply-component
+	        properties:
+	          component: predict
+	"""#)
+
+"the guide's job makes the claim its model goes on, and the service only names it": test.#ComponentRender & {
+	_c:         _models.spec.components[0]
+	definition: "kuberay/v1alpha1/ray-job"
+	context: {name: _c.name, namespace: _models.metadata.namespace, appName: _models.metadata.name}
+	parameter: _c.properties
+	expect: {
+		output: spec: rayClusterSpec: headGroupSpec: template: spec: volumes: [{name: "models", persistentVolumeClaim: claimName: "models"}]
+		outputs: {"claim-models": {kind: "PersistentVolumeClaim", spec: resources: requests: storage: "10Gi"}} @exact()
+	}
+}
+
+"the guide's service mounts the job's claim and makes none": test.#ComponentRender & {
+	_c:         _models.spec.components[1]
+	definition: "kuberay/v1alpha1/ray-service"
+	context: {name: _c.name, namespace: _models.metadata.namespace, appName: _models.metadata.name}
+	parameter: _c.properties
+	expect: {
+		output: spec: rayClusterConfig: headGroupSpec: template: spec: volumes: [{name: "models", persistentVolumeClaim: claimName: "models"}]
+		outputs: {} @exact()
+	}
+}
+
 _monitored: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application

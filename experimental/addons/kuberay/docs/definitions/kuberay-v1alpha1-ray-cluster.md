@@ -12,6 +12,9 @@ for the cluster, or in the Secret `authSecret` names. Prometheus needs that toke
 With `autoscaling`, KubeVela's next apply puts each group's `replicas` back where the autoscaler moved them: add the
 [apply-once policy](/addons/catalog/kuberay/guide#autoscaling-and-kubevelas-re-applies) on `spec.workerGroupSpecs`.
 
+A volume's `newClaim` makes the PersistentVolumeClaim it mounts, deleted with the component; `claim` mounts one that is
+already there, or that another component makes. See [Volumes](/addons/catalog/kuberay/guide#volumes).
+
 ## Example
 
 A head on its own node pool and one group of GPU workers, which the autoscaler runs from none to four.

@@ -7,6 +7,10 @@ Serve answers on the `<component>-serve-svc` Service, port 8000, at each applica
 healthy while Serve has endpoints up; its message counts them and says when an upgrade is rolling, and when an
 application fails to deploy it names it, with Ray's message.
 
+A volume's `newClaim` makes the PersistentVolumeClaim it mounts, deleted with the component; `claim` mounts one that is
+already there, such as the one a `kuberay/v1alpha1/ray-job` leaves a model on. See
+[Volumes](/addons/catalog/kuberay/guide#volumes).
+
 ## Example
 
 A model served by two replicas on GPU workers, with its arguments and packages.

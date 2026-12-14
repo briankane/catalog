@@ -9,6 +9,10 @@ where the job is, such as `Running (job RUNNING) on pi-x7k2p`, `Succeeded (job p
 A finished RayJob stays until it is deleted, and never runs twice by itself: to run again, delete it, and KubeVela makes
 it again, or rename the component.
 
+A volume's `newClaim` makes the PersistentVolumeClaim it mounts, such as one the job leaves its results on. The claim
+belongs to the component, so it outlives the cluster the job shuts down, and goes when the component does. See
+[Volumes](/addons/catalog/kuberay/guide#volumes).
+
 ## Example
 
 A training script from a zip of the repository, with its packages, on two CPU workers.

@@ -239,6 +239,95 @@ clusters that don't bring their own device plugin. `gpuResource` names another d
 To see a node's GPU errors (NVIDIA XID events) on the Ray clusters that run there, turn on KubeRay's node event
 forwarder through `values`: `nodeEventForwarder.enabled: true` and `featureGates: {RayNodeEventForwarder: true}`.
 
+### Volumes
+
+Each of `volumes` is mounted on the head and every worker, from a ConfigMap, a Secret or a PersistentVolumeClaim.
+`claim` names a claim that is already there, or that another component makes. `newClaim` makes one: the component
+renders the PersistentVolumeClaim beside its Ray resource, and KubeVela applies the two together.
+
+Here a job trains a model and leaves it on a claim it makes, and a RayService serves it from there, naming the same
+claim. The workflow waits for the job before it starts the service:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ray-models
+  namespace: ray
+spec:
+  components:
+    - name: train
+      type: kuberay/v1alpha1/ray-job
+      properties:
+        entrypoint: python train.py --out /models
+        runtimeEnv:
+          workingDir: https://github.com/example/jobs/archive/main.zip
+        cluster:
+          volumes:
+            - name: models
+              mountPath: /models
+              newClaim:
+                name: models
+                size: 10Gi
+    - name: predict
+      type: kuberay/v1alpha1/ray-service
+      properties:
+        applications:
+          - name: predict
+            importPath: serve_model:app
+            runtimeEnv:
+              workingDir: https://github.com/example/jobs/archive/main.zip
+        cluster:
+          volumes:
+            - name: models
+              mountPath: /models
+              readOnly: true
+              claim: models
+  workflow:
+    steps:
+      - name: train
+        type: apply-component
+        properties:
+          component: train
+      - name: wait-for-training
+        type: kuberay/v1alpha1/wait
+        timeout: 1h
+        properties:
+          name: train
+      - name: predict
+        type: apply-component
+        properties:
+          component: predict
+```
+
+A few things about a claim the component makes:
+
+- **One component makes it.** Every other component that mounts it names it with `claim`. Make it in the one the
+  workflow applies first, usually the one that writes to it. Two volumes of one component making the same claim are
+  refused.
+- **It goes with the component.** Removing the component, or deleting the Application, deletes the claim and the data
+  on it. A `ray-job` that shuts its cluster down after the job keeps the claim, as the claim belongs to the component,
+  not to the cluster.
+- **Only the size can change.** Kubernetes refuses any other change to a claim once it is made, and lets it grow only
+  on a StorageClass that allows expansion. A different `accessMode` or `storageClass` needs a claim of a new name.
+- **`ReadWriteOnce`, the default, mounts on one node.** A cluster whose pods land on several nodes needs
+  `accessMode: ReadWriteMany`, from a StorageClass that provides it, such as one backed by NFS or a cloud file store.
+
+To keep the data after the Application, keep the claim with a `garbage-collect` rule, and mount it with `claim` from
+then on:
+
+```yaml
+  policies:
+    - name: keep-models
+      type: garbage-collect
+      properties:
+        rules:
+          - selector:
+              resourceTypes: ["PersistentVolumeClaim"]
+              resourceNames: ["models"]
+            strategy: never
+```
+
 ## Batch jobs
 
 A `kuberay/v1alpha1/ray-job` component is one run of a Ray program: KubeRay starts a cluster for it, submits the
