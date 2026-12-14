@@ -102,6 +102,6 @@ is this, in the Application's own namespace:
   image and says so with `sparkVersion`.
 - `driver` and `executor` keep `cores`, `coreLimit`, `memory`, `labels` and `instances`; their `volumeMounts` move onto
   each volume, as `mountPath` and `mountOn`.
-- `volumes` take a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory; `hostPath` is gone.
+- `volumes` take a Secret, a ConfigMap, a PersistentVolumeClaim, a new claim the component makes, or an empty directory; `hostPath` is gone.
 - `restartPolicy`, `arguments`, `sparkConf`, `hadoopConf`, `sparkConfigMap`, `hadoopConfigMap`, `deps` and `proxyUser`
   carry across as they are, but for `sparkConf` keys the operator sets itself.

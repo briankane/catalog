@@ -256,6 +256,7 @@ template: {
 				if v.from.secret != _|_ {secret: secretName: v.from.secret}
 				if v.from.configMap != _|_ {configMap: name: v.from.configMap}
 				if v.from.persistentVolumeClaim != _|_ {persistentVolumeClaim: claimName: v.from.persistentVolumeClaim}
+				if v.from.newClaim != _|_ {persistentVolumeClaim: claimName: v.from.newClaim.name}
 				if v.from.emptyDir != _|_ {emptyDir: v.from.emptyDir}
 			}]
 		}
@@ -271,6 +272,26 @@ template: {
 		if P.dynamicAllocation != _|_ {dynamicAllocation: {enabled: true, P.dynamicAllocation}}
 	}
 
+	// A volume from newClaim is a PersistentVolumeClaim the component makes beside it, and deletes with it. The API
+	// server refuses any change to a claim's spec but a larger size, so storageClassName, which the cluster's default
+	// fills in, is rendered only where given.
+	outputs: {
+		for v in Volumes if v.from.newClaim != _|_ {
+			"claim-\(v.from.newClaim.name)": {
+				apiVersion: "v1"
+				kind:       "PersistentVolumeClaim"
+				metadata: name: v.from.newClaim.name
+				spec: {
+					accessModes: [v.from.newClaim.accessMode]
+					if v.from.newClaim.storageClass != _|_ {storageClassName: v.from.newClaim.storageClass}
+					resources: requests: storage: v.from.newClaim.size
+				}
+			}
+		}
+	}
+	// The volumes that make a claim.
+	let Made = [for v in Volumes if v.from.newClaim != _|_ {v}]
+
 	_errs: [
 		for r in ["driver", "executor"] if P[r].env != _|_ for e in P[r].env if e.value != _|_ && e.secret != _|_ {
 			"\(r) env \(e.name) sets both value and secret: give one"
@@ -280,8 +301,11 @@ template: {
 		if list.Contains(_owned, Key) || len([for p in _ownedPrefixes if strings.HasPrefix(Key, p) {p}]) > 0 {
 			"\(conf) \(k) is the operator's to set"
 		},
-		for v in Volumes if len([for k in ["secret", "configMap", "persistentVolumeClaim", "emptyDir"] if v.from[k] != _|_ {k}]) == 0 {
-			"volume \(v.name) needs from: a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory"
+		for v in Volumes if len([for k in ["secret", "configMap", "persistentVolumeClaim", "newClaim", "emptyDir"] if v.from[k] != _|_ {k}]) == 0 {
+			"volume \(v.name) needs from: a Secret, a ConfigMap, a PersistentVolumeClaim, a new claim or an empty directory"
+		},
+		for i, v in Made for w in list.Slice(Made, 0, i) if w.from.newClaim.name == v.from.newClaim.name {
+			"volumes \(w.name) and \(v.name) both make claim \(v.from.newClaim.name): make it in one and name it with persistentVolumeClaim in the other"
 		},
 		if P.restartPolicy.type == "OnFailure" if P.restartPolicy.onFailureRetries == _|_ {
 			"restartPolicy OnFailure needs onFailureRetries: without it the operator never retries a failed run"
@@ -327,7 +351,7 @@ template: {
 		// +usage=The executors, which run its tasks
 		// +ui:label=Executor
 		executor: #Executor
-		// +usage=Volumes for the driver and executors, each a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory in the application's namespace
+		// +usage=Volumes for the driver and executors, each a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory in the application's namespace, or a claim the component makes
 		// +ui:label=Volumes
 		// +ui:rowKey=name
 		// +ui:itemLabel=name
@@ -359,9 +383,29 @@ template: {
 				// +ui:label=ConfigMap
 				configMap: string
 			}) | close({
-				// +usage=A PersistentVolumeClaim's name
+				// +usage=The name of a PersistentVolumeClaim that is already there, or that another component makes
 				// +ui:label=Persistent Volume Claim
 				persistentVolumeClaim: string
+			}) | close({
+				// +usage=A PersistentVolumeClaim the component makes and mounts, deleted with the component. Another component mounts it by naming it in persistentVolumeClaim
+				// +ui:label=New Claim
+				newClaim: {
+					// +usage=Claim name, unique in the namespace
+					// +ui:label=Name
+					// +ui:placeholder=training-data
+					name: =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+					// +usage=Storage it asks for, such as 10Gi. Once made it can only grow, and only on a StorageClass that allows expansion
+					// +ui:label=Size
+					// +ui:type=Memory
+					size: =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+					// +usage=ReadWriteOnce mounts it on one node, ReadWriteMany on many, which executors spread over nodes need, ReadOnlyMany read-only on many, ReadWriteOncePod on one pod. Fixed once made. Default: ReadWriteOnce
+					// +ui:label=Access Mode
+					accessMode: *"ReadWriteOnce" | "ReadWriteMany" | "ReadOnlyMany" | "ReadWriteOncePod"
+					// +usage=StorageClass to provision it from. Fixed once made. Default: the cluster's default StorageClass
+					// +ui:advanced
+					// +ui:label=Storage Class
+					storageClass?: string
+				}
 			}) | close({
 				// +usage=An empty directory, for scratch space
 				// +ui:label=Empty Directory
