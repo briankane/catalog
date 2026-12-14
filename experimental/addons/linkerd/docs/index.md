@@ -135,7 +135,8 @@ traits:
 The trait sets `linkerd.io/inject: enabled` on the pod template, so the pods roll once and come back with a proxy;
 calls between meshed pods then use mutual TLS, each side named by its service account. `inject: disabled` keeps a
 component out of a meshed namespace. The trait also sets the proxy's resources, opaque ports (for protocols where the
-server speaks first, such as MySQL or Redis) and ports that skip the proxy. See
+server speaks first, such as MySQL or Redis) and ports that skip the proxy. It applies to Deployments, StatefulSets,
+DaemonSets, Jobs and CronJobs, and to the kuberay addon's Ray clusters, head and workers alike. See
 [`linkerd/v1alpha1/mesh`](definitions/linkerd-v1alpha1-mesh.md).
 
 A whole namespace joins with the annotation `linkerd.io/inject: enabled` on the Namespace.
@@ -156,8 +157,9 @@ traits:
 
 Each listed port becomes a Linkerd Server that refuses what no authorization lets in, and an authorization per kind of
 caller: service accounts and namespaces (callers in the mesh, by identity) or networks (by address). An HTTP port can
-take a rate limit too, past which callers get 429. A port the trait doesn't list takes the default inbound policy. See
-[`linkerd/v1alpha1/authorization`](definitions/linkerd-v1alpha1-authorization.md).
+take a rate limit too, past which callers get 429, and `openPaths`, paths any caller may use without an identity,
+such as a health check from a controller outside the mesh. A port the trait doesn't list takes the default inbound
+policy. See [`linkerd/v1alpha1/authorization`](definitions/linkerd-v1alpha1-authorization.md).
 
 ## Routing in the mesh
 

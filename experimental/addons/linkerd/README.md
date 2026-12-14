@@ -16,7 +16,7 @@ vela addon enable linkerd chartInstall=false         # the definitions alone, be
 | Definition | Type | What it is |
 | --- | --- | --- |
 | `linkerd/v1alpha1/mesh` | Trait | Puts the component's pods in the mesh, in ingress mode for a gateway, or keeps them out |
-| `linkerd/v1alpha1/authorization` | Trait | Who may call each of the component's ports, with an optional rate limit |
+| `linkerd/v1alpha1/authorization` | Trait | Who may call each of the component's ports, with paths open to any caller and an optional rate limit |
 
 The definitions are the `v1alpha1` API line of the `linkerd` crate, so an Application names each in full, as
 `type: linkerd/v1alpha1/mesh`.

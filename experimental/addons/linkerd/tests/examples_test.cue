@@ -107,6 +107,41 @@ _authzNetworksPage: yaml.Unmarshal(#"""
 	                  networks: [10.0.0.0/8]
 	"""#)
 
+// docs/definitions/linkerd-v1alpha1-authorization.md
+_authzRayPage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: predict
+	  namespace: ml
+	spec:
+	  components:
+	    - name: predict
+	      type: kuberay/v1alpha1/ray-service
+	      properties:
+	        applications:
+	          - name: predict
+	            importPath: serve_app:app
+	            routePrefix: /predict
+	        cluster:
+	          workerGroups:
+	            - name: cpu
+	              replicas: 1
+	      traits:
+	        - type: linkerd/v1alpha1/mesh
+	        - type: linkerd/v1alpha1/authorization
+	          properties:
+	            ports:
+	              - port: 8000
+	                protocol: HTTP/1
+	                allow:
+	                  serviceAccounts:
+	                    - name: edge-nginx
+	                      namespace: edge
+	                openPaths:
+	                  - path: /-/healthz
+	"""#)
+
 _trait: {
 	_page: _
 	_comp: string
@@ -159,5 +194,54 @@ _trait: {
 		"identities-9797": spec: identityRefs: [{kind: "ServiceAccount", name: "prometheus", namespace: "monitoring"}] @exact()
 		"networks-9797": spec: networks: [{cidr: "10.0.0.0/8"}] @exact()
 		"allow-networks-9797": spec: requiredAuthenticationRefs: [{kind: "NetworkAuthentication", name: "api-9797-networks"}]
+	}
+}
+
+// The ray-service component's RayService, as the kuberay definitions lay out its head and worker groups.
+_rayTrait: {
+	_page: _
+	_comp: string
+	_type: string
+	let C = [for c in _page.spec.components if c.name == _comp {c}][0]
+	let T = [for t in C.traits if t.type == _type {t}][0]
+	let Pod = {metadata: labels: "app.oam.dev/component": C.name}
+	definition: _type
+	context: {name: C.name, namespace: _page.metadata.namespace}
+	workload: {
+		apiVersion: "ray.io/v1"
+		kind:       "RayService"
+		metadata: name: C.name
+		spec: rayClusterConfig: {
+			headGroupSpec: template: Pod & {spec: containers: [{name: "ray-head", image: "rayproject/ray:2.61.0"}]}
+			workerGroupSpecs: [for g in C.properties.cluster.workerGroups {
+				groupName: g.name
+				replicas:  g.replicas
+				template: Pod & {spec: containers: [{name: "ray-worker", image: "rayproject/ray:2.61.0"}]}
+			}]
+		}
+	}
+	parameter: *T.properties | {}
+}
+
+"the authorization page's RayService meshes its head and its worker group": test.#TraitRender & _rayTrait & {
+	_page: _authzRayPage
+	_comp: "predict"
+	_type: "linkerd/v1alpha1/mesh"
+	expect: output: spec: rayClusterConfig: {
+		headGroupSpec: template: metadata: annotations: {"linkerd.io/inject": "enabled"} @exact()
+		workerGroupSpecs: [{groupName: "cpu", replicas: 1, template: metadata: annotations: {"linkerd.io/inject": "enabled"} @exact()}]
+	}
+}
+
+"the authorization page's RayService takes the Gateway's NGINX, and anyone on Serve's health check": test.#TraitRender & _rayTrait & {
+	_page: _authzRayPage
+	_comp: "predict"
+	_type: "linkerd/v1alpha1/authorization"
+	expect: outputs: {
+		"server-8000": spec: {port: 8000, proxyProtocol: "HTTP/1", accessPolicy: "deny", podSelector: matchLabels: "app.oam.dev/component": "predict"}
+		"identities-8000": spec: identityRefs: [{kind: "ServiceAccount", name: "edge-nginx", namespace: "edge"}] @exact()
+		"open-route-8000": spec: rules: [{matches: [{path: {type: "Exact", value: "/-/healthz"}}]}]
+		"rest-route-8000": metadata: name: "predict-8000-rest"
+		"allow-open-8000": spec: targetRef: {kind: "HTTPRoute", name: "predict-8000-open"}
 	}
 }

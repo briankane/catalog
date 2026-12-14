@@ -45,6 +45,18 @@ spec:
 The trait annotates the pod template `linkerd.io/inject: enabled`, so the pods roll once and come back with a
 `linkerd-proxy` container. Linkerd runs it as a native sidecar, so Jobs still finish.
 
+## Ray clusters
+
+The trait applies to the kuberay addon's RayClusters, RayJobs and RayServices as well as to Deployments, StatefulSets,
+DaemonSets, Jobs and CronJobs. On a Ray cluster it annotates the head's pod template and every worker group's, so the
+whole cluster joins: Ray Serve runs a proxy on every node, and a worker left out would answer on Serve's port with no
+policy in front of it.
+
+A RayJob's submitter Job stays out of the mesh. KubeRay builds it, and it calls the head's dashboard from outside the
+mesh, as the operator does, so a port they call needs those callers let in; for Serve's health check that's `openPaths`,
+on [`linkerd/v1alpha1/authorization`](linkerd-v1alpha1-authorization.md#paths-open-to-any-caller), which shows a
+meshed RayService.
+
 ## What its status says
 
 A trait sees only its own outputs, and this one has none: its message says what it asked for, not what the pods have.
