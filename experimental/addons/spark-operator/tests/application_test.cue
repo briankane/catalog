@@ -123,7 +123,7 @@ _sc: {
 
 "refuses a volume with no source": test.#ComponentRender & _app & {
 	parameter: volumes: [{name: "x", mountPath: "/x"}]
-	expect: error: =~"volume x needs from: a Secret, a ConfigMap, a PersistentVolumeClaim or an empty directory"
+	expect: error: =~"volume x needs from: a Secret, a ConfigMap, a PersistentVolumeClaim, a new claim or an empty directory"
 }
 
 "GPUs on the executors, as nvidia.com/gpu unless named": test.#ComponentRender & _app & {
