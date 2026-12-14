@@ -1,10 +1,14 @@
-import "strings"
+import (
+	"list"
+	"strings"
+)
 
 mesh: {
 	type:        "trait"
 	description: "Puts the component's pods in the Linkerd mesh, with a proxy injected into each that gives them mutual TLS, metrics and policy, or keeps them out of it. Ingress mode is for a gateway's own pods."
 	attributes: {
-		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch"]
+		// Each kind is listed, as the patch must know where its pod templates are.
+		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch", "rayclusters.ray.io", "rayjobs.ray.io", "rayservices.ray.io"]
 		// One mesh per workload: a pod in both would carry two proxies fighting over its traffic.
 		conflictsWith: ["istio-v1alpha1-mesh"]
 		// The annotations are on the pod template, so the pods roll once to take them.
@@ -53,12 +57,36 @@ template: {
 		}
 	}
 
-	// A CronJob's pods are under its job template.
+	// A Ray cluster's pods are its head's and each worker group's. KubeVela applies a custom resource as a JSON merge
+	// patch, so workerGroupSpecs replaces the live list: the patch names every rendered group, merged by groupName.
+	// A RayJob's submitter Job is KubeRay's own unless the RayJob gives its whole pod template, so it stays out.
+	#RayCluster: {
+		in: {...}
+		out: {
+			headGroupSpec: template: metadata: annotations: _annotations
+			if in.workerGroupSpecs != _|_ {
+				// +patchKey=groupName
+				workerGroupSpecs: [for g in in.workerGroupSpecs {groupName: g.groupName, template: metadata: annotations: _annotations}]
+			}
+		}
+	}
+
+	let Kind = context.output.kind
 	patch: {
-		if context.output.kind == "CronJob" {
+		// A CronJob's pods are under its job template.
+		if Kind == "CronJob" {
 			spec: jobTemplate: spec: template: metadata: annotations: _annotations
 		}
-		if context.output.kind != "CronJob" {
+		if Kind == "RayCluster" {
+			spec: (#RayCluster & {in: context.output.spec}).out
+		}
+		if Kind == "RayJob" {
+			spec: rayClusterSpec: (#RayCluster & {in: context.output.spec.rayClusterSpec}).out
+		}
+		if Kind == "RayService" {
+			spec: rayClusterConfig: (#RayCluster & {in: context.output.spec.rayClusterConfig}).out
+		}
+		if !list.Contains(["CronJob", "RayCluster", "RayJob", "RayService"], Kind) {
 			spec: template: metadata: annotations: _annotations
 		}
 	}
