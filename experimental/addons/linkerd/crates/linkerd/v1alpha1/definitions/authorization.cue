@@ -1,8 +1,9 @@
 authorization: {
 	type:        "trait"
-	description: "Says who may call each of the component's ports: a Linkerd Server per port, allowing only the service accounts, namespaces or networks listed and denying the rest, with an optional rate limit on HTTP traffic. Needs the component in the mesh."
+	description: "Says who may call each of the component's ports: a Linkerd Server per port, allowing only the service accounts, namespaces or networks listed and denying the rest, with paths any caller may use and an optional rate limit on HTTP traffic. Needs the component in the mesh."
 	attributes: {
-		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch"]
+		// Its Servers select pods by the component label, which these kinds put on every pod.
+		appliesToWorkloads: ["deployments.apps", "statefulsets.apps", "daemonsets.apps", "jobs.batch", "cronjobs.batch", "rayclusters.ray.io", "rayjobs.ray.io", "rayservices.ray.io"]
 		podDisruptive: false
 		status: {
 			// Servers and their authorizations carry no status; a rate limit says whether Linkerd accepted it.
@@ -52,6 +53,11 @@ authorization: {
 						"",
 					][0]
 				}
+				_open: {
+					p: {...}
+					_paths: [for o in *p.openPaths | [] {[if (*o.match | "Exact") == "PathPrefix" {"\(o.path)*"}, o.path][0]}]
+					out: [if len(_paths) > 0 {"; any caller may use \((_and & {in: _paths}).out)"}, ""][0]
+				}
 				_refused: [for p in _ports if context.outputs["rate-limit-\(p.port)"] != _|_ for c in *context.outputs["rate-limit-\(p.port)"].status.conditions | [] if c.type == "Accepted" if c.status == "False" {
 					"Port \(p.port)'s rate limit is not accepted: \(*c.reason | "Refused"), \(*c.message | "")"
 				}]
@@ -60,7 +66,7 @@ authorization: {
 					strings.Join([for p in _ports {
 						[
 							if (*p.deny | false) {"Port \(p.port): no caller"},
-							"Port \(p.port): \((_callers & {"p": p}).out) may call it\((_limit & {"p": p}).out)",
+							"Port \(p.port): \((_callers & {"p": p}).out) may call it\((_limit & {"p": p}).out)\((_open & {"p": p}).out)",
 						][0]
 					}], ". "),
 				][0]
@@ -89,6 +95,7 @@ template: {
 		server:     "\(context.name)-\(p.port)"
 		identities: _identities
 		networks:   _networks
+		open: *p.openPaths | []
 	}
 
 	outputs: {
@@ -141,6 +148,43 @@ template: {
 					}
 				}
 			}
+			// A Server with routes refuses what no route matches, so the open paths are one route and the rest of the
+			// port another. The policies above, on the Server, cover both; the open route alone also takes any caller.
+			if len(E.open) > 0 {
+				"open-route-\(p.port)": {
+					apiVersion: "\(Group)/v1beta3"
+					kind:       "HTTPRoute"
+					metadata: {name: "\(E.server)-open", namespace: context.namespace}
+					spec: {
+						parentRefs: [{group: Group, kind: "Server", name: E.server}]
+						rules: [{matches: [for o in E.open {path: {type: o.match, value: o.path}}]}]
+					}
+				}
+				"rest-route-\(p.port)": {
+					apiVersion: "\(Group)/v1beta3"
+					kind:       "HTTPRoute"
+					metadata: {name: "\(E.server)-rest", namespace: context.namespace}
+					spec: {
+						parentRefs: [{group: Group, kind: "Server", name: E.server}]
+						rules: [{matches: [{path: {type: "PathPrefix", value: "/"}}]}]
+					}
+				}
+				"open-network-\(p.port)": {
+					apiVersion: "\(Group)/v1alpha1"
+					kind:       "NetworkAuthentication"
+					metadata: {name: "\(E.server)-open", namespace: context.namespace}
+					spec: networks: [{cidr: "0.0.0.0/0"}, {cidr: "::/0"}]
+				}
+				"allow-open-\(p.port)": {
+					apiVersion: "\(Group)/v1alpha1"
+					kind:       "AuthorizationPolicy"
+					metadata: {name: "\(E.server)-open", namespace: context.namespace}
+					spec: {
+						targetRef: {group: Group, kind: "HTTPRoute", name: "\(E.server)-open"}
+						requiredAuthenticationRefs: [{group: Group, kind: "NetworkAuthentication", name: "\(E.server)-open"}]
+					}
+				}
+			}
 			if p.rateLimit != _|_ {
 				"rate-limit-\(p.port)": {
 					apiVersion: "\(Group)/v1alpha1"
@@ -159,7 +203,7 @@ template: {
 	errs: [
 		if len(Ports) == 0 {"ports is empty: give each port to authorize"},
 		for i, p in Ports for j, q in Ports if j < i if "\(q.port)" == "\(p.port)" {"port \(p.port) is listed twice: one entry per port"},
-		for p in Ports let E = #Entry & {"p": p} if !p.deny if len(E.identities) == 0 if len(E.networks) == 0 {
+		for p in Ports let E = #Entry & {"p": p} if !p.deny if len(E.identities) == 0 if len(E.networks) == 0 if len(E.open) == 0 {
 			"port \(p.port) says neither who may call it nor deny: true. An empty allow-list denies every caller: list them under allow, or set deny to mean it"
 		},
 		for p in Ports let E = #Entry & {"p": p} if p.deny if len(E.identities)+len(E.networks) > 0 {
@@ -167,6 +211,18 @@ template: {
 		},
 		for p in Ports if p.rateLimit != _|_ if p.protocol == "opaque" || p.protocol == "TLS" {
 			"port \(p.port) limits requests, and its protocol is \(p.protocol): a rate limit counts HTTP requests, so set protocol to HTTP/1, HTTP/2, gRPC or unknown"
+		},
+		for p in Ports let E = #Entry & {"p": p} if p.deny if len(E.open) > 0 {
+			"port \(p.port) has openPaths and deny: true, and deny refuses every caller: drop one"
+		},
+		for p in Ports let E = #Entry & {"p": p} if len(E.open) > 0 if p.protocol == "opaque" || p.protocol == "TLS" {
+			"port \(p.port) opens paths, and its protocol is \(p.protocol): a path is HTTP's, so set protocol to HTTP/1, HTTP/2, gRPC or unknown"
+		},
+		for p in Ports let E = #Entry & {"p": p} for o in E.open if o.path == "/" if o.match == "PathPrefix" {
+			"port \(p.port) opens every path with the prefix /, which leaves nothing for allow to guard: drop the port's entry, or allow networks 0.0.0.0/0 and ::/0 if that's meant"
+		},
+		for p in Ports let E = #Entry & {"p": p} for i, o in E.open if len([for j, q in E.open if j < i if q.path == o.path if q.match == o.match {q}]) > 0 {
+			"port \(p.port) opens \(o.path) twice: one entry per path"
 		},
 		for p in Ports if p.rateLimit != _|_ if p.rateLimit.total == _|_ if p.rateLimit.perIdentity == _|_ {
 			"port \(p.port)'s rateLimit sets no limit: give total, perIdentity or both"
@@ -213,6 +269,21 @@ template: {
 				// +ui:label=Networks
 				networks?: [...=~"^[0-9a-fA-F.:]+/[0-9]{1,3}$"]
 			}
+			// +usage=Paths on this port that any caller may use, from inside the mesh or out, such as a health check from a controller outside it. These paths skip identity and allow altogether: open only what is safe for anyone to call. HTTP traffic only
+			// +ui:advanced
+			// +ui:label=Open Paths
+			// +ui:itemLabel=path
+			openPaths?: [...{
+				// +usage=The request path, starting with /, with no query
+				// +ui:label=Path
+				// +ui:placeholder=/-/healthz
+				path: =~"^/[^?#\\s]*$"
+				// +usage=Exact: this path only. PathPrefix: this path and everything under it, by whole segments
+				// +ui:label=Match
+				// +ui:optionLabel=Exact:Exact
+				// +ui:optionLabel=PathPrefix:Prefix
+				match: *"Exact" | "PathPrefix"
+			}]
 			// +usage=Refuse every caller on this port, with no allow-list
 			// +ui:advanced
 			// +ui:label=Deny All
