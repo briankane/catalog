@@ -90,3 +90,129 @@ _meshStatus: {
 	_trait: inject: "disabled"
 	expect: traits: "linkerd-v1alpha1-mesh": {healthy: true, message: "Out of the mesh: no proxy is injected", details: inject: "disabled"}
 }
+
+// A Ray cluster as the kuberay definitions render one: a head and two worker groups, each with its own settings.
+_rayCluster: {
+	headGroupSpec: {
+		rayStartParams: {}
+		template: {
+			metadata: labels: "app.oam.dev/component": "predict"
+			spec: containers: [{name: "ray-head", image: "ray"}]
+		}
+	}
+	workerGroupSpecs: [
+		{
+			groupName: "cpu"
+			replicas:  1
+			minReplicas: 0
+			maxReplicas: 4
+			template: {
+				metadata: labels: "app.oam.dev/component": "predict"
+				spec: containers: [{name: "ray-worker", image: "ray"}]
+			}
+		},
+		{
+			groupName: "gpu"
+			replicas:  0
+			minReplicas: 0
+			maxReplicas: 2
+			template: {
+				metadata: labels: "app.oam.dev/component": "predict"
+				spec: {containers: [{name: "ray-worker", image: "ray"}], nodeSelector: gpu: "true"}
+			}
+		},
+	]
+}
+
+// What each Ray pod template should come out as: its own labels and spec, plus the mesh's annotations.
+_meshedRay: {
+	head: {
+		rayStartParams: {}
+		template: {
+			metadata: {
+				labels: {"app.oam.dev/component": "predict"} @exact()
+				annotations: {"linkerd.io/inject": "enabled"} @exact()
+			} @exact()
+			spec: containers: [{name: "ray-head", image: "ray"}]
+		}
+	}
+	workers: [
+		{
+			groupName: "cpu"
+			replicas:  1
+			minReplicas: 0
+			maxReplicas: 4
+			template: {
+				metadata: {
+					labels: {"app.oam.dev/component": "predict"} @exact()
+					annotations: {"linkerd.io/inject": "enabled"} @exact()
+				} @exact()
+				spec: {containers: [{name: "ray-worker", image: "ray"}]} @exact()
+			}
+		},
+		{
+			groupName: "gpu"
+			replicas:  0
+			minReplicas: 0
+			maxReplicas: 2
+			template: {
+				metadata: {
+					labels: {"app.oam.dev/component": "predict"} @exact()
+					annotations: {"linkerd.io/inject": "enabled"} @exact()
+				} @exact()
+				spec: {containers: [{name: "ray-worker", image: "ray"}], nodeSelector: gpu: "true"} @exact()
+			}
+		},
+	]
+}
+
+_meshRay: {
+	definition: "linkerd/v1alpha1/mesh"
+	context: {name: "predict", namespace: "ml"}
+	parameter: {}
+}
+
+// KubeVela applies a custom resource as a JSON merge patch, so workerGroupSpecs replaces the live list: the patch
+// must come out as every group, each keeping its own settings, never one group or a group per index.
+"a RayCluster meshes its head and every worker group, each group keeping its own settings": test.#TraitRender & _meshRay & {
+	workload: {apiVersion: "ray.io/v1", kind: "RayCluster", metadata: name: "predict", spec: _rayCluster}
+	expect: output: spec: {
+		headGroupSpec:    _meshedRay.head
+		workerGroupSpecs: _meshedRay.workers
+		template?:        _|_
+	}
+}
+
+"a RayJob's cluster is under rayClusterSpec, and its submitter Job is left alone": test.#TraitRender & _meshRay & {
+	workload: {apiVersion: "ray.io/v1", kind: "RayJob", metadata: name: "predict", spec: {entrypoint: "python train.py", rayClusterSpec: _rayCluster}}
+	expect: output: spec: {
+		entrypoint: "python train.py"
+		rayClusterSpec: {
+			headGroupSpec:    _meshedRay.head
+			workerGroupSpecs: _meshedRay.workers
+		}
+		submitterPodTemplate?: _|_
+		template?:             _|_
+	}
+}
+
+"a RayService's cluster is under rayClusterConfig": test.#TraitRender & _meshRay & {
+	workload: {apiVersion: "ray.io/v1", kind: "RayService", metadata: name: "predict", spec: {serveConfigV2: "applications: []", rayClusterConfig: _rayCluster}}
+	expect: output: spec: {
+		serveConfigV2: "applications: []"
+		rayClusterConfig: {
+			headGroupSpec:    _meshedRay.head
+			workerGroupSpecs: _meshedRay.workers
+		}
+		template?: _|_
+	}
+}
+
+"a Ray cluster with no worker groups meshes its head and makes none": test.#TraitRender & _meshRay & {
+	parameter: opaquePorts: [6379]
+	workload: {apiVersion: "ray.io/v1", kind: "RayCluster", metadata: name: "predict", spec: headGroupSpec: _rayCluster.headGroupSpec}
+	expect: output: spec: {
+		headGroupSpec: template: metadata: annotations: {"linkerd.io/inject": "enabled", "config.linkerd.io/opaque-ports": "6379"} @exact()
+		workerGroupSpecs?: _|_
+	}
+}
