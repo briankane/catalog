@@ -10,10 +10,16 @@ or `RayService`, fits too, as long as its pods carry the component's label or th
 `podTargetLabels` copies pod labels onto every series scraped, with each `.` and `/` turned into `_`, so `ray.io/cluster`
 becomes `ray_io_cluster`, the label KubeRay's Grafana dashboards filter on.
 
-For an endpoint behind auth, `bearerToken` or `basicAuth` names a Secret in the component's namespace and its keys. The
-PodMonitor carries only that name and those keys, never the credential, and Prometheus reads the Secret itself.
+A pod serving metrics on more than one port takes the rest in `additionalEndpoints`, all on the same PodMonitor. Each
+takes the trait's path, interval, timeout, scheme and credentials unless it sets its own, and `pods` keeps one to the
+pods that also carry those labels, such as a Ray head's autoscaler and dashboard ports, which no worker serves.
+`podTargetLabels` on the trait labels every endpoint's series; on an endpoint, it adds labels to that endpoint's only.
 
-Its status names each Prometheus that took the PodMonitor, and turns unhealthy with the reason when one refuses it.
+For an endpoint behind auth, `bearerToken` or `basicAuth` names a Secret in the component's namespace and its keys. The
+PodMonitor carries only that name and those keys, never the credential, and Prometheus reads the Secret itself. An
+additional endpoint naming either uses its own in place of the trait's.
+
+Its status names the ports scraped, the pods each is kept to, and each Prometheus that took the PodMonitor, and turns unhealthy with the reason when one refuses it.
 
 ## Examples
 
@@ -65,4 +71,37 @@ spec:
             bearerToken:
               secret: ray-token
               key: auth_token
+```
+
+The same Ray cluster with its head's autoscaler and dashboard metrics too, on the `as-metrics` and `dash-metrics`
+ports only the head serves, the node counts on KubeRay's Grafana dashboards among them:
+
+```yaml
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: ray-lab
+  namespace: ml-team
+spec:
+  components:
+    - name: lab
+      type: kuberay/v1alpha1/ray-cluster
+      properties:
+        authSecret: ray-token
+      traits:
+        - type: prometheus/v1alpha1/pod-monitor
+          properties:
+            port: metrics
+            podTargetLabels:
+              - ray.io/cluster
+            bearerToken:
+              secret: ray-token
+              key: auth_token
+            additionalEndpoints:
+              - port: as-metrics
+                pods:
+                  ray.io/node-type: head
+              - port: dash-metrics
+                pods:
+                  ray.io/node-type: head
 ```

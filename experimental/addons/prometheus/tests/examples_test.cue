@@ -149,6 +149,36 @@ _pod_monitorRayPage: yaml.Unmarshal(#"""
 	              key: auth_token
 	"""#)
 
+_pod_monitorRayHeadPage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: ray-lab
+	  namespace: ml-team
+	spec:
+	  components:
+	    - name: lab
+	      type: kuberay/v1alpha1/ray-cluster
+	      properties:
+	        authSecret: ray-token
+	      traits:
+	        - type: prometheus/v1alpha1/pod-monitor
+	          properties:
+	            port: metrics
+	            podTargetLabels:
+	              - ray.io/cluster
+	            bearerToken:
+	              secret: ray-token
+	              key: auth_token
+	            additionalEndpoints:
+	              - port: as-metrics
+	                pods:
+	                  ray.io/node-type: head
+	              - port: dash-metrics
+	                pods:
+	                  ray.io/node-type: head
+	"""#)
+
 _scrape_configPage: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
@@ -243,6 +273,23 @@ _trait: {
 		selector: matchLabels: {"app.oam.dev/component": "lab"} @exact()
 		podTargetLabels: ["ray.io/cluster"] @exact()
 		podMetricsEndpoints: [{port: "metrics", authorization: {type: "Bearer", credentials: {name: "ray-token", key: "auth_token"} @exact()}}]
+	}
+}
+
+"the pod-monitor page's Ray head is scraped on its own ports too, with the cluster's token": test.#TraitRender & _trait & {
+	_page: _pod_monitorRayHeadPage
+	expect: outputs: monitor: spec: {
+		selector: matchLabels: {"app.oam.dev/component": "lab"} @exact()
+		podTargetLabels: ["ray.io/cluster"] @exact()
+		podMetricsEndpoints: [{port: "metrics", relabelings?: _|_}, {
+			port: "as-metrics"
+			authorization: credentials: {name: "ray-token", key: "auth_token"} @exact()
+			relabelings: [{action: "keep", sourceLabels: ["__meta_kubernetes_pod_label_ray_io_node_type", "__meta_kubernetes_pod_labelpresent_ray_io_node_type"], regex: "(head);true"}] @exact()
+		}, {
+			port: "dash-metrics"
+			authorization: credentials: {name: "ray-token", key: "auth_token"} @exact()
+			relabelings: [{action: "keep", regex: "(head);true"}] @exact()
+		}] @exact()
 	}
 }
 
