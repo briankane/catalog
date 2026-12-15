@@ -8,15 +8,17 @@ _crateDefs: properties: objects: [{
 	kind: "Application"
 	metadata: name: "crate-trust-manager"
 	spec: components: [{
-		properties: objects: [{
-			kind: "ComponentDefinition"
-			metadata: name: "trust-manager-v1alpha1-bundle"
-			spec: {crate: "trust-manager", apiVersion: "v1alpha1"}
-		}, {
-			kind: "TraitDefinition"
-			metadata: name: "trust-manager-v1alpha1-trust"
-			spec: {crate: "trust-manager", apiVersion: "v1alpha1"}
-		}] @exact()
+		properties: {
+			objects: [{
+				kind: "ComponentDefinition"
+				metadata: name: "trust-manager-v1alpha1-bundle"
+				spec: {crate: "trust-manager", apiVersion: "v1alpha1"}
+			}, {
+				kind: "TraitDefinition"
+				metadata: name: "trust-manager-v1alpha1-trust"
+				spec: {crate: "trust-manager", apiVersion: "v1alpha1"}
+			}] @exact()
+		}
 	}]
 }]
 
@@ -33,8 +35,12 @@ _crateDefs: properties: objects: [{
 					app: {
 						trust: {namespace: "cert-manager"} @exact()
 						// Helm's own certificate changes on every render: cert-manager issues it instead.
-						webhook: tls: helmCert: {enabled: false} @exact()
-						metrics: service: servicemonitor: {enabled: false} @exact()
+						webhook: tls: {
+							helmCert: {enabled: false} @exact()
+						}
+						metrics: service: {
+							servicemonitor: {enabled: false} @exact()
+						}
 					}
 					defaultPackage: {enabled: true} @exact()
 					secretTargets: {enabled: false} @exact()
@@ -51,7 +57,9 @@ _crateDefs: properties: objects: [{
 			}
 		}
 		components: "crate-trust-manager": _crateDefs
-		application: spec: policies: [{type: "topology", name: "trust-manager-clusters", properties: {clusterLabelSelector: {}} @exact()}] @contains()
+		application: spec: {
+			policies: [{type: "topology", name: "trust-manager-clusters", properties: {clusterLabelSelector: {}} @exact()}] @contains()
+		}
 		plan: {
 			scenarios: "trust-manager-chart": true
 			dependencies: [{name: "cert-manager", version: ">=3.0.0"}] @contains()
@@ -61,7 +69,9 @@ _crateDefs: properties: objects: [{
 
 "the owners check reads the one CRD by name": test.#AddonRender & {
 	addon: ".."
-	expect: application: spec: workflow: steps: [{name: "install-owners", properties: crdNames: ["bundles.trust.cert-manager.io"]}] @contains()
+	expect: application: spec: workflow: {
+		steps: [{name: "install-owners", properties: crdNames: ["bundles.trust.cert-manager.io"]}] @contains()
+	}
 }
 
 "chartInstall false ships the definitions alone, needing no cert-manager": test.#AddonRender & {
@@ -83,20 +93,24 @@ _crateDefs: properties: objects: [{
 	expect: {
 		components: "trust-manager": {
 			type: "k8s-objects"
-			properties: objects: [{
-				kind: "HelmRepository"
-				spec: url: _repo
-			}, {
-				kind: "HelmRelease"
-				metadata: name: "trust-manager"
-				spec: {
-					targetNamespace: "cert-manager"
-					chart: spec: {chart: "trust-manager", version: "v0.26.0"}
-					values: app: trust: namespace: "cert-manager"
-				}
-			}] @exact()
+			properties: {
+				objects: [{
+					kind: "HelmRepository"
+					spec: url: _repo
+				}, {
+					kind: "HelmRelease"
+					metadata: name: "trust-manager"
+					spec: {
+						targetNamespace: "cert-manager"
+						chart: spec: {chart: "trust-manager", version: "v0.26.0"}
+						values: app: trust: namespace: "cert-manager"
+					}
+				}] @exact()
+			}
 		}
-		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
+		plan: {
+			dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
+		}
 	}
 }
 
@@ -104,21 +118,25 @@ _crateDefs: properties: objects: [{
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: "trust-manager": properties: objects: [{
-			kind: "Application"
-			metadata: name: "trust-manager"
-			spec: {
-				source: {repoURL: _repo, chart: "trust-manager", targetRevision: "v0.26.0", helm: values: =~"helmCert:\\n\\s+enabled: false"}
-				destination: namespace: "cert-manager"
-				ignoreDifferences: [{
-					group: "admissionregistration.k8s.io"
-					kind:  "ValidatingWebhookConfiguration"
-					name:  "trust-manager"
-					jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
-				}] @exact()
-			}
-		}] @exact()
-		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		components: "trust-manager": properties: {
+			objects: [{
+				kind: "Application"
+				metadata: name: "trust-manager"
+				spec: {
+					source: {repoURL: _repo, chart: "trust-manager", targetRevision: "v0.26.0", helm: values: =~"helmCert:\\n\\s+enabled: false"}
+					destination: namespace: "cert-manager"
+					ignoreDifferences: [{
+						group: "admissionregistration.k8s.io"
+						kind:  "ValidatingWebhookConfiguration"
+						name:  "trust-manager"
+						jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+					}] @exact()
+				}
+			}] @exact()
+		}
+		plan: {
+			dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
+		}
 	}
 }
 
@@ -131,13 +149,13 @@ _crateDefs: properties: objects: [{
 "refuses a chart older than v0.26.0, whose public roots still hold the compromised eMudhra CAs": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "v0.25.0"
-	expect: error: =~"version v0\\.25\\.0 is older than v0\\.26\\.0"
+	expect: error:      =~"version v0\\.25\\.0 is older than v0\\.26\\.0"
 }
 
 "refuses a range spanning minors on 0.x": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "^v0.26.0 || ^v0.27.0"
-	expect: error: =~"version"
+	expect: error:      =~"version"
 }
 
 "namespace moves the release": test.#AddonRender & {
@@ -158,7 +176,7 @@ _crateDefs: properties: objects: [{
 "refuses a trustNamespace Kubernetes can't take": test.#AddonRender & {
 	addon: ".."
 	parameter: trustNamespace: "Trust_NS"
-	expect: error: =~"Trust_NS"
+	expect: error:             =~"Trust_NS"
 }
 
 "defaultCAs false leaves the public roots package out": test.#AddonRender & {
@@ -170,7 +188,9 @@ _crateDefs: properties: objects: [{
 "secretTargets lets Bundles write the named Secrets": test.#AddonRender & {
 	addon: ".."
 	parameter: secretTargets: ["org-roots", "partner-roots"]
-	expect: components: "trust-manager": properties: values: secretTargets: {enabled: true, authorizedSecrets: ["org-roots", "partner-roots"]} @exact()
+	expect: components: "trust-manager": properties: values: {
+		secretTargets: {enabled: true, authorizedSecrets: ["org-roots", "partner-roots"]} @exact()
+	}
 }
 
 "refuses a secretTargets name Kubernetes can't take": test.#AddonRender & {
@@ -191,7 +211,7 @@ _crateDefs: properties: objects: [{
 "refuses highAvailability with one replica": test.#AddonRender & {
 	addon: ".."
 	parameter: highAvailability: true
-	expect: error: =~"highAvailability needs replicas of 2 or more"
+	expect: error:               =~"highAvailability needs replicas of 2 or more"
 }
 
 "monitoring adds the ServiceMonitor": test.#AddonRender & {
@@ -209,7 +229,9 @@ _crateDefs: properties: objects: [{
 "resources reach the controller": test.#AddonRender & {
 	addon: ".."
 	parameter: resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: memory: "256Mi"}
-	expect: components: "trust-manager": properties: values: resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: {memory: "256Mi"} @exact()} @exact()
+	expect: components: "trust-manager": properties: values: {
+		resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: {memory: "256Mi"} @exact()} @exact()
+	}
 }
 
 "refuses a memory the API server can't read": test.#AddonRender & {
@@ -267,7 +289,9 @@ _crateDefs: properties: objects: [{
 "named clusters replace every cluster": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["local", "spoke"]
-	expect: application: spec: policies: [{type: "topology", name: "trust-manager-clusters", properties: {clusters: ["local", "spoke"], clusterLabelSelector?: _|_}}] @contains()
+	expect: application: spec: {
+		policies: [{type: "topology", name: "trust-manager-clusters", properties: {clusters: ["local", "spoke"], clusterLabelSelector?: _|_}}] @contains()
+	}
 }
 
 "refused below Kubernetes 1.33, KubeVela 1.12's own floor": test.#AddonRender & {

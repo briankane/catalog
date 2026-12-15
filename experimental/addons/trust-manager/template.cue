@@ -29,7 +29,7 @@ _install: {
 		app: {
 			trust: namespace: *parameter.trustNamespace | _
 			// A certificate Helm makes is new on every render, which Argo CD never settles and every upgrade rotates.
-			webhook: tls: helmCert: enabled: *false | _
+			webhook: tls: helmCert: enabled:           *false | _
 			metrics: service: servicemonitor: enabled: *parameter.monitoring | _
 		}
 		defaultPackage: enabled: *parameter.defaultCAs | _

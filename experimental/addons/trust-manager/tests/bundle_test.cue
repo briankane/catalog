@@ -29,22 +29,28 @@ _bundle: {
 		configMaps: [{name: "org-roots-pem", key: "roots.pem"}, {selector: matchLabels: "trust.example.com/root": "true", includeAllKeys: true}]
 		secrets: [{name: "org-ca", key: "ca.crt"}]
 	}
-	expect: output: spec: sources: [
-		{useDefaultCAs: true},
-		{configMap: {name: "org-roots-pem", key: "roots.pem"} @exact()},
-		{configMap: {selector: {matchLabels: "trust.example.com/root": "true"} @exact(), includeAllKeys: true} @exact()},
-		{secret: {name: "org-ca", key: "ca.crt"} @exact()},
-	] @exact()
+	expect: output: spec: {
+		sources: [
+			{useDefaultCAs: true},
+			{configMap: {name: "org-roots-pem", key: "roots.pem"} @exact()},
+			{configMap: {selector: {matchLabels: "trust.example.com/root": "true"} @exact(), includeAllKeys: true} @exact()},
+			{secret: {name: "org-ca", key: "ca.crt"} @exact()},
+		] @exact()
+	}
 }
 
 "a Secret source alone, without the public roots": test.#ComponentRender & _bundle & {
 	parameter: secrets: [{name: "org-ca", key: "tls.crt"}]
-	expect: output: spec: sources: [{secret: {name: "org-ca", key: "tls.crt"}}] @exact()
+	expect: output: spec: {
+		sources: [{secret: {name: "org-ca", key: "tls.crt"}}] @exact()
+	}
 }
 
 "a selector by expression": test.#ComponentRender & _bundle & {
 	parameter: secrets: [{selector: matchExpressions: [{key: "trust.example.com/root", operator: "Exists"}], key: "ca.crt"}]
-	expect: output: spec: sources: [{secret: {selector: matchExpressions: [{key: "trust.example.com/root", operator: "Exists"}], key: "ca.crt"}}] @exact()
+	expect: output: spec: {
+		sources: [{secret: {selector: matchExpressions: [{key: "trust.example.com/root", operator: "Exists"}], key: "ca.crt"}}] @exact()
+	}
 }
 
 "key names the entry the bundle is written under": test.#ComponentRender & _bundle & {
@@ -62,26 +68,32 @@ _bundle: {
 
 "namespaces narrows the namespaces it's written to": test.#ComponentRender & _bundle & {
 	parameter: {defaultCAs: true, namespaces: matchLabels: trust: "org"}
-	expect: output: spec: target: namespaceSelector: {matchLabels: trust: "org"} @exact()
+	expect: output: spec: target: {
+		namespaceSelector: {matchLabels: trust: "org"} @exact()
+	}
 }
 
 "JKS and PKCS#12 copies beside the PEM, with no password of ours": test.#ComponentRender & _bundle & {
 	parameter: {defaultCAs: true, jks: {}, pkcs12: {key: "truststore.p12"}}
-	expect: output: spec: target: additionalFormats: {
-		jks: {key: "bundle.jks"} @exact()
-		pkcs12: {key: "truststore.p12"} @exact()
-	} @exact()
+	expect: output: spec: target: {
+		additionalFormats: {
+			jks: {key: "bundle.jks"} @exact()
+			pkcs12: {key: "truststore.p12"} @exact()
+		} @exact()
+	}
 }
 
 "labels and annotations go on what it writes": test.#ComponentRender & _bundle & {
 	parameter: {defaultCAs: true, labels: team: "platform", annotations: "example.com/owner": "platform"}
-	expect: output: spec: target: configMap: {
-		key: "trust-bundle.pem"
-		metadata: {
-			labels: {team: "platform"} @exact()
-			annotations: {"example.com/owner": "platform"} @exact()
+	expect: output: spec: target: {
+		configMap: {
+			key: "trust-bundle.pem"
+			metadata: {
+				labels: {team: "platform"} @exact()
+				annotations: {"example.com/owner": "platform"} @exact()
+			} @exact()
 		} @exact()
-	} @exact()
+	}
 }
 
 "refuses a Bundle with no source": test.#ComponentRender & _bundle & {
@@ -117,6 +129,11 @@ _bundle: {
 "refuses a JKS or PKCS#12 key the PEM already uses": test.#ComponentRender & _bundle & {
 	parameter: {defaultCAs: true, jks: key: "trust-bundle.pem"}
 	expect: error: =~"jks.key trust-bundle.pem is the key the PEM bundle is written under: give it another"
+}
+
+"refuses a PKCS#12 key the PEM already uses": test.#ComponentRender & _bundle & {
+	parameter: {defaultCAs: true, pkcs12: key: "trust-bundle.pem"}
+	expect: error: =~"pkcs12.key trust-bundle.pem is the key the PEM bundle is written under: give it another"
 }
 
 "refuses the same key for JKS and PKCS#12": test.#ComponentRender & _bundle & {
