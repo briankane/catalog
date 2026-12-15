@@ -1,0 +1,13 @@
+name: falco
+version: 1.0.0
+description: Falco watches every container's system calls on each node and raises an alert when one breaks a rule, and this addon runs it through the Falco Operator with Falcosidekick, plus definitions for your own rules and exceptions and a workflow step that holds a promotion while an app is setting off alerts.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/falco/icon/color/falco-icon-color.svg
+url: https://github.com/falcosecurity/falco-operator
+
+tags:
+  - Graduated
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
