@@ -159,6 +159,21 @@ _dns: {
 	expect: error: _
 }
 
+"a CIDR that isn't one is refused": test.#ComponentRender & _cp & {
+	parameter: {allNamespaces: true, egress: [{to: cidrs: ["300.0.0.0/8"]}]}
+	expect: error: =~"300\\.0\\.0\\.0/8"
+}
+
+"a port out of range is refused": test.#ComponentRender & _cp & {
+	parameter: {allNamespaces: true, ingress: [{from: entities: ["world"], ports: [{port: 0}]}]}
+	expect: error: =~"parameter\\.ingress\\.0\\.ports\\.0\\.port"
+}
+
+"an entity Cilium doesn't know is refused": test.#ComponentRender & _cp & {
+	parameter: {allNamespaces: true, ingress: [{from: entities: ["everyone"]}]}
+	expect: error: =~"parameter\\.ingress\\.0\\.from\\.entities"
+}
+
 // Health.
 
 _cpStatus: _cp & {
