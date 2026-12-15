@@ -219,8 +219,9 @@ _install: {
 					alertmanager: {
 						hostport: *parameter.alerts.alertmanagerURL | _
 						// Alertmanager 0.27 dropped the v1 API the chart posts to by default.
-						endpoint:    *"/api/v2/alerts" | _
-						extralabels: *_appLabels | _
+						endpoint: *"/api/v2/alerts" | _
+						// Every output field is a label already, vela_app and vela_component among them. Alertmanager's
+						// extralabels are fixed name:value pairs, and naming a field there blanks it.
 						if parameter.alerts.minPriority != _|_ {minimumpriority: *parameter.alerts.minPriority | _}
 					}
 				}

@@ -355,7 +355,7 @@ _obj: {
 			existingSecret: "falcosidekick-outputs"
 			prometheus: extralabels: "vela_app,vela_component"
 			// Alertmanager 0.27 dropped the v1 API the chart posts to by default.
-			alertmanager: {hostport: "http://prometheus-alertmanager.monitoring:9093", endpoint: "/api/v2/alerts", minimumpriority: "warning", extralabels: "vela_app,vela_component"} @exact()
+			alertmanager: {hostport: "http://prometheus-alertmanager.monitoring:9093", endpoint: "/api/v2/alerts", minimumpriority: "warning"} @exact()
 			loki: {hostport: "http://loki.o11y-system:3100", minimumpriority: "warning", extralabels: "vela_app,vela_component"} @exact()
 		} @exact()
 	}
