@@ -14,7 +14,7 @@ vela addon upgrade backstage --version 2.0.0
 | 1.2.0 | 2.0.0 |
 | --- | --- |
 | Backstage as a webservice in `vela-system`, from the `oamdev/backstage` demo image | Backstage from the project's chart in the `backstage` namespace, on upstream's stock image. KubeVela removes the old Deployment and Service from `vela-system` |
-| The connector `backstage-plugin-vela` in `vela-system` | The same component, updated in place: a newer image that also serves catalog YAML, the same ServiceAccount and binding |
+| The connector `backstage-plugin-vela` in `vela-system`, from `oamdev/backstage-plugin-kubevela` | The same component, updated in place: a newer image, `ghcr.io/kubevela/backstage-connector`, that also serves catalog YAML, the same ServiceAccount and binding. With `imageRegistry`, mirror the new image |
 | The `backstage` and `backstage-location` traits | The same names and fields, updated in place, so Applications using them keep working |
 
 Nothing is lost: 1.2.0 kept its catalog in memory, and 2.0.0 fills its own from the same Applications within a couple

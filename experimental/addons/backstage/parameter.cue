@@ -427,7 +427,7 @@ parameter: {
 	// +ui:section=Pods
 	// +ui:label=Priority Class Name
 	priorityClassName?: string
-	// +usage=Registry to pull Backstage's and the connector's images from instead of their own, such as a mirror. Each image keeps its path under it, backstage/backstage and oamdev/backstage-plugin-kubevela
+	// +usage=Registry to pull Backstage's and the connector's images from instead of their own, such as a mirror. Each image keeps its path under it, backstage/backstage and kubevela/backstage-connector
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Image Registry
@@ -438,11 +438,11 @@ parameter: {
 	// +ui:section=Pods
 	// +ui:label=Image Pull Secrets
 	imagePullSecrets?: [...string]
-	// +usage=The connector's image. Default: the release that serves catalog YAML
+	// +usage=The connector's image, built from the addon's connector/ directory
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Connector Image
-	connectorImage: *"oamdev/backstage-plugin-kubevela:v0.4.0" | string
+	connectorImage: *"ghcr.io/kubevela/backstage-connector:v0.4.0" | string
 	// +usage=Ignored since 2.0.0: Backstage and the connector run on the hub, where the Applications are
 	// +ui:hidden
 	clusters?: [...string]

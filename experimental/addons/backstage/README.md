@@ -32,8 +32,28 @@ leaves the `backstage` namespace and the credentials Secret, and deletes a Cloud
 
 See [docs/index.md](docs/index.md) for the guide, and [docs/upgrading.md](docs/upgrading.md) for the move from 1.2.0.
 
+## The connector
+
+`connector/` holds the connector's source, its own Go module, and its Dockerfile. It started in
+[kubevela-contrib/backstage-plugin-kubevela](https://github.com/kubevela-contrib/backstage-plugin-kubevela) and lives
+here so the addon and the connector version together. The addon loader reads only the files it knows, so `vela addon
+enable` passes over the Go source.
+
+The `Backstage connector image` workflow tests it and builds `ghcr.io/kubevela/backstage-connector`; a maintainer
+publishes a version by pushing its tag:
+
+```shell
+git tag backstage-connector-v0.4.0
+git push upstream backstage-connector-v0.4.0
+```
+
+The `connectorImage` default is `ghcr.io/kubevela/backstage-connector:v0.4.0`, so that tag has to be pushed before the
+addon is published. For a new version, point the default in `parameter.cue` at it and bump the addon's version in
+`metadata.yaml`. See [connector/README.md](connector/README.md) for what it serves and its flags.
+
 ## Tests
 
 ```shell
 vela def test experimental/addons/backstage
+(cd experimental/addons/backstage/connector && go test ./...)
 ```
