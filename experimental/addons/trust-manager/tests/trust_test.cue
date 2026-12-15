@@ -74,7 +74,9 @@ _mount: {name: "trust-bundle", mountPath: "/etc/trust-bundle", readOnly: true}
 
 "from secret mounts a Secret target": test.#TraitRender & _deploy & {
 	parameter: {bundle: "org-roots", from: "secret"}
-	expect: output: spec: template: spec: volumes: [{name: "trust-bundle", secret: {secretName: "org-roots"} @exact(), configMap?: _|_}] @contains()
+	expect: output: spec: template: spec: {
+		volumes: [{name: "trust-bundle", secret: {secretName: "org-roots"} @exact(), configMap?: _|_}] @contains()
+	}
 }
 
 "a Job takes it too": test.#TraitRender & _base & {
@@ -95,7 +97,7 @@ _mount: {name: "trust-bundle", mountPath: "/etc/trust-bundle", readOnly: true}
 
 "refuses a bundle name Kubernetes can't take": test.#TraitRender & _deploy & {
 	parameter: bundle: "Org Roots"
-	expect: error: =~"Org Roots"
+	expect: error:     =~"Org Roots"
 }
 
 "refuses an env name a shell can't hold": test.#TraitRender & _deploy & {
