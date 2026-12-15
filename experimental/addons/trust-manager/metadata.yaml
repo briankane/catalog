@@ -1,0 +1,13 @@
+name: trust-manager
+version: 1.0.0
+description: trust-manager from the cert-manager project, which distributes CA certificates to every namespace as a ConfigMap your apps can trust, with a component for a trust bundle and a trait that mounts it.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/cert-manager/icon/color/cert-manager-icon-color.svg
+url: https://cert-manager.io/docs/trust/trust-manager
+
+tags:
+  - Graduated
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
