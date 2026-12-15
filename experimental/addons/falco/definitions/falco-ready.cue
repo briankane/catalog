@@ -35,8 +35,9 @@ template: {
 		let At = [if len(_clusters) > 1 || cl != "local" {" on cluster \(cl)"}, ""][0]
 		let Name = "Falco \(parameter.namespace)/falco\(At)"
 		let Live = [if reads[cl].$returns != _|_ if reads[cl].$returns.err == _|_ {reads[cl].$returns.value}, {}][0]
-		let Current = (*Live.status.observedGeneration | -1) == (*Live.metadata.generation | 0) || Live.metadata.generation == _|_
 		let Available = [for c in *Live.status.conditions | [] if c.type == "Available" {c}, {status: "Unknown"}][0]
+		// The operator records the generation on each condition, not on the status.
+		let Current = (*Available.observedGeneration | -1) == (*Live.metadata.generation | 0) || Live.metadata.generation == _|_
 		if Live.status == _|_ || !Current || Available.status != "True" {[
 			if Live.status == _|_ || Available.reason == _|_ {"Waiting for the Falco Operator to report on \(Name)"},
 			if !Current {"Waiting for the Falco Operator to take up the latest change to \(Name)"},
