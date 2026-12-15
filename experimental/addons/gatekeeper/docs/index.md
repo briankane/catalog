@@ -213,9 +213,13 @@ every installer:
   kubectl delete crd -l gatekeeper.sh/system=yes
   ```
 
-- Templates and constraints that Applications or you made yourself, with the CRDs Gatekeeper made for them. A CEL
+- Templates and constraints you wrote yourself, with kubectl or Helm, and the CRDs Gatekeeper made for them. A CEL
   template left behind keeps refusing writes through its ValidatingAdmissionPolicy with no Gatekeeper running, so
-  delete those Applications first.
+  delete those templates too:
+
+  ```shell
+  kubectl delete constrainttemplates --all
+  ```
 
 - The namespace. Once nothing else of yours is in it, on each cluster the addon ran on:
 
