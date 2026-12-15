@@ -129,13 +129,18 @@ spec:
         - type: trust-manager/v1alpha1/trust
           properties:
             bundle: org-roots
+            env:
+              - SSL_CERT_FILE
+              - CURL_CA_BUNDLE
 ```
 
 Label the namespace with `kubectl label namespace shop trust=org`, and the ConfigMap `org-roots` appears there.
 
-`SSL_CERT_FILE` replaces the trust store of Go and OpenSSL-based clients (curl, Python, Ruby), so a Bundle for apps that
-also reach the internet needs `defaultCAs: true`, as above. Node adds to its own with `NODE_EXTRA_CA_CERTS`, and the
-trait's `env` sets whichever variables your stack reads. Because the whole directory is mounted, not one file over the
+`SSL_CERT_FILE` replaces the trust store of Go, and of OpenSSL in its default setup (Python's `ssl`, Ruby), so a Bundle
+for apps that also reach the internet needs `defaultCAs: true`, as above. Not every client reads it: curl built with a
+CA file of its own, as most images ship it, reads `CURL_CA_BUNDLE` instead, which is why the example sets both; Node
+adds to its own with `NODE_EXTRA_CA_CERTS`, and Python's requests reads `REQUESTS_CA_BUNDLE`. The trait's `env` sets
+whichever your stack reads. Because the whole directory is mounted, not one file over the
 image's own, a changed bundle reaches running pods within a minute or so; an app that reads its trust store only at
 start needs a restart, which the [reloader addon](/addons/catalog/reloader/guide)'s trait can do on a change to the
 ConfigMap.
@@ -144,10 +149,11 @@ For Java, ask the Bundle for a JKS copy with `jks: {}` and point the JVM at it i
 as `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=/etc/trust-bundle/bundle.jks`. Its password is trust-manager's
 default, `changeit`: a trust store holds public certificates only.
 
-A Bundle is cluster scoped, and its ConfigMap takes its name in every namespace it targets, taking over a ConfigMap
-of that name if one is there. Give bundles names of their own, such as `org-roots`, never a name an app might use for
-its own configuration, and keep the `bundle` component to platform teams, through definition restrictions or a
-policy.
+A Bundle is cluster scoped, and its ConfigMap takes its name in every namespace it targets. If a ConfigMap of that name
+is already there, trust-manager takes it over: it adds the bundle beside the keys already in it and makes the Bundle
+its owner, so **deleting the Bundle later deletes that ConfigMap, the app's own keys with it**. Give bundles names of
+their own, such as `org-roots`, never a name an app might use for its own configuration, and keep the `bundle`
+component to platform teams, through definition restrictions or a policy.
 
 ## Fleets
 

@@ -2,6 +2,8 @@ package main
 
 import "strings"
 
+let SecretTargets = *parameter.secretTargets | []
+
 _install: {
 	// The CRD the chart installs, for the owners check to read by name.
 	crdNames: ["bundles.trust.cert-manager.io"]
@@ -34,8 +36,8 @@ _install: {
 		}
 		defaultPackage: enabled: *parameter.defaultCAs | _
 		secretTargets: {
-			enabled: *(len(parameter.secretTargets) > 0) | _
-			if len(parameter.secretTargets) > 0 {authorizedSecrets: *parameter.secretTargets | _}
+			enabled: *(len(SecretTargets) > 0) | _
+			if len(SecretTargets) > 0 {authorizedSecrets: *SecretTargets | _}
 		}
 		replicaCount: *parameter.replicas | _
 		podDisruptionBudget: enabled: *parameter.highAvailability | _

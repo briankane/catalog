@@ -92,7 +92,7 @@ template: {
 		// +ui:label=Mount Path
 		// +ui:placeholder=/etc/trust-bundle
 		mountPath: *"/etc/trust-bundle" | =~"^/"
-		// +usage=Variables set to the bundle file. SSL_CERT_FILE replaces the trust store of Go and OpenSSL clients, so the Bundle needs the public roots too if the app reaches the internet; NODE_EXTRA_CA_CERTS adds to Node's; REQUESTS_CA_BUNDLE is Python requests', CURL_CA_BUNDLE curl's, GIT_SSL_CAINFO git's. Empty sets none
+		// +usage=Variables set to the bundle file. SSL_CERT_FILE replaces the trust store of Go, and of OpenSSL in its default setup (Python's ssl, Ruby), so the Bundle needs the public roots too if the app reaches the internet; NODE_EXTRA_CA_CERTS adds to Node's; REQUESTS_CA_BUNDLE is Python requests', CURL_CA_BUNDLE curl's (curl builds that name a CA file of their own ignore SSL_CERT_FILE), GIT_SSL_CAINFO git's. Empty sets none
 		// +ui:label=Environment Variables
 		env: *["SSL_CERT_FILE"] | [...("SSL_CERT_FILE" | "NODE_EXTRA_CA_CERTS" | "REQUESTS_CA_BUNDLE" | "CURL_CA_BUNDLE" | "GIT_SSL_CAINFO" | =~"^[A-Za-z_][A-Za-z0-9_]*$")]
 		// +usage=Containers that get it. Leave empty for every container

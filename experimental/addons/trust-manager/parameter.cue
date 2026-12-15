@@ -24,7 +24,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Secret Targets
 	// +ui:placeholder=org-roots
-	secretTargets: *[] | [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"]
+	secretTargets?: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"]
 	// +usage=trust-manager replicas. One leader syncs Bundles at a time; the others stand by
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
