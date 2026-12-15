@@ -8,7 +8,7 @@ _crateDefs: properties: objects: [{
 	spec: components: [{
 		properties: {
 			objects: [
-				for n in ["template", "constraint", "labels", "allow-repos", "privileged", "run-as-user"] {
+				for n in ["policy", "constraint", "labels", "allow-repos", "privileged", "run-as-user"] {
 					kind: "ComponentDefinition"
 					metadata: name: "gatekeeper-v1alpha1-\(n)"
 					spec: {crate: "gatekeeper", apiVersion: "v1alpha1"}
@@ -96,7 +96,7 @@ _exempt: {"kubernetes.io/metadata.name": ["kube-system", "vela-system"]}
 					mutatingWebhookMatchConditions:   _trackers
 					disableMutation: true
 					auditInterval:   60
-					image: {repository?: _|_, pullSecrets?: _|_}
+					image?: _|_
 					controllerManager: {
 						exemptNamespaces: ["kube-system", "vela-system"]
 						resources?:         _|_
