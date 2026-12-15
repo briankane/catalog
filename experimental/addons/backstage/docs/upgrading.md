@@ -1,15 +1,39 @@
 ---
-title: Upgrading from 1.2.0
+title: Upgrading
 ---
 
-2.0.0 replaces the experimental 1.2.0 in place: the same addon name, the same two traits, and every 1.2.0 parameter
+## From 2.0.0 to 2.1.0
+
+2.1.0 adds VelaUX as a catalog source and the Kubernetes tab across hubs. With the defaults nothing changes but the
+connector's image, `v0.5.0`, updated in place: the same component, the same Location, the same entities, each System
+and Component gaining `kubevela.io/health` (and the System `kubevela.io/workflow-phase`).
+
+```shell
+vela addon upgrade backstage --version 2.1.0
+```
+
+Switching to `catalog.source=velaux` afterwards keeps Backstage's Location, so nothing is orphaned by the switch
+itself. What the entities are called decides the rest:
+
+| Switching to `velaux` on | What Backstage does |
+| --- | --- |
+| A plain VelaUX | The same names: entities update in place. They gain the right link to VelaUX, where its name differs from the Application's |
+| A Global Portal | New names, `<hub>.<name>`: the old entities go and the hub's appear. Anything written by hand that refers to `component:shop/shop-frontend` needs `component:shop/eu.shop-frontend` |
+| Back to `connector` | The reverse, as cleanly |
+
+To go back to 2.0.0, set `catalog.source=connector` and drop the `catalog`, `kubernetesClusters` and
+`kubernetesLocalName` settings first: 2.0.0 doesn't know them.
+
+## From 1.2.0
+
+2.0.0, and so 2.1.0, replaces the experimental 1.2.0 in place: the same addon name, the same two traits, and every 1.2.0 parameter
 still accepted. Upgrade with the experimental registry added:
 
 ```shell
 vela addon upgrade backstage --version 2.0.0
 ```
 
-## What moves
+### What moves
 
 | 1.2.0 | 2.0.0 |
 | --- | --- |
@@ -25,7 +49,7 @@ titled with the component's name.
 1.2.0 listed the Applications in `vela-system` too, the addons' own among them; 2.0.0 leaves them out.
 `systemApplications=true` lists them again.
 
-## Parameters
+### Parameters
 
 | 1.2.0 parameter | In 2.0.0 |
 | --- | --- |
@@ -40,7 +64,7 @@ An upgrade with `namespace=vela-system` is refused: the chart's `backstage` Depl
 before KubeVela removes them, and Helm refuses objects it doesn't own. Upgrade with the default namespace first, then
 move it if you need to.
 
-## An image of your own
+### An image of your own
 
 An image built on the `backstage-plugin-kubevela` entity provider module keeps working: the connector still serves the
 JSON array at `/` that the module reads. The addon's catalog Location reads the same Applications as YAML too, so turn
