@@ -402,10 +402,13 @@ _cnpgEnv: [
 	{name: "POSTGRES_PASSWORD", valueFrom: secretKeyRef: {name: "backstage-db-app", key: "password"}},
 ]
 
+// ensureExists false: the database is there already, and checking means connecting to the postgres database, which
+// CloudNativePG's app user may not.
 _pgConfig: """
 	  database:
 	    client: pg
 	    pluginDivisionMode: schema
+	    ensureExists: false
 	    connection:
 	      host: ${POSTGRES_HOST}
 	      port: ${POSTGRES_PORT}
