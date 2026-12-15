@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"encoding/yaml"
 	"regexp"
 	"strings"
@@ -141,25 +144,33 @@ _appConfig: {
 _kubernetesRole: "backstage-kubernetes-read"
 _read: ["get", "list", "watch"]
 
+_configData: "app-config.kubevela.yaml": yaml.Marshal(_appConfig)
+
+_catalogData: {
+	"org.yaml": _orgYAML
+	if parameter.softwareTemplates {
+		"template.yaml":      (#TplLiteral & {in: _templateYAML}).out
+		"skeleton-app.yaml":  (#TplLiteral & {in: (#AppYAML & {#v: "values"}).out}).out
+		"skeleton-README.md": (#TplLiteral & {in: _skeletonReadme}).out
+	}
+}
+
+// The catalog files are mounted by subPath, which never sees a change, so the pods carry a checksum of both
+// ConfigMaps and roll when either changes.
+_checksum: hex.Encode(sha256.Sum256(json.Marshal([_configData, _catalogData])))
+
 _objects: [
 	{
 		apiVersion: "v1"
 		kind:       "ConfigMap"
 		metadata: {name: "backstage-kubevela-config", namespace: parameter.namespace}
-		data: "app-config.kubevela.yaml": yaml.Marshal(_appConfig)
+		data: _configData
 	},
 	{
 		apiVersion: "v1"
 		kind:       "ConfigMap"
 		metadata: {name: "backstage-kubevela-catalog", namespace: parameter.namespace}
-		data: {
-			"org.yaml": _orgYAML
-			if parameter.softwareTemplates {
-				"template.yaml":      (#TplLiteral & {in: _templateYAML}).out
-				"skeleton-app.yaml":  (#TplLiteral & {in: (#AppYAML & {#v: "values"}).out}).out
-				"skeleton-README.md": (#TplLiteral & {in: _skeletonReadme}).out
-			}
-		}
+		data: _catalogData
 	},
 	if parameter.kubernetes {
 		apiVersion: "rbac.authorization.k8s.io/v1"
@@ -258,7 +269,15 @@ _install: {
 			if parameter.appConfig != _|_ {appConfig: *parameter.appConfig | _}
 			extraEnvVars: *_env | _
 			extraVolumes: *[{name: "kubevela-catalog", configMap: {name: "backstage-kubevela-catalog", items: _catalogItems}}] | _
-			extraVolumeMounts: *[{name: "kubevela-catalog", mountPath: "/app/kubevela-catalog", readOnly: true}] | _
+			// A file each, by subPath: the scaffolder reads a path under a ConfigMap volume's ..data link as outside
+			// its parent and refuses the skeleton.
+			extraVolumeMounts: *[for i in _catalogItems {
+				name:      "kubevela-catalog"
+				mountPath: "/app/kubevela-catalog/\(i.path)"
+				subPath:   i.path
+				readOnly:  true
+			}] | _
+			podAnnotations: "checksum/kubevela-config": *_checksum | _
 			resources: *_resources | _
 			if parameter.highAvailability {pdb: {create: *true | _, minAvailable: *1 | _}}
 			if parameter.nodeSelector != _|_ {nodeSelector: *parameter.nodeSelector | _}

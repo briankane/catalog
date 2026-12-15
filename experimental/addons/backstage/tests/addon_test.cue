@@ -55,7 +55,16 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 							valueFrom: secretKeyRef: {name: "backstage-credentials", key: "GITHUB_TOKEN", optional: true}
 						}] @exact()
 						extraVolumes: [{name: "kubevela-catalog", configMap: name: "backstage-kubevela-catalog"}] @contains()
-						extraVolumeMounts: [{name: "kubevela-catalog", mountPath: "/app/kubevela-catalog", readOnly: true}] @exact()
+						// A file each, by subPath: the scaffolder refuses a skeleton under a ConfigMap volume's ..data
+						// link, which it reads as outside its parent.
+						extraVolumeMounts: [
+							{name: "kubevela-catalog", mountPath: "/app/kubevela-catalog/org.yaml", subPath: "org.yaml", readOnly: true},
+							{name: "kubevela-catalog", mountPath: "/app/kubevela-catalog/template.yaml", subPath: "template.yaml", readOnly: true},
+							{name: "kubevela-catalog", mountPath: "/app/kubevela-catalog/skeleton/app.yaml", subPath: "skeleton/app.yaml", readOnly: true},
+							{name: "kubevela-catalog", mountPath: "/app/kubevela-catalog/skeleton/README.md", subPath: "skeleton/README.md", readOnly: true},
+						] @exact()
+						// A file mounted by subPath never changes, so a change to either ConfigMap rolls the pods.
+						podAnnotations: "checksum/kubevela-config": =~"^[0-9a-f]{64}$"
 						resources: {requests: {cpu: "100m", memory: "512Mi"}, limits: memory: "1Gi"}
 						pdb?:               _|_
 						nodeSelector?:      _|_
@@ -255,7 +264,21 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 			{_catalogMap, data: {"org.yaml": =~"kind: Group", "template.yaml"?: _|_, "skeleton-app.yaml"?: _|_}},
 		] @contains()
 		backstage: extraVolumes: [{configMap: items: [{key: "org.yaml", path: "org.yaml"}] @exact()}] @exact()
+		backstage: extraVolumeMounts: [{subPath: "org.yaml"}] @exact()
 	}
+}
+
+// The default config's checksum: renew it with any change to the default config.
+_defaultChecksum: "5f8f06dcbd05cffcf058dba045c693be8707d157234257237831b7dff7c142d6"
+
+"a change to the addon's config changes the pods' checksum": test.#AddonRender & _base & {
+	parameter: allowedHosts: ["gitlab.example.com"]
+	expect: components: backstage: properties: values: backstage: podAnnotations: "checksum/kubevela-config": !=_defaultChecksum
+}
+
+"podAnnotations in values sit beside the checksum": test.#AddonRender & _base & {
+	parameter: values: backstage: podAnnotations: team: "platform"
+	expect: components: backstage: properties: values: backstage: podAnnotations: {team: "platform", "checksum/kubevela-config": _defaultChecksum}
 }
 
 "version takes a range within major 2": test.#AddonRender & _base & {
