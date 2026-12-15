@@ -86,8 +86,9 @@ _cpPage: yaml.Unmarshal(#"""
 	    - name: restricted-zone
 	      type: cilium/v1alpha1/cluster-policy
 	      properties:
-	        namespaceLabels:
-	          policy: restricted
+	        namespaces:
+	          labels:
+	            policy: restricted
 	        ingress:
 	          - from:
 	              namespaceLabels:
