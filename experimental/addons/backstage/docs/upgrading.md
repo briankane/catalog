@@ -22,6 +22,9 @@ of minutes. Its address moves with it: port-forward `svc/backstage` in the `back
 `gateway` or `ingress` (see [Exposing it](./index.md#exposing-it)). Components now appear as `<application>-<component>`,
 titled with the component's name.
 
+1.2.0 listed the Applications in `vela-system` too, the addons' own among them; 2.0.0 leaves them out.
+`systemApplications=true` lists them again.
+
 ## Parameters
 
 | 1.2.0 parameter | In 2.0.0 |
