@@ -85,7 +85,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 		components: "backstage-plugin-vela": {
 			type: "webservice"
 			properties: {
-				image:      "ghcr.io/kubevela/backstage-connector:v0.4.0"
+				image:      "ghcr.io/kubevela/backstage-connector:v0.5.0"
 				exposeType: "ClusterIP"
 				ports: [{port: 8080, protocol: "TCP", expose: true}] @exact()
 				args: ["--exclude-namespaces=vela-system"] @exact()
@@ -610,7 +610,7 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 	expect: {
 		components: backstage: properties: values: global: {imageRegistry: "mirror.example.com/hub", imagePullSecrets: ["mirror-creds"]}
 		components: "backstage-plugin-vela": properties: {
-			image: "mirror.example.com/hub/kubevela/backstage-connector:v0.4.0"
+			image: "mirror.example.com/hub/kubevela/backstage-connector:v0.5.0"
 			imagePullSecrets: ["mirror-creds"]
 		}
 	}
@@ -756,4 +756,70 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 "refuses a connectorImage that isn't a reference": test.#AddonRender & _base & {
 	parameter: connectorImage: "not an image"
 	expect: error: =~"connectorImage not an image is not an image reference"
+}
+
+// catalog.source velaux: the connector relays VelaUX's catalog with a service key.
+
+"catalog.source velaux: the connector relays VelaUX's catalog, reading only its key's Secret": test.#AddonRender & _base & {
+	parameter: catalog: {source: "velaux", velaux: url: "https://velaux-portal-server.vela-system.svc:8443"}
+	expect: components: "backstage-plugin-vela": {
+		properties: args: [
+			"--exclude-namespaces=vela-system",
+			"--source=velaux",
+			"--velaux-api=https://velaux-portal-server.vela-system.svc:8443",
+			"--velaux-key-secret=backstage-velaux-key",
+		] @exact()
+		traits: [{
+			type: "service-account"
+			properties: {
+				name:   "vela-app-read"
+				create: true
+				privileges: [{scope: "namespace", apiGroups: [""], resources: ["secrets"], resourceNames: ["backstage-velaux-key"], verbs: ["get"]}] @exact()
+			}
+		}, ...]
+	}
+}
+
+"catalog.source velaux keeps Backstage's Location, so nothing is orphaned by the switch": test.#AddonRender & _base & {
+	parameter: catalog: {source: "velaux", velaux: url: "https://velaux.example.com"}
+	expect: components: backstage: properties: values: extraDeploy: [(#cfg & {#line: "      target: http://backstage-plugin-vela.vela-system:8080/catalog-info.yaml"}).out] @contains()
+}
+
+"catalog.velaux.keySecret names the key's Secret": test.#AddonRender & _base & {
+	parameter: catalog: {source: "velaux", velaux: {url: "https://velaux.example.com", keySecret: "portal-key"}}
+	expect: components: "backstage-plugin-vela": {
+		properties: args: [_, _, _, "--velaux-key-secret=portal-key"] @exact()
+		traits: [{properties: privileges: [{resourceNames: ["portal-key"]}]}, ...]
+	}
+}
+
+"velauxURL is the link base in velaux mode too": test.#AddonRender & _base & {
+	parameter: {velauxURL: "https://portal.example.com", catalog: {source: "velaux", velaux: url: "https://velaux.example.com"}}
+	expect: components: "backstage-plugin-vela": properties: args: ["--velaux-url=https://portal.example.com", ...]
+}
+
+"refuses catalog.source velaux without catalog.velaux.url": test.#AddonRender & _base & {
+	parameter: catalog: source: "velaux"
+	expect: error: =~"catalog.source velaux needs catalog.velaux.url"
+}
+
+"refuses catalog.velaux with catalog.source connector": test.#AddonRender & _base & {
+	parameter: catalog: velaux: url: "https://velaux.example.com"
+	expect: error: =~"catalog.velaux is for catalog.source velaux"
+}
+
+"refuses catalog.source velaux with connector false: the relay is the connector": test.#AddonRender & _base & {
+	parameter: {connector: false, catalog: {source: "velaux", velaux: url: "https://velaux.example.com"}}
+	expect: error: =~"catalog.source velaux needs connector"
+}
+
+"nothing secret in the render in velaux mode: no service key": test.#AddonRender & _base & {
+	parameter: {velauxURL: "https://velaux.example.com", catalog: {source: "velaux", velaux: url: "https://velaux.example.com"}}
+	expect: {
+		components: "backstage-plugin-vela": properties: {
+			args: [=~"vsk_"] @contains() @not()
+			env?: _|_
+		}
+		components: backstage: properties: values: extraDeploy: [{_configMap, data: "app-config.kubevela.yaml": !~"vsk_"}] @contains()
+	}
 }

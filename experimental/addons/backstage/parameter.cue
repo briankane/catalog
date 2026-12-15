@@ -104,10 +104,30 @@ parameter: {
 	// +usage=Run the connector, which lists the cluster's Applications as Backstage entities (each Application a System, each component a Component) for Backstage to read as catalog YAML. Off for a Backstage that gets its Applications another way
 	// +ui:label=Connector
 	connector: *true | bool
-	// +usage=VelaUX's address, such as https://velaux.example.com, for a link from each entity to its Application there, and from the software template's output to the new Application
+	// +usage=VelaUX's address, such as https://velaux.example.com, for a link from each entity to its Application there, and from the software template's output to the new Application. With catalog.source velaux, VelaUX's own public URL wins where it has one
 	// +ui:label=VelaUX URL
 	// +ui:placeholder=https://velaux.example.com
 	velauxURL?: =~"^https?://[^\\s/]+(/[^\\s]*)?$"
+	// +usage=Where the catalog's Applications come from
+	// +ui:label=Catalog
+	catalog: {
+		// +usage=connector: the connector lists this cluster's Applications itself. velaux: the connector reads them from VelaUX with a service key, a plain VelaUX's own or every hub joined to a Global Portal, named after their hub
+		// +ui:label=Source
+		// +ui:optionLabel=connector:This Cluster
+		// +ui:optionLabel=velaux:VelaUX
+		source: *"connector" | "velaux"
+		// +usage=The VelaUX the connector reads, with source velaux
+		// +ui:label=VelaUX
+		velaux?: {
+			// +usage=VelaUX's or the Global Portal's address as the connector reaches it. Needed
+			// +ui:label=URL
+			// +ui:placeholder=https://velaux-portal-server.vela-system.svc:8443
+			url?: =~"^https?://[^\\s/]+(/[^\\s]*)?$"
+			// +usage=A Secret in vela-system holding the service key under key, and VelaUX's CA under ca.crt where it is not publicly trusted. The connector reads it through the API, again at most once a minute, so it may be made after the addon and rotated without a restart
+			// +ui:label=Key Secret
+			keySecret: *"backstage-velaux-key" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+		}
+	}
 	// +usage=List the Applications in vela-system too, the addons' own among them. Off, the catalog holds your teams' Applications only. 1.2.0 listed them
 	// +ui:advanced
 	// +ui:label=System Applications
@@ -442,7 +462,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Connector Image
-	connectorImage: *"ghcr.io/kubevela/backstage-connector:v0.4.0" | string
+	connectorImage: *"ghcr.io/kubevela/backstage-connector:v0.5.0" | string
 	// +usage=Ignored since 2.0.0: Backstage and the connector run on the hub, where the Applications are
 	// +ui:hidden
 	clusters?: [...string]
