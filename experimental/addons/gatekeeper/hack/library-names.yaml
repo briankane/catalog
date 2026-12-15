@@ -1,0 +1,68 @@
+# The gatekeeper-library commit the addon copies its templates from, and the short name each template's component
+# takes in the crate. Read by hack/sync-library.py, which fails on a template with no entry here, an entry with no
+# template, a name over 11 characters (gatekeeper/v1alpha1/ is 20, and VelaUX caps a type at 31), or two the same.
+#
+# Bumping ref is an addon minor: a template's own version can change what it refuses.
+repository: https://github.com/open-policy-agent/gatekeeper-library
+ref: f4600c5c3b520f7285d7e430b013eb0eac51605a
+
+# Keyed by the template's directory under library/. kinds is the match a component defaults to where no sample
+# constraint in the library gives one.
+templates:
+  allowedrepos: {name: allow-repos}
+  allowedreposv2: {name: allow-repo2}
+  automount-serviceaccount-token: {name: no-sa-token}
+  block-endpoint-edit-default-role: {name: no-ep-edit}
+  block-loadbalancer-services: {name: no-lb-svc}
+  block-nodeport-services: {name: no-nodeport}
+  block-wildcard-ingress: {name: no-wild-ing}
+  containerlimits: {name: limits}
+  containerrequests: {name: requests}
+  containerresourceratios: {name: res-ratios}
+  containerresources: {name: resources}
+  disallowanonymous: {name: no-anon}
+  disallowedrepos: {name: deny-repos}
+  disallowedtags: {name: deny-tags}
+  disallowinteractive: {name: no-tty}
+  ephemeralstoragelimit: {name: ephemeral}
+  externalip: {name: external-ip}
+  horizontalpodautoscaler: {name: hpa}
+  httpsonly: {name: https-only}
+  imagedigests: {name: img-digest}
+  noupdateserviceaccount: {name: fixed-sa}
+  poddisruptionbudget: {name: pdb}
+  replicalimits: {name: replicas}
+  requiredannotations: {name: annotations}
+  requiredlabels: {name: labels}
+  requiredprobes: {name: probes}
+  storageclass: {name: storage-cls}
+  uniqueingresshost: {name: unique-host}
+  uniqueserviceselector:
+    name: unique-sel
+    kinds: [{apiGroups: [""], kinds: [Service]}]
+  verifydeprecatedapi: {name: deprecated}
+  allow-privilege-escalation: {name: escalation}
+  apparmor: {name: apparmor}
+  capabilities: {name: caps}
+  flexvolume-drivers: {name: flexvolume}
+  forbidden-sysctls: {name: sysctls}
+  fsgroup: {name: fsgroup}
+  host-filesystem: {name: host-fs}
+  host-namespaces: {name: host-ns}
+  host-network-ports: {name: host-ports}
+  host-probes-lifecycle: {name: host-probes}
+  host-process: {name: host-proc}
+  privileged-containers: {name: privileged}
+  proc-mount: {name: proc-mount}
+  read-only-root-filesystem: {name: readonly-fs}
+  seccomp: {name: seccomp}
+  seccompv2: {name: seccomp2}
+  selinux: {name: selinux}
+  users: {name: run-as-user}
+  volumes: {name: volumes}
+
+# Help for template parameters the library gives no description, keyed <template>.<parameter path>.
+usage:
+  k8srequiredlabels.message: The message shown for a refused object, in place of Gatekeeper's own
+  k8srequiredannotations.message: The message shown for a refused object, in place of Gatekeeper's own
+  k8sstorageclass.includeStorageClassesInMessage: Name the allowed storage classes in the refusal message
