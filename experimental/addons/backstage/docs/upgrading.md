@@ -1,0 +1,53 @@
+---
+title: Upgrading from 1.2.0
+---
+
+2.0.0 replaces the experimental 1.2.0 in place: the same addon name, the same two traits, and every 1.2.0 parameter
+still accepted. Upgrade with the experimental registry added:
+
+```shell
+vela addon upgrade backstage --version 2.0.0
+```
+
+## What moves
+
+| 1.2.0 | 2.0.0 |
+| --- | --- |
+| Backstage as a webservice in `vela-system`, from the `oamdev/backstage` demo image | Backstage from the project's chart in the `backstage` namespace, on upstream's stock image. KubeVela removes the old Deployment and Service from `vela-system` |
+| The connector `backstage-plugin-vela` in `vela-system` | The same component, updated in place: a newer image that also serves catalog YAML, the same ServiceAccount and binding |
+| The `backstage` and `backstage-location` traits | The same names and fields, updated in place, so Applications using them keep working |
+
+Nothing is lost: 1.2.0 kept its catalog in memory, and 2.0.0 fills its own from the same Applications within a couple
+of minutes. Its address moves with it: port-forward `svc/backstage` in the `backstage` namespace, or set `url`,
+`gateway` or `ingress` (see [Exposing it](./index.md#exposing-it)). Components now appear as `<application>-<component>`,
+titled with the component's name.
+
+## Parameters
+
+| 1.2.0 parameter | In 2.0.0 |
+| --- | --- |
+| `serviceType` | The same: Backstage's Service, or with `pluginOnly` the connector's |
+| `image` | The same, with a new default. An image of your own carries over: see below |
+| `pluginOnly=true` | Still accepted, as `chartInstall=false`: the connector alone, with its Service of `serviceType` |
+| `cpu`, `memory` | Still accepted: the connector's requests and limits, where `connectorResources` is unset |
+| `backstageapp.cpu`, `backstageapp.memory` | Still accepted: Backstage's requests and limits, where `resources` is unset. 500Mi, 1.2.0's default, is too little for current Backstage; drop it for the new default, a 512Mi request and a 1Gi limit |
+| `name`, `clusters` | Accepted and ignored: the addon's Application is `addon-backstage`, and Backstage and the connector run on the hub, where the Applications are |
+
+An upgrade with `namespace=vela-system` is refused: the chart's `backstage` Deployment and Service would land on 1.2.0's
+before KubeVela removes them, and Helm refuses objects it doesn't own. Upgrade with the default namespace first, then
+move it if you need to.
+
+## An image of your own
+
+An image built on the `backstage-plugin-kubevela` entity provider module keeps working: the connector still serves the
+JSON array at `/` that the module reads. The addon's catalog Location reads the same Applications as YAML too, so turn
+one of them off, or each Application shows up twice: drop the module from your image (the stock image needs nothing),
+or remove the addon's Location in `appConfig`:
+
+```yaml
+catalog:
+  locations: []
+```
+
+That removes the Group, Domain and template Locations with it, since Backstage replaces a list rather than adding to
+it; list the ones you keep.
