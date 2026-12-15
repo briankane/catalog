@@ -65,6 +65,9 @@ template: {
 			priority: 80
 			inlineRules: [
 				{required_engine_version: "0.62.0"},
+				// Held back, like the default rules, until Falco reports the container plugin: a new Falco pod refuses to start
+				// on a file that names a rule it hasn't loaded yet.
+				{required_plugin_versions: [{name: "container", version: "0.4.0"}]},
 				for r in parameter.rules {
 					rule: r
 					exceptions: [{
