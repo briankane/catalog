@@ -1,0 +1,13 @@
+name: nats
+version: 1.0.0
+description: NATS is a messaging system for services, edge and IoT, and this addon runs a NATS server with JetStream plus the NACK controller, so Applications can declare the streams, consumers, key-value and object stores they use and the accounts they connect as.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/nats/icon/color/nats-icon-color.svg
+url: http://github.com/nats-io/k8s
+
+tags:
+  - Graduated
+  - Streaming & Messaging
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
