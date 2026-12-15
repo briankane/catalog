@@ -138,7 +138,7 @@ def field(name, s, depth, path, usage, missing):
         missing.append(path)
         text = label(name)
     if "default" in s:
-        text += ". Default: %s" % (json.dumps(s["default"]) if not isinstance(s["default"], str) else s["default"])
+        text = text.rstrip(".") + ". Default: %s" % (json.dumps(s["default"]) if not isinstance(s["default"], str) else s["default"])
     out = [tab + "// +usage=" + text, tab + "// +ui:label=" + label(name)]
     if isinstance(s.get("example"), str):
         out.append(tab + "// +ui:placeholder=" + s["example"])

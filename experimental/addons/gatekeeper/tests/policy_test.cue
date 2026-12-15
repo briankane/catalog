@@ -38,19 +38,18 @@ _noLatest: {
 	}
 }
 
-"CEL variables, a message expression and VAP generation": test.#ComponentRender & _tpl & {
+"CEL variables and a message expression": test.#ComponentRender & _tpl & {
 	parameter: {
 		kind: "K8sNoLatest"
 		engine: cel: {
 			variables: [{name: "containers", expression: "object.spec.containers"}]
 			validations: [{expression: "variables.containers.all(c, !c.image.endsWith(':latest'))", messageExpression: "'no latest in ' + object.metadata.name"}]
-			generateVAP: false
 		}
 	}
 	expect: output: spec: targets: [{code: [{source: {
 		variables: [{name: "containers", expression: "object.spec.containers"}] @exact()
 		validations: [{expression: =~"latest", messageExpression: "'no latest in ' + object.metadata.name", message?: _|_}] @exact()
-		generateVAP: false
+		generateVAP?: _|_
 	}}]}]
 }
 
@@ -112,7 +111,14 @@ _noLatest: {
 	expect: error: =~"source"
 }
 
-"refuses VAP generation for a Rego template, which only CEL compiles to": test.#ComponentRender & _tpl & {
+// Gatekeeper's own setting decides: a CEL template opted out of it leaves each of its constraints reporting an error,
+// as no binding can be generated for it.
+"refuses generateVAP on a CEL template": test.#ComponentRender & _tpl & {
+	parameter: {kind: "K8sNoLatest", engine: cel: {validations: _noLatest.engine.cel.validations, generateVAP: false}}
+	expect: error: =~"generateVAP"
+}
+
+"refuses generateVAP on a Rego template": test.#ComponentRender & _tpl & {
 	parameter: {kind: "K8sNoLatest", engine: rego: {source: "package x", generateVAP: true}}
 	expect: error: =~"generateVAP"
 }
