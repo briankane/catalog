@@ -16,6 +16,7 @@ vela addon enable backstage velauxURL=https://velaux.example.com   # link each e
 vela addon enable backstage database=cloudnativePG replicas=2 highAvailability=true   # Postgres through the cloudnative-pg addon
 vela addon enable backstage image=registry.example.com/platform/backstage:1.4.0 guestSignIn=false   # your own image
 vela addon enable backstage installWith=flux   # through a Flux HelmRelease; needs the fluxcd addon 4.0.0 or later
+vela addon enable backstage catalog.source=velaux catalog.velaux.url=https://velaux-portal-server.vela-system.svc:8443   # every hub of a VelaUX Global Portal, through a service key
 ```
 
 | Definition | Type | What it is |
@@ -30,7 +31,7 @@ Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. Secrets in `values` a
 in plain text. `version` is the chart's, exact or a range within major 2 at `2.10.0` or later. Disabling the addon
 leaves the `backstage` namespace and the credentials Secret, and deletes a CloudNativePG database the addon made.
 
-See [docs/index.md](docs/index.md) for the guide, and [docs/upgrading.md](docs/upgrading.md) for the move from 1.2.0.
+See [docs/index.md](docs/index.md) for the guide, and [docs/upgrading.md](docs/upgrading.md) for the moves from 1.2.0 and 2.0.0.
 
 ## The connector
 

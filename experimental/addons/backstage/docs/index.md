@@ -105,6 +105,146 @@ traits:
 Neither trait renders anything: the connector reads them from the Application. So they work the same whatever the
 component runs.
 
+## VelaUX as the catalog source
+
+By default the connector lists the Applications on its own cluster. With `catalog.source=velaux` it reads them from
+VelaUX instead: a plain VelaUX's own, or every hub joined to a VelaUX Global Portal, in one catalog.
+
+```shell
+vela addon enable backstage catalog.source=velaux \
+  catalog.velaux.url=https://velaux-portal-server.vela-system.svc:8443 \
+  velauxURL=https://velaux.example.com
+```
+
+The connector stays where it was, at the same address, so Backstage's config doesn't change. It becomes a relay: it
+hands each read on to VelaUX with a service key, since Backstage has no way to send one itself. VelaUX picks the
+Applications, and they come out as the connector would have written them, with a few things only VelaUX knows:
+
+| | `connector` | `velaux`, a plain VelaUX | `velaux`, a Global Portal |
+| --- | --- | --- | --- |
+| Names | `shop`, `shop-frontend` | the same | `eu.shop`, `eu.shop-frontend`: the hub first |
+| Which Applications | every one on the cluster | those in the projects the key may read | the same, on every hub the key reaches |
+| Open in VelaUX | `<velauxURL>/applications/<name>` | the Application's name in VelaUX | `<portal>/hubs/<hub>/applications/<name>` |
+| Domain | `kubevela` | `kubevela` | one per hub, named after it |
+| Health | `kubevela.io/health` and `kubevela.io/workflow-phase` | the same | the same |
+
+VelaUX's own public URL wins over `velauxURL` for the links, where it has one.
+
+### The key
+
+The key is VelaUX's, made for a service account and held to the `catalog-reader` permission set, which reads projects
+and their Applications and nothing else. On a plain VelaUX, make the service account, grant it `catalog-reader` in the
+projects Backstage should list (or `*` for all of them), and make it a service key on the **Service Keys** page. On a
+Global Portal, make both on the portal; each hub grants the portal's account through its own install, so nobody grants
+it by hand on every hub:
+
+```yaml
+# The velaux addon, or the chart, on each hub
+portalCatalogAccount: backstage
+```
+
+Put the key in a Secret in `vela-system`, with VelaUX's CA where it isn't publicly trusted (the portal's own is in
+`velaux-portal-server-tls`):
+
+```shell
+kubectl create secret generic backstage-velaux-key -n vela-system \
+  --from-literal=key=vsk_... \
+  --from-file=ca.crt=velaux-ca.crt
+```
+
+The connector reads the Secret through the API, never through a parameter, so the key is in no rendered object, no
+ResourceTracker and no revision. It reads it again at most once a minute, so the Secret can be made after the addon
+and rotated without a restart. `catalog.velaux.keySecret` names another Secret.
+
+### When a hub is down
+
+A hub that can't be read answers 503, and Backstage keeps that hub's entities as they were until it answers again;
+the other hubs carry on. A Secret that isn't there yet does the same, for the whole catalog. What Backstage shows is as
+fresh as its last read, a couple of minutes behind at most: the VelaUX link is the live view.
+
+A hub whose VelaUX is too old to serve a catalog is left out, and the portal logs it once.
+
+### The Kubernetes tab across hubs
+
+Each entity from a Global Portal names its hub's cluster in `backstage.io/kubernetes-cluster`, so the Kubernetes tab
+asks that cluster alone. Tell Backstage about the other hubs, each by its name, and name the one it runs on after its
+hub too:
+
+```shell
+vela addon enable backstage catalog.source=velaux ... \
+  kubernetesLocalName=eu \
+  'kubernetesClusters[0].name=us' \
+  'kubernetesClusters[0].url=https://us.example.com:6443' \
+  'kubernetesClusters[0].secret=backstage-cluster-us'
+```
+
+On each other hub, give Backstage the read-only role the addon makes on its own cluster, and a token for it:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backstage
+  namespace: vela-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: backstage-kubernetes-read
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, limitranges, resourcequotas]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: backstage-kubernetes-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: backstage-kubernetes-read
+subjects:
+  - kind: ServiceAccount
+    name: backstage
+    namespace: vela-system
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backstage-token
+  namespace: vela-system
+  annotations:
+    kubernetes.io/service-account.name: backstage
+type: kubernetes.io/service-account-token
+```
+
+Then copy its `token` and `ca.crt` into the Secret `kubernetesClusters` names, in Backstage's namespace:
+
+```shell
+kubectl --context us get secret backstage-token -n vela-system -o go-template='{{.data.token | base64decode}}' > token
+kubectl --context us get secret backstage-token -n vela-system -o go-template='{{index .data "ca.crt" | base64decode}}' > ca.crt
+kubectl --context eu create secret generic backstage-cluster-us -n backstage --from-file=token --from-file=ca.crt
+```
+
+The tab shows what runs on the hub. A component a hub dispatches on to another cluster shows an empty tab; VelaUX
+shows where it runs.
+
 ## Database
 
 `database` picks where Backstage keeps its catalog and the rest of its state:
@@ -272,7 +412,7 @@ catalog:
 ```
 
 The connector still serves the JSON array at `/` that the `backstage-plugin-kubevela` entity provider reads, for an
-image built with it.
+image built with it, unless it relays [VelaUX](#velaux-as-the-catalog-source).
 
 ## Installing with Flux or Argo CD
 
@@ -293,5 +433,5 @@ Disabling the addon uninstalls Backstage and the connector, and with `database=c
 cluster and its data. It leaves the `backstage` namespace, the credentials Secret, and an `external` database. The
 addon has no CRDs. It refuses while an Application still uses one of its traits.
 
-See [Upgrading from 1.2.0](./upgrading.md) if you ran the earlier addon, and [Already running Backstage?](./already-running.md)
+See [Upgrading](./upgrading.md) if you ran an earlier addon, and [Already running Backstage?](./already-running.md)
 if Backstage is on the cluster already.
