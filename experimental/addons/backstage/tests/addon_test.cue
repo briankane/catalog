@@ -198,7 +198,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 			data: {
 				"org.yaml":              =~"(?s)kind: Group\n.*name: kubevela.*kind: Domain\n.*name: kubevela"
 				"template.yaml":         =~"(?s)kind: Template\n.*name: kubevela-application\n.*action: fetch:template.*url: ./skeleton"
-				"skeleton-app.yaml":     =~"(?s)kind: Application\n.*name: \\$\\{\\{ values.name \\}\\}.*type: backstage"
+				"skeleton-app.yaml":     =~"(?s)kind: Application\n.*name: \\$\\{\\{ \"\\{\\{\" \\}\\} values.name \\}\\}.*type: backstage"
 				"skeleton-README.md":    =~"vela up -f app.yaml"
 			}
 		}] @contains()
@@ -220,7 +220,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 "the template publishes to GitHub only when given a repository, and shows the Application either way": test.#AddonRender & _base & {
 	expect: components: backstage: properties: values: extraDeploy: [{
 		_catalogMap
-		data: "template.yaml": =~"(?s)action: publish:github\n.*if: \\$\\{\\{ parameters.publish \\}\\}.*output:.*vela up -f app.yaml"
+		data: "template.yaml": =~"(?s)action: publish:github\n.*if: \\$\\{\\{ \"\\{\\{\" \\}\\} parameters.publish \\}\\}.*output:.*vela up -f app.yaml"
 	}] @contains()
 }
 
@@ -228,7 +228,20 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 	parameter: velauxURL: "https://velaux.example.com"
 	expect: components: backstage: properties: values: extraDeploy: [{
 		_catalogMap
-		data: "template.yaml": =~#"url: https://velaux.example.com/applications/\$\{\{ parameters.name \}\}"#
+		data: "template.yaml": =~#"url: https://velaux.example.com/applications/\$\{\{ "\{\{" \}\} parameters.name \}\}"#
+	}] @contains()
+}
+
+// The chart passes extraDeploy through Helm's tpl, which reads {{ as a template action, so Backstage's own ${{ }}
+// expressions are written for tpl to give back as they are.
+"the template's expressions reach Backstage through the chart's tpl as written": test.#AddonRender & _base & {
+	expect: components: backstage: properties: values: extraDeploy: [{
+		_catalogMap
+		data: {
+			"template.yaml":      !~#"\{\{ [a-z]"#
+			"skeleton-app.yaml":  !~#"\{\{ [a-z]"#
+			"skeleton-README.md": !~#"\{\{ [a-z]"#
+		}
 	}] @contains()
 }
 

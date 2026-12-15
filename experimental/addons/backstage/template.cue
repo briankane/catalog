@@ -155,9 +155,9 @@ _objects: [
 		data: {
 			"org.yaml": _orgYAML
 			if parameter.softwareTemplates {
-				"template.yaml":      _templateYAML
-				"skeleton-app.yaml":  (#AppYAML & {#v: "values"}).out
-				"skeleton-README.md": _skeletonReadme
+				"template.yaml":      (#TplLiteral & {in: _templateYAML}).out
+				"skeleton-app.yaml":  (#TplLiteral & {in: (#AppYAML & {#v: "values"}).out}).out
+				"skeleton-README.md": (#TplLiteral & {in: _skeletonReadme}).out
 			}
 		}
 	},
@@ -182,6 +182,13 @@ _objects: [
 		subjects: [{kind: "ServiceAccount", name: "backstage", namespace: parameter.namespace}]
 	},
 ]
+
+// The chart renders extraDeploy through Helm's tpl, which reads {{ as the start of an action, so each one in
+// Backstage's ${{ }} expressions is written as an action giving {{ back.
+#TplLiteral: {
+	in:  string
+	out: strings.Replace(in, "{{", "{{ \"{{\" }}", -1)
+}
 
 // The catalog files go in one directory, the skeleton beneath it, as fetch:template reads it relative to the template.
 _catalogItems: [
