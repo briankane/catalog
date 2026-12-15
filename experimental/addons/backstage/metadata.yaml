@@ -1,7 +1,13 @@
-description: Backstage addon for KubeVela.
-icon: "https://backstage.io/logo_assets/svg/Icon_Teal.svg"
-invisible: false
 name: backstage
+version: 2.0.0
+description: Backstage, the CNCF developer portal, with your KubeVela Applications in its catalog, their workloads on each entity's page, and a software template that makes new ones.
+icon: https://raw.githubusercontent.com/cncf/artwork/master/projects/backstage/icon/color/backstage-icon-color.svg
+url: https://backstage.io
+
 tags:
-  - Backstage
-version: 1.2.0
+  - Incubating
+  - Application Definition & Image Build
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
