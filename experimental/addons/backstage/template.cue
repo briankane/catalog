@@ -75,7 +75,16 @@ _env: [
 	if _external.host != _|_ {name: "POSTGRES_DB", value: _external.database},
 	if _external.host != _|_ {name: "POSTGRES_USER", valueFrom: secretKeyRef: {name: _external.secret, key: _external.usernameKey}},
 	if _external.host != _|_ {name: "POSTGRES_PASSWORD", valueFrom: secretKeyRef: {name: _external.secret, key: _external.passwordKey}},
+	for c in _clusters {name: c.tokenVar, valueFrom: secretKeyRef: {name: c.secret, key: "token", optional: true}},
 ]
+
+// The other clusters the Kubernetes tab reads: each token by reference into a variable, each CA as a file from
+// the same Secret, both optional so Backstage starts before the Secret is made.
+_clusters: [if parameter.kubernetes for c in parameter.kubernetesClusters {
+	c
+	tokenVar: "K8S_CLUSTER_\(strings.Replace(strings.ToUpper(c.name), "-", "_", -1))_TOKEN"
+	dir:      "/app/kubevela-clusters/\(c.name)"
+}]
 
 // The workload kinds the Kubernetes tab shows, and its role reads. No ConfigMaps or Secrets.
 _objectTypes: ["pods", "services", "deployments", "replicasets", "statefulsets", "daemonsets", "jobs", "cronjobs", "horizontalpodautoscalers", "ingresses", "limitranges", "resourcequotas"]
@@ -130,14 +139,22 @@ _appConfig: {
 	if parameter.kubernetes {
 		// The hub, read with the pod's own ServiceAccount token.
 		kubernetes: {
-			serviceLocatorMethod: type: "multiTenant"
+			// Each entity naming its cluster in backstage.io/kubernetes-cluster is looked up there alone; one naming
+			// none, on every cluster, as multiTenant does.
+			serviceLocatorMethod: type: "singleTenant"
 			clusterLocatorMethods: [{
 				type: "config"
 				clusters: [{
-					name:         "local"
+					name:         parameter.kubernetesLocalName
 					url:          "https://kubernetes.default.svc"
 					authProvider: "serviceAccount"
 					caFilePath:   "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+				}, for c in _clusters {
+					name:                c.name
+					url:                 c.url
+					authProvider:        "serviceAccount"
+					serviceAccountToken: "${\(c.tokenVar)}"
+					caFile:              "\(c.dir)/ca.crt"
 				}]
 			}]
 			objectTypes: _objectTypes
@@ -272,7 +289,10 @@ _install: {
 			// The chart loads its own config file last.
 			if parameter.appConfig != _|_ {appConfig: *parameter.appConfig | _}
 			extraEnvVars: *_env | _
-			extraVolumes: *[{name: "kubevela-catalog", configMap: {name: "backstage-kubevela-catalog", items: _catalogItems}}] | _
+			extraVolumes: *[
+				{name: "kubevela-catalog", configMap: {name: "backstage-kubevela-catalog", items: _catalogItems}},
+				for c in _clusters {name: "cluster-\(c.name)", secret: {secretName: c.secret, optional: true, items: [{key: "ca.crt", path: "ca.crt"}]}},
+			] | _
 			// A file each, by subPath: the scaffolder reads a path under a ConfigMap volume's ..data link as outside
 			// its parent and refuses the skeleton.
 			extraVolumeMounts: *[for i in _catalogItems {
@@ -280,7 +300,7 @@ _install: {
 				mountPath: "/app/kubevela-catalog/\(i.path)"
 				subPath:   i.path
 				readOnly:  true
-			}] | _
+			}, for c in _clusters {name: "cluster-\(c.name)", mountPath: c.dir, readOnly: true}] | _
 			podAnnotations: "checksum/kubevela-config": *_checksum | _
 			resources: *_resources | _
 			if parameter.highAvailability {pdb: {create: *true | _, minAvailable: *1 | _}}
@@ -390,6 +410,10 @@ _problems: [
 		"catalog.source velaux needs catalog.velaux.url, the VelaUX or Global Portal the connector reads"
 	},
 	if !_relay if parameter.catalog.velaux != _|_ {"catalog.velaux is for catalog.source velaux: set source velaux, or leave velaux unset"},
+	if !parameter.kubernetes && len(parameter.kubernetesClusters) > 0 {"kubernetesClusters needs kubernetes: the clusters are for the Kubernetes tab"},
+	for i, c in parameter.kubernetesClusters if c.name == parameter.kubernetesLocalName || len([for j, d in parameter.kubernetesClusters if j < i && d.name == c.name {d}]) > 0 {
+		"kubernetesClusters names \(c.name) twice: each cluster, the local one among them, needs a name of its own"
+	},
 	if _relay && !parameter.connector {"catalog.source velaux needs connector: the connector is what relays VelaUX's catalog to Backstage"},
 	if parameter.gateway != _|_ && parameter.ingress != _|_ {"gateway and ingress both expose Backstage: set one"},
 	if parameter.database == "external" if parameter.external.host == _|_ || parameter.external.secret == _|_ {

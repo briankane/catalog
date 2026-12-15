@@ -135,6 +135,25 @@ parameter: {
 	// +usage=Show each component's workloads (pods, Deployments, restarts, events and logs) in the Kubernetes tab of its page, with read access to workload kinds on this cluster, never Secrets or ConfigMaps
 	// +ui:label=Kubernetes Tab
 	kubernetes: *true | bool
+	// +usage=The name of the cluster Backstage runs on, for the Kubernetes tab. On a Global Portal's catalog, name it after the hub this cluster is, as each entity names its hub's cluster
+	// +ui:advanced
+	// +ui:label=Local Cluster Name
+	kubernetesLocalName: *"local" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+	// +usage=Other clusters the Kubernetes tab reads, each named after its hub, so an entity from a Global Portal shows its workloads from its own hub
+	// +ui:advanced
+	// +ui:label=Other Clusters
+	kubernetesClusters: *[] | [...{
+		// +usage=The hub's name, as the entities name it
+		// +ui:label=Name
+		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+		// +usage=The cluster's API server address
+		// +ui:label=URL
+		// +ui:placeholder=https://us.example.com:6443
+		url: =~"^https://[^\\s/]+(/[^\\s]*)?$"
+		// +usage=A Secret in Backstage's namespace holding the token under token and the cluster's CA under ca.crt, such as a copy of a ServiceAccount token Secret made on that cluster
+		// +ui:label=Secret
+		secret: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+	}]
 	// +usage=Ship the KubeVela Application software template, which writes a new Application from a form and publishes it to GitHub when given a repository
 	// +ui:label=Software Template
 	softwareTemplates: *true | bool

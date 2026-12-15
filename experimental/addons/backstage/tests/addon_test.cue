@@ -156,7 +156,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 			            - Template
 			kubernetes:
 			  serviceLocatorMethod:
-			    type: multiTenant
+			    type: singleTenant
 			  clusterLocatorMethods:
 			    - type: config
 			      clusters:
@@ -269,7 +269,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 }
 
 // The default config's checksum: renew it with any change to the default config.
-_defaultChecksum: "5f8f06dcbd05cffcf058dba045c693be8707d157234257237831b7dff7c142d6"
+_defaultChecksum: "389e75a6cf7e3686c947a1a805d65604d68e9f49f4db66b2da6283e53cf4a5a7"
 
 "a change to the addon's config changes the pods' checksum": test.#AddonRender & _base & {
 	parameter: allowedHosts: ["gitlab.example.com"]
@@ -822,4 +822,69 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 		}
 		components: backstage: properties: values: extraDeploy: [{_configMap, data: "app-config.kubevela.yaml": !~"vsk_"}] @contains()
 	}
+}
+
+// The Kubernetes tab across hubs: each hub a cluster Backstage knows, by the hub's name.
+
+"kubernetesClusters: each hub a cluster, its token from its Secret by reference and its CA as a file": test.#AddonRender & _base & {
+	parameter: {
+		kubernetesLocalName: "eu"
+		kubernetesClusters: [{name: "us", url: "https://us.example.com:6443", secret: "backstage-cluster-us"}]
+	}
+	expect: components: backstage: properties: values: {
+		backstage: {
+			extraEnvVars: [_, {
+				name: "K8S_CLUSTER_US_TOKEN"
+				value?: _|_
+				valueFrom: secretKeyRef: {name: "backstage-cluster-us", key: "token", optional: true}
+			}] @exact()
+			extraVolumes: [_, {name: "cluster-us", secret: {secretName: "backstage-cluster-us", optional: true, items: [{key: "ca.crt", path: "ca.crt"}]}}] @exact()
+			extraVolumeMounts: [{name: "cluster-us", mountPath: "/app/kubevela-clusters/us", readOnly: true}] @contains()
+		}
+		extraDeploy: [{
+			_configMap
+			data: "app-config.kubevela.yaml": =~"""
+				      clusters:
+				        - name: eu
+				          url: https://kubernetes.default.svc
+				          authProvider: serviceAccount
+				          caFilePath: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+				        - name: us
+				          url: https://us.example.com:6443
+				          authProvider: serviceAccount
+				          serviceAccountToken: \\$\\{K8S_CLUSTER_US_TOKEN\\}
+				          caFile: /app/kubevela-clusters/us/ca.crt
+				"""
+		}] @contains()
+	}
+}
+
+"a hub's cluster name with a hyphen makes a variable Backstage reads": test.#AddonRender & _base & {
+	parameter: kubernetesClusters: [{name: "us-east", url: "https://us-east.example.com", secret: "us-east"}]
+	expect: components: backstage: properties: values: backstage: extraEnvVars: [_, {name: "K8S_CLUSTER_US_EAST_TOKEN"}] @exact()
+}
+
+"kubernetesLocalName names the cluster Backstage runs on": test.#AddonRender & _base & {
+	parameter: kubernetesLocalName: "eu"
+	expect: components: backstage: properties: values: extraDeploy: [(#cfg & {#line: "        - name: eu"}).out] @contains()
+}
+
+"refuses kubernetesClusters with kubernetes false": test.#AddonRender & _base & {
+	parameter: {kubernetes: false, kubernetesClusters: [{name: "us", url: "https://us.example.com", secret: "us"}]}
+	expect: error: =~"kubernetesClusters needs kubernetes"
+}
+
+"refuses a cluster named as the local one, or twice": test.#AddonRender & _base & {
+	parameter: kubernetesClusters: [{name: "local", url: "https://us.example.com", secret: "us"}]
+	expect: error: =~"kubernetesClusters names local twice"
+}
+
+"nothing secret in the render with other clusters: no token": test.#AddonRender & _base & {
+	parameter: kubernetesClusters: [{name: "us", url: "https://us.example.com", secret: "us"}]
+	expect: components: backstage: properties: values: extraDeploy: [{_configMap, data: "app-config.kubevela.yaml": !~"(?im)^\\s*serviceAccountToken: [^$]"}] @contains()
+}
+
+"refuses two clusters of one name": test.#AddonRender & _base & {
+	parameter: kubernetesClusters: [{name: "us", url: "https://a.example.com", secret: "a"}, {name: "us", url: "https://b.example.com", secret: "b"}]
+	expect: error: =~"kubernetesClusters names us twice"
 }
