@@ -93,8 +93,9 @@ _appConfig: {
 				client:             "pg"
 				pluginDivisionMode: "schema"
 				// The database exists already; checking means connecting to the postgres database, which
-				// CloudNativePG's app user may not.
-				ensureExists: false
+				// CloudNativePG's app user may not. Each plugin's schema is made all the same.
+				ensureExists:       false
+				ensureSchemaExists: true
 				connection: {
 					host:     "${POSTGRES_HOST}"
 					port:     "${POSTGRES_PORT}"

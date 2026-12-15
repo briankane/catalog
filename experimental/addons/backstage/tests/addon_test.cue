@@ -403,12 +403,13 @@ _cnpgEnv: [
 ]
 
 // ensureExists false: the database is there already, and checking means connecting to the postgres database, which
-// CloudNativePG's app user may not.
+// CloudNativePG's app user may not. The schemas are made all the same.
 _pgConfig: """
 	  database:
 	    client: pg
 	    pluginDivisionMode: schema
 	    ensureExists: false
+	    ensureSchemaExists: true
 	    connection:
 	      host: ${POSTGRES_HOST}
 	      port: ${POSTGRES_PORT}
