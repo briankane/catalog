@@ -28,11 +28,16 @@ _cons: {
 				durableName:   "order-worker"
 				ackPolicy:     "explicit"
 				deliverPolicy: "all"
+				// NACK's CRD defaults ackWait to 1ns, which redelivers every message at once: NATS's own 30s is set.
+				ackWait: "30s"
 			} @exact()
 		}
 		output: spec: template: spec: containers: [{
 			name: "worker"
-			env: [{name: "NATS_STREAM", value: "ORDERS"}, {name: "NATS_CONSUMER", value: "order-worker"}] @exact()
+			env: [{name: "LOG_LEVEL", value: "info"}, {name: "NATS_STREAM", value: "ORDERS"}, {name: "NATS_CONSUMER", value: "order-worker"}] @exact()
+		}, {
+			name: "proxy"
+			env?: _|_
 		}] @exact()
 	}
 }
@@ -89,7 +94,7 @@ _cons: {
 
 "env false leaves the workload alone": test.#TraitRender & _cons & {
 	parameter: {stream: "ORDERS", env: false}
-	expect: output: spec?: template?: spec?: containers?: _|_
+	expect: output: spec: template: spec: containers: [{name: "worker", env: [{name: "LOG_LEVEL", value: "info"}] @exact()}, {name: "proxy", env?: _|_}] @exact()
 }
 
 "a StatefulSet's first container": test.#TraitRender & _cons & {

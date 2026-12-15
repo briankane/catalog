@@ -13,10 +13,11 @@ _server: {
 	_ready:     *1 | int
 	_tls:       *false | bool
 	_websocket: *false | bool
+	_name:      *"nats" | string
 	sts: {
 		apiVersion: "apps/v1"
 		kind:       "StatefulSet"
-		metadata: {name: "nats", namespace: _ns, labels: "app.kubernetes.io/version": "2.15.3"}
+		metadata: {name: _name, namespace: _ns, labels: "app.kubernetes.io/version": "2.15.3"}
 		spec: {
 			replicas:    _replicas
 			serviceName: "nats-headless"
@@ -38,7 +39,7 @@ _server: {
 	svc: {
 		apiVersion: "v1"
 		kind:       "Service"
-		metadata: {name: "nats", namespace: _ns}
+		metadata: {name: _name, namespace: _ns}
 		spec: {
 			selector: app: "nats"
 			ports: [
@@ -51,7 +52,7 @@ _server: {
 }
 
 _account: {
-	_spec: *{creds: {secret: name: "shop-nats-creds", file: "nats.creds"}} | {...}
+	_spec: {...}
 	apiVersion: "jetstream.nats.io/v1beta2"
 	kind:       "Account"
 	metadata: {name: "shop-nats", namespace: "shop"}
@@ -103,10 +104,7 @@ _account: {
 
 "a server in another namespace, under another name": test.#SourceExec & _conn & {
 	parameter: {namespace: "messaging", name: "bus"}
-	resources: [
-		(_server & {_ns: "messaging"}).sts & {metadata: name: "bus"},
-		(_server & {_ns: "messaging"}).svc & {metadata: name: "bus"},
-	]
+	resources: (_server & {_ns: "messaging", _name: "bus"}).out
 	expect: output: {
 		url:        "nats://bus.messaging.svc:4222"
 		monitorURL: "http://bus-headless.messaging.svc:8222"
@@ -115,7 +113,7 @@ _account: {
 
 "an account hands back the name of its Secret, never what is in it": test.#SourceExec & _conn & {
 	parameter: account: "shop-nats"
-	resources: [for r in _server.out {r}, _account]
+	resources: [for r in _server.out {r}, _account & {_spec: creds: {secret: name: "shop-nats-creds", file: "nats.creds"}}]
 	expect: output: {credentialsSecret: "shop-nats-creds", credentialsKind: "creds"}
 }
 
