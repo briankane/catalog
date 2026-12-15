@@ -61,6 +61,9 @@ _trustShop: yaml.Unmarshal(#"""
 	        - type: trust-manager/v1alpha1/trust
 	          properties:
 	            bundle: org-roots
+	            env:
+	              - SSL_CERT_FILE
+	              - CURL_CA_BUNDLE
 	"""#)
 
 _trustNode: yaml.Unmarshal(#"""
@@ -130,11 +133,11 @@ _trait: {
 	}
 }
 
-"the page's storefront trusts org-roots through SSL_CERT_FILE": test.#TraitRender & _trait & {
+"the page's storefront trusts org-roots through SSL_CERT_FILE, and curl through CURL_CA_BUNDLE": test.#TraitRender & _trait & {
 	_page: _trustShop
 	expect: output: spec: template: spec: {
 		volumes: [{name: "trust-bundle", configMap: name: "org-roots"}] @contains()
-		containers: [{name: "storefront", env: [{name: "SSL_CERT_FILE", value: "/etc/trust-bundle/trust-bundle.pem"}] @contains()}]
+		containers: [{name: "storefront", env: [{name: "SSL_CERT_FILE", value: "/etc/trust-bundle/trust-bundle.pem"}, {name: "CURL_CA_BUNDLE", value: "/etc/trust-bundle/trust-bundle.pem"}] @exact()}]
 	}
 }
 

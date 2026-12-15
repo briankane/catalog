@@ -1,7 +1,8 @@
 The component makes one Bundle, named after the component. A Bundle is cluster scoped, so the name is the cluster's
 to share: trust-manager writes a ConfigMap of that name, holding the PEM bundle under `key` (`trust-bundle.pem` by
-default), into every namespace, or the ones `namespaces` picks, and takes over a ConfigMap of that name already there.
-Give it a name no app uses for its own configuration.
+default), into every namespace, or the ones `namespaces` picks. A ConfigMap of that name already in a namespace is
+taken over and owned by the Bundle, so deleting the component deletes it there, whatever else it held. Give it a name
+no app uses for its own configuration.
 
 Sources are read from trust-manager's trust namespace, `cert-manager` unless the addon's `trustNamespace` says
 otherwise: ConfigMaps and Secrets by name or by labels, each with the `key` holding the certificates or
