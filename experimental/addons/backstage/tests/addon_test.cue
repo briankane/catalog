@@ -45,7 +45,9 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 						replicas: 1
 						image: _stockImage
 						// The image's own config files first, as the chart's --config arguments replace its defaults.
-						args: ["--config", "app-config.yaml", "--config", "app-config.production.yaml"] @exact()
+						// Not app-config.production.yaml: its listen string clashes with the port the chart sets, and the addon's
+						// config holds what it adds.
+						args: ["--config", "app-config.yaml"] @exact()
 						extraAppConfig: [_ourConfig] @exact()
 						appConfig?: _|_
 						extraEnvVars: [{
