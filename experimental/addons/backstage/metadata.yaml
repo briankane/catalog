@@ -1,5 +1,5 @@
 name: backstage
-version: 2.0.0
+version: 2.1.0
 description: Backstage, the CNCF developer portal, with your KubeVela Applications in its catalog, their workloads on each entity's page, and a software template that makes new ones.
 icon: https://raw.githubusercontent.com/cncf/artwork/master/projects/backstage/icon/color/backstage-icon-color.svg
 url: https://backstage.io

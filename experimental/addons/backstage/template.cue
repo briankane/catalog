@@ -329,6 +329,11 @@ _install: {
 	}
 }
 
+// With catalog.source velaux the connector relays VelaUX's catalog, reading its service key from a Secret through
+// the API: the key never passes through a parameter or a rendered object, so it is never in a ResourceTracker.
+_relay: parameter.catalog.source == "velaux"
+_keySecret: [if parameter.catalog.velaux != _|_ {parameter.catalog.velaux.keySecret}, "backstage-velaux-key"][0]
+
 _connectorComponent: {
 	name: _connector
 	type: "webservice"
@@ -341,6 +346,9 @@ _connectorComponent: {
 			if parameter.velauxURL != _|_ {"--velaux-url=\(parameter.velauxURL)"},
 			// Set either way, so the addon decides what is listed rather than the connector's default.
 			[if parameter.systemApplications {"--exclude-namespaces="}, "--exclude-namespaces=vela-system"][0],
+			if _relay {"--source=velaux"},
+			if _relay if parameter.catalog.velaux.url != _|_ {"--velaux-api=\(parameter.catalog.velaux.url)"},
+			if _relay {"--velaux-key-secret=\(_keySecret)"},
 		]
 		if parameter.imagePullSecrets != _|_ {imagePullSecrets: parameter.imagePullSecrets}
 		readinessProbe: httpGet: {path: "/healthz", port: 8080}
@@ -351,7 +359,11 @@ _connectorComponent: {
 		properties: {
 			name:   "vela-app-read"
 			create: true
-			privileges: [{scope: "cluster", apiGroups: ["core.oam.dev"], resources: ["applications"], verbs: ["list", "watch"]}]
+			// As a relay it reads nothing in the cluster but its key's Secret, never the Applications.
+			privileges: [
+				if !_relay {scope: "cluster", apiGroups: ["core.oam.dev"], resources: ["applications"], verbs: ["list", "watch"]},
+				if _relay {scope: "namespace", apiGroups: [""], resources: ["secrets"], resourceNames: [_keySecret], verbs: ["get"]},
+			]
 		}
 	}, {
 		type:       "resource"
@@ -374,6 +386,11 @@ _fromOne: [if context.addon.previousVersion != _|_ if context.addon.previousVers
 _problems: [
 	if !_image.ok {"image \(parameter.image) is not an image reference, such as registry.example.com/platform/backstage:1.4.2"},
 	if !_connectorRef.ok {"connectorImage \(parameter.connectorImage) is not an image reference"},
+	if _relay if parameter.catalog.velaux == _|_ || parameter.catalog.velaux.url == _|_ {
+		"catalog.source velaux needs catalog.velaux.url, the VelaUX or Global Portal the connector reads"
+	},
+	if !_relay if parameter.catalog.velaux != _|_ {"catalog.velaux is for catalog.source velaux: set source velaux, or leave velaux unset"},
+	if _relay && !parameter.connector {"catalog.source velaux needs connector: the connector is what relays VelaUX's catalog to Backstage"},
 	if parameter.gateway != _|_ && parameter.ingress != _|_ {"gateway and ingress both expose Backstage: set one"},
 	if parameter.database == "external" if parameter.external.host == _|_ || parameter.external.secret == _|_ {
 		"database external needs external.host and external.secret, the Secret holding the user and password"
