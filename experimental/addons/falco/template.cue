@@ -74,7 +74,11 @@ _appLabels: "vela_app,vela_component"
 
 // Where the Falco pods go, merged into the Falco's pod template.
 _podSpec: {
-	if parameter.resources != _|_ {containers: [{name: "falco", resources: parameter.resources}]}
+	// The pod spec's schema needs containers, so Falco's is named even with nothing to set on it.
+	containers: [{
+		name: "falco"
+		if parameter.resources != _|_ {resources: parameter.resources}
+	}]
 	if parameter.nodeSelector != _|_ {nodeSelector: parameter.nodeSelector}
 
 	// The falco chart's default: Falco watches the control plane's nodes too.

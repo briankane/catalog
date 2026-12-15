@@ -92,8 +92,10 @@ _obj: {
 					kind:       "Falco"
 					metadata: {name: "falco", namespace: "falco", finalizers: ["foregroundDeletion"]}
 					spec: {
+						// The pod spec's schema needs containers, so Falco's is named even with nothing to set on it.
 						podTemplateSpec: {
 							spec: {
+								containers: [{name: "falco"}] @exact()
 								tolerations: [{key: "node-role.kubernetes.io/control-plane", operator: "Exists", effect: "NoSchedule"}]
 							} @exact()
 						}
