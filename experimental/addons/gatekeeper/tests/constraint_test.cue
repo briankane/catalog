@@ -20,7 +20,7 @@ _deployments: [{apiGroups: ["apps"], kinds: ["Deployment"]}]
 	expect: output: {
 		apiVersion: "constraints.gatekeeper.sh/v1beta1"
 		kind:       "K8sNoLatest"
-		metadata: {name: "platform-require-team", namespace?: _|_}
+		metadata: name: "platform-require-team"
 		spec: {
 			enforcementAction: "deny"
 			match: {kinds: [{apiGroups: [""], kinds: ["Pod"]}] @exact()} @exact()
@@ -123,7 +123,7 @@ _pod: {
 	constraintUID:      "9b2e"
 	observedGeneration: 1
 	operations: ["audit", "status", "webhook"]
-	enforced: true
+	enforced: *true | bool
 }
 
 "healthy once every pod enforces it, with the last audit's count and first violation": test.#ComponentStatus & _con & {

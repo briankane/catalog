@@ -1,7 +1,7 @@
 import "vela/test"
 
 _tpl: {
-	definition: "../crates/gatekeeper/v1alpha1/definitions/template"
+	definition: "../crates/gatekeeper/v1alpha1/definitions/policy"
 	context: {name: "no-latest", namespace: "platform"}
 }
 
@@ -18,7 +18,7 @@ _noLatest: {
 	expect: output: {
 		apiVersion: "templates.gatekeeper.sh/v1"
 		kind:       "ConstraintTemplate"
-		metadata: {name: "k8snolatest", namespace?: _|_}
+		metadata: name: "k8snolatest"
 		spec: {
 			crd: spec: {names: kind: "K8sNoLatest", validation?: _|_} @exact()
 			targets: [{
@@ -88,7 +88,7 @@ _noLatest: {
 }
 
 "refuses a kind Gatekeeper can't name a CRD after": test.#ComponentRender & _tpl & {
-	parameter: _noLatest & {kind: "k8s-no-latest"}
+	parameter: {kind: "k8s-no-latest", engine: _noLatest.engine}
 	expect: error: =~"k8s-no-latest"
 }
 

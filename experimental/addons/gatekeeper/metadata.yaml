@@ -1,0 +1,13 @@
+name: gatekeeper
+version: 1.0.0
+description: OPA Gatekeeper, which enforces policies written as ConstraintTemplates (Rego or CEL) on every write to the cluster and audits what is already there, with definitions for templates and constraints and the gatekeeper-library's templates to pick from.
+icon: https://open-policy-agent.github.io/gatekeeper/website/img/logo.svg
+url: https://github.com/open-policy-agent/gatekeeper
+
+tags:
+  - Graduated
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
