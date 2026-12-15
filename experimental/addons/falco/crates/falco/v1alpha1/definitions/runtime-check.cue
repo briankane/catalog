@@ -40,9 +40,10 @@ template: {
 	}
 	_since: *clock.first.$returns.timestamp | 0
 
-	// Falco's priorities, worst first, as Falcosidekick labels them.
-	_ranks: ["Emergency", "Alert", "Critical", "Error", "Warning", "Notice", "Informational", "Debug"]
-	_least: [for i, p in _ranks if strings.ToLower(p) == parameter.failOn {i}][0]
+	// Falco's priorities, worst first. Falcosidekick labels an alert's priority_raw with the name in lowercase; its
+	// priority label is a number.
+	_ranks: ["emergency", "alert", "critical", "error", "warning", "notice", "informational", "debug"]
+	_least: [for i, p in _ranks if p == parameter.failOn {i}][0]
 	_counted: list.Slice(_ranks, 0, _least+1)
 
 	_where: [if parameter.component != _|_ {"\(context.name)/\(parameter.component)"}, context.name][0]
@@ -50,11 +51,11 @@ template: {
 		"vela_app=\"\(context.name)\"",
 		if parameter.component != _|_ {"vela_component=\"\(parameter.component)\""},
 		"k8s_ns_name=~\"\(strings.Join(_namespaces, "|"))\"",
-		"priority=~\"\(strings.Join(list.Reverse(_counted), "|"))\"",
+		"priority_raw=~\"\(strings.Join(list.Reverse(_counted), "|"))\"",
 	], ",") + "}"
 	// Alerts since the step first ran, per rule and priority: what each counter gained, and the whole of a counter that
 	// started since. The empty vector(0) sample carries Prometheus's clock.
-	_query: "sum by (rule, priority) (clamp_min(\(_series) - \(_series) @ \(_since), 0) or (\(_series) unless \(_series) @ \(_since))) or vector(0)"
+	_query: "sum by (rule, priority_raw) (clamp_min(\(_series) - \(_series) @ \(_since), 0) or (\(_series) unless \(_series) @ \(_since))) or vector(0)"
 	_base:  strings.TrimSuffix(parameter.prometheusURL, "/")
 
 	alerts: {
@@ -90,11 +91,11 @@ template: {
 	// Only the priorities counted, should Prometheus hand back more.
 	_findings: list.Sort([for x in _results if x.metric.rule != _|_
 		let N = strconv.Atoi(strings.Split(x.value[1], ".")[0])
-		let P = *x.metric.priority | "Warning"
+		let P = *x.metric.priority_raw | "warning"
 		let Rank = [for i, p in _ranks if p == P {i}, len(_ranks)][0]
 		if N > 0 if Rank <= _least {
 			rule:     x.metric.rule
-			priority: P
+			priority: strings.ToTitle(P)
 			count:    N
 			rank:     Rank
 		}], {x: {...}, y: {...}, less: x.rank < y.rank || (x.rank == y.rank && x.count > y.count)})
