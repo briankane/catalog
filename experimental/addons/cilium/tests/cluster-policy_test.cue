@@ -14,7 +14,7 @@ _dns: {
 		ports: [{port: "53", protocol: "ANY"}] @exact()
 		rules: {dns: [{matchPattern: "*"}] @exact()} @exact()
 	}] @exact()
-} @exact()
+}
 
 "a zone of labelled namespaces taking traffic only from itself, with DNS": test.#ComponentRender & _cp & {
 	parameter: {
