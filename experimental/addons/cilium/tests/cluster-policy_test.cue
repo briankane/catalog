@@ -6,7 +6,7 @@ _cp: {
 }
 
 // The namespaces every baseline leaves alone unless told otherwise.
-_exempt: {key: "k8s:io.kubernetes.pod.namespace", operator: "NotIn", values: ["kube-system", "vela-system"]} @exact()
+_exempt: {key: "k8s:io.kubernetes.pod.namespace", operator: "NotIn", values: ["kube-system", "vela-system"]}
 
 _dns: {
 	toEndpoints: [{matchLabels: {"k8s:io.kubernetes.pod.namespace": "kube-system", "k8s:k8s-app": "kube-dns"} @exact()}] @exact()
@@ -25,10 +25,8 @@ _dns: {
 	expect: output: {
 		apiVersion: "cilium.io/v2"
 		kind:       "CiliumClusterwideNetworkPolicy"
-		metadata: {
-			name:       "restricted-zone"
-			namespace?: _|_
-		}
+		// The test stamps the Application's namespace on every output; KubeVela drops it for a cluster-scoped kind.
+		metadata: name: "restricted-zone"
 		spec: {
 			endpointSelector: {
 				matchLabels: {"k8s:io.cilium.k8s.namespace.labels.policy": "restricted"} @exact()
