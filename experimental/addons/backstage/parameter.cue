@@ -135,10 +135,10 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Allowed Hosts
 	allowedHosts: *["raw.githubusercontent.com"] | [...=~"^[^\\s/]+$"]
-	// +usage=The image's own app-config files, loaded first, before the addon's and appConfig. Default: create-app's, app-config.yaml and app-config.production.yaml
+	// +usage=The image's own app-config files, loaded first, before the addon's and appConfig. Default: create-app's app-config.yaml. Its app-config.production.yaml sets backend.listen as a string, which clashes with the port the chart sets, so leave it out
 	// +ui:advanced
 	// +ui:label=Image Config Files
-	imageConfigFiles: *["app-config.yaml", "app-config.production.yaml"] | [...=~"^[^\\s]+$"]
+	imageConfigFiles: *["app-config.yaml"] | [...=~"^[^\\s]+$"]
 	// +usage=Backstage replicas. More than one needs a Postgres database
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
