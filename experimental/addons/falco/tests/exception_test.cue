@@ -27,6 +27,7 @@ _fields: ["k8s.ns.name", "k8s.pod.label[app.oam.dev/name]", "k8s.pod.label[app.o
 				priority: 80
 				inlineRules: [
 					{required_engine_version: "0.62.0"},
+					{required_plugin_versions: [{name: "container", version: "0.4.0"}]},
 					{
 						rule: "Terminal shell in container"
 						exceptions: [{name: "vela_shop_shop_web", fields: _fields, values: [["shop", "shop", "web"]]}]
@@ -47,7 +48,7 @@ _fields: ["k8s.ns.name", "k8s.pod.label[app.oam.dev/name]", "k8s.pod.label[app.o
 
 "processes narrows it to those processes in the component's pods": test.#TraitRender & _exc & {
 	parameter: {rules: ["Read sensitive file untrusted"], processes: ["vault-agent", "consul-template"]}
-	expect: outputs: exception: spec: inlineRules: [_, {
+	expect: outputs: exception: spec: inlineRules: [_, _, {
 		exceptions: [{
 			name: "vela_shop_shop_web"
 			fields: ["k8s.ns.name", "k8s.pod.label[app.oam.dev/name]", "k8s.pod.label[app.oam.dev/component]", "proc.name"]
@@ -70,7 +71,7 @@ _observed: {
 	_conditions: [...{...}]
 	outputs: exception: {
 		metadata: {name: "shop-shop-web-exception", namespace: "falco", generation: 1}
-		spec: {priority: 80, inlineRules: [{required_engine_version: "0.62.0"}, {rule: "Terminal shell in container"}, {rule: "Read sensitive file untrusted"}]}
+		spec: {priority: 80, inlineRules: [{required_engine_version: "0.62.0"}, {required_plugin_versions: [{name: "container", version: "0.4.0"}]}, {rule: "Terminal shell in container"}, {rule: "Read sensitive file untrusted"}]}
 		status: {observedGeneration: 1, conditions: _conditions}
 	}
 }

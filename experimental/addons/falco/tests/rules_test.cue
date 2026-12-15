@@ -27,6 +27,7 @@ _rule: {
 		spec: {
 			inlineRules: [
 				{required_engine_version: "0.62.0"},
+				{required_plugin_versions: [{name: "container", version: "0.4.0"}]},
 				{list: "package_managers", items: ["apt", "apt-get", "apk"]},
 				{macro: "package_manager_run", condition: "spawned_process and proc.name in (package_managers)"},
 				{
@@ -48,6 +49,7 @@ _rule: {
 	expect: output: spec: {
 		inlineRules: [
 			{required_engine_version: "0.62.0"},
+			{required_plugin_versions: [{name: "container", version: "0.4.0"}]},
 			{rule: "Clear Log Activities", enabled: false, override: enabled: "replace"},
 			{rule: "Search Private Keys or Passwords", enabled: false, override: enabled: "replace"},
 		] @exact()
@@ -65,6 +67,7 @@ _rule: {
 	}]
 	expect: output: spec: inlineRules: [
 		_,
+		_,
 		{rule: "Package manager in container", enabled: false},
 		{rule: "Audit", source: "k8s_audit"},
 	]
@@ -72,7 +75,7 @@ _rule: {
 
 "requiredEngineVersion for rules that need a newer Falco": test.#ComponentRender & _rules & {
 	parameter: {rules: [_rule], requiredEngineVersion: "0.65.0"}
-	expect: output: spec: inlineRules: [{required_engine_version: "0.65.0"}, _]
+	expect: output: spec: inlineRules: [{required_engine_version: "0.65.0"}, {required_plugin_versions: [_]}, _]
 }
 
 "rules from an OCI artifact, on ghcr.io unless told, with registry credentials by Secret name": test.#ComponentRender & _rules & {

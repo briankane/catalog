@@ -62,6 +62,9 @@ template: {
 				// Falco needs lists and macros defined before the rules that use them.
 				inlineRules: [
 					{required_engine_version: parameter.requiredEngineVersion},
+					// Held back, like the default rules, until Falco reports the container plugin: a new Falco pod refuses to start
+					// on a file that names a rule it hasn't loaded yet.
+					{required_plugin_versions: [{name: "container", version: "0.4.0"}]},
 					if parameter.lists != _|_ for l in parameter.lists {list: l.name, items: l.items},
 					if parameter.macros != _|_ for m in parameter.macros {macro: m.name, condition: m.condition},
 					if parameter.rules != _|_ for r in parameter.rules {
