@@ -19,11 +19,12 @@ fields.
 ## Install
 
 The addon is in the catalog's experimental registry, which the first command below adds. The driver does nothing
-without a provider, so switch on the ones you need:
+without a provider, so switch on the ones you need. Setting any field of a provider switches it on; on the command
+line, name its chart version, since the CLI takes no empty object:
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
-vela addon enable secrets-store-csi-driver 'providers={"openbao":{}}'
+vela addon enable secrets-store-csi-driver providers.openbao.version=0.30.8
 ```
 
 This installs the driver chart `1.6.2` into `kube-system` on every cluster, or the ones `clusters` names, and each
@@ -196,10 +197,16 @@ KubeVela refuses while an Application uses either definition, naming it. Disabli
 provider. It leaves, on every installer and every cluster:
 
 - The two CRDs, and every SecretProviderClass in them.
-- Running pods' mounted files, until the pod restarts. A new pod that mounts a class waits in `ContainerCreating`, with
-  "driver name secrets-store.csi.k8s.io not found in the list of registered CSI drivers".
+- Running pods' mounted files. A new pod that mounts a class waits in `ContainerCreating`, with "driver name
+  secrets-store.csi.k8s.io not found in the list of registered CSI drivers".
+- Pods that mount a class and are deleted after, which never finish: the kubelet needs the driver to unmount their
+  volumes, so they stop and stay listed until the addon is enabled again. Delete the workloads that mount secrets, and
+  let their pods go, before disabling.
 - Synced Secrets, until their last pod goes.
 - `openbao-csi-provider-hmac-key` in `kube-system`, made by the OpenBao provider when it started.
+
+To install the driver another way afterwards, from a chart that carries the CRDs, pass `--skip-crds` to Helm, or
+delete the CRDs first: Helm 4 refuses CRDs another manager applied.
 
 To remove them by hand:
 

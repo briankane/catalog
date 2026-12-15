@@ -9,8 +9,8 @@ It's in the catalog's experimental registry, which the first line adds.
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
-vela addon enable secrets-store-csi-driver 'providers={"openbao":{}}'   # driver 1.6.2 and OpenBao's provider
-vela addon enable secrets-store-csi-driver installWith=flux             # through Flux HelmReleases; needs the fluxcd addon 4.0.0 or later
+vela addon enable secrets-store-csi-driver providers.openbao.version=0.30.8   # driver 1.6.2 and OpenBao's provider
+vela addon enable secrets-store-csi-driver installWith=flux                   # through Flux HelmReleases; needs the fluxcd addon 4.0.0 or later
 kubectl -n kube-system get daemonsets
 ```
 
@@ -23,7 +23,7 @@ Syncing to Kubernetes Secrets (`syncSecret`) and rotation (`rotation`) are off b
 write every Secret in the cluster, and the second is alpha upstream.
 
 Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. `version` is an exact driver chart from 1.6.0; a Job applies
-that release's CRDs, so they upgrade with it. Disabling leaves the CRDs and every SecretProviderClass, and running pods
-keep their files until they restart.
+that release's CRDs, so they upgrade with it. Disabling leaves the CRDs and every SecretProviderClass; delete the
+workloads that mount secrets first, since a pod that mounts one can't finish deleting while the driver is gone.
 
 The guide is `docs/index.md`, published at https://kubevela.io/addons/catalog/secrets-store-csi-driver/guide.
