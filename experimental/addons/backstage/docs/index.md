@@ -30,7 +30,8 @@ vela addon enable backstage
 
 This installs the Backstage chart `2.13.0` from `https://backstage.github.io/charts` into the `backstage` namespace on
 the hub, running upstream's stock image `ghcr.io/backstage/backstage:1.55.2`, pinned by digest, with its catalog in
-memory. The connector runs in `vela-system`, as `backstage-plugin-vela`. Check they're running:
+memory. The connector runs in `vela-system`, as `backstage-plugin-vela`, on `ghcr.io/kubevela/backstage-connector`
+(`connectorImage`). Check they're running:
 
 ```shell
 vela status addon-backstage -n vela-system

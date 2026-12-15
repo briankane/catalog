@@ -85,7 +85,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 		components: "backstage-plugin-vela": {
 			type: "webservice"
 			properties: {
-				image:      "oamdev/backstage-plugin-kubevela:v0.4.0"
+				image:      "ghcr.io/kubevela/backstage-connector:v0.4.0"
 				exposeType: "ClusterIP"
 				ports: [{port: 8080, protocol: "TCP", expose: true}] @exact()
 				args: ["--exclude-namespaces=vela-system"] @exact()
@@ -610,7 +610,7 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 	expect: {
 		components: backstage: properties: values: global: {imageRegistry: "mirror.example.com/hub", imagePullSecrets: ["mirror-creds"]}
 		components: "backstage-plugin-vela": properties: {
-			image: "mirror.example.com/hub/oamdev/backstage-plugin-kubevela:v0.4.0"
+			image: "mirror.example.com/hub/kubevela/backstage-connector:v0.4.0"
 			imagePullSecrets: ["mirror-creds"]
 		}
 	}
