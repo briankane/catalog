@@ -15,7 +15,9 @@ const (
 
 // Server serves the catalog built from the cluster's Applications.
 type Server struct {
-	List      Lister
+	List Lister
+	// Relay, when set, serves the catalog from VelaUX instead of from List.
+	Relay     *Relay
 	VelaUXURL string
 	// ExcludeNamespaces are left out of both endpoints, even when asked for by ns.
 	ExcludeNamespaces []string
@@ -27,6 +29,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))
 	})
+	if s.Relay != nil {
+		mux.HandleFunc("/{$}", legacyJSON)
+		mux.HandleFunc("/", s.relay)
+		return mux
+	}
 	mux.HandleFunc("/catalog-info.yaml", s.CatalogInfo)
 	mux.HandleFunc("/", s.SyncEntity)
 	return mux

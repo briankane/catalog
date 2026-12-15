@@ -17,6 +17,10 @@ const (
 	AnnCatalog = "backstage.oam.dev/catalog"
 	// AnnVelaUXName is the name VelaUX knows an Application by, when it was made there.
 	AnnVelaUXName = "app.oam.dev/appName"
+	// AnnHealth is the Application's health on its System, a component's on its Component, in VelaUX's words.
+	AnnHealth = "kubevela.io/health"
+	// AnnWorkflowPhase is the Application's workflow phase, on its System.
+	AnnWorkflowPhase = "kubevela.io/workflow-phase"
 
 	defaultOwner  = "group:default/kubevela"
 	defaultDomain = "domain:default/kubevela"
@@ -103,10 +107,18 @@ func (s *Server) catalogEntities(app Application) []Entity {
 	appLabels := ownLabelsDropped(meta.Labels)
 	appTags := sanitizeTags(getTagsFromAnn(ann))
 	link := s.velauxLink(app)
+	health := componentHealth(app.Status.Services)
 
 	var out []Entity
 	if system == "" {
 		system = meta.Name
+		sysAnnotations := map[string]string{AnnHealth: appHealth(app.Status)}
+		for k, v := range appAnnotations {
+			sysAnnotations[k] = v
+		}
+		if app.Status.Workflow != nil && app.Status.Workflow.Phase != "" {
+			sysAnnotations[AnnWorkflowPhase] = app.Status.Workflow.Phase
+		}
 		out = append(out, Entity{
 			ApiVersion: "backstage.io/v1alpha1",
 			Kind:       "System",
@@ -116,7 +128,7 @@ func (s *Server) catalogEntities(app Application) []Entity {
 				Title:       ann[AnnTitle],
 				Description: ann[AnnDescription],
 				Tags:        sanitizeTags(append(appTags, "vela-app", meta.Namespace)),
-				Annotations: appAnnotations,
+				Annotations: sysAnnotations,
 				Labels:      appLabels,
 				Links:       link,
 			},
@@ -138,6 +150,9 @@ func (s *Server) catalogEntities(app Application) []Entity {
 		}
 		for k, v := range bt.Annotations {
 			annotations[k] = v
+		}
+		if h := health[comp.Name]; h != "" {
+			annotations[AnnHealth] = h
 		}
 		labels := appLabels
 		if len(bt.Labels) > 0 {
@@ -189,6 +204,41 @@ func (s *Server) catalogEntities(app Application) []Entity {
 					"targets": loc.Targets,
 				},
 			})
+		}
+	}
+	return out
+}
+
+// appHealth is the Application's health as VelaUX words it: an unhealthy
+// component makes a running Application unhealthy.
+func appHealth(status ApplicationStatus) string {
+	switch status.Phase {
+	case "workflowFailed", "workflowTerminated":
+		return "failed"
+	case "workflowSuspending":
+		return "suspended"
+	case "unhealthy":
+		return "unhealthy"
+	case "running":
+		for _, svc := range status.Services {
+			if !svc.Healthy {
+				return "unhealthy"
+			}
+		}
+		return "healthy"
+	}
+	return "progressing"
+}
+
+// componentHealth is each component's health: unhealthy on any cluster it runs on is unhealthy.
+func componentHealth(services []ServiceStatus) map[string]string {
+	out := map[string]string{}
+	for _, svc := range services {
+		switch {
+		case !svc.Healthy:
+			out[svc.Name] = "unhealthy"
+		case out[svc.Name] == "":
+			out[svc.Name] = "healthy"
 		}
 	}
 	return out
