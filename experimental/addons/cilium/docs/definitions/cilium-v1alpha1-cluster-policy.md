@@ -1,6 +1,5 @@
-The component writes a CiliumClusterwideNetworkPolicy named after the component, over the pods in the namespaces it
-names (`namespaces`), selects by label (`namespaceLabels`) or every namespace (`allNamespaces`), narrowed by
-`podLabels` if set. Its rules take the same peers as the `network-policy` trait, apart from an app's components; a
+The component writes a CiliumClusterwideNetworkPolicy named after the component, over the pods in the namespaces
+`namespaces` chooses: by `names`, by the `labels` they carry, or `all`, narrowed by `podLabels` if set. Its rules take the same peers as the `network-policy` trait, apart from an app's components; a
 `pods` peer without a namespace means pods in any namespace.
 
 `kube-system` and `vela-system` are always left out, whatever the selection, so a baseline can't cut the cluster's DNS
@@ -22,8 +21,9 @@ spec:
     - name: restricted-zone
       type: cilium/v1alpha1/cluster-policy
       properties:
-        namespaceLabels:
-          policy: restricted
+        namespaces:
+          labels:
+            policy: restricted
         ingress:
           - from:
               namespaceLabels:

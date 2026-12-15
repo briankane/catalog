@@ -32,8 +32,8 @@
 					out: strings.Join([for k, v in l {"\(k)=\(v)"}], ",")
 				}
 				_where: [
-					if parameter.namespaces != _|_ {"namespaces \(strings.Join(parameter.namespaces, ", "))"},
-					if parameter.namespaceLabels != _|_ {"namespaces labelled \((_labels & {l: parameter.namespaceLabels}).out)"},
+					if parameter.namespaces.names != _|_ {"namespaces \(strings.Join(parameter.namespaces.names, ", "))"},
+					if parameter.namespaces.labels != _|_ {"namespaces labelled \((_labels & {l: parameter.namespaces.labels}).out)"},
 					if len(_exempt) > 0 {"every namespace but \(strings.Join(_exempt, ", "))"},
 					"every namespace",
 				][0]
@@ -145,7 +145,7 @@ template: {
 	}
 
 	let Exempt = *parameter.exemptNamespaces | ["kube-system", "vela-system"]
-	let Chosen = [for k in ["namespaces", "namespaceLabels"] if parameter[k] != _|_ {k}, if parameter.allNamespaces {"allNamespaces"}]
+	let NS = *parameter.namespaces | {}
 
 	output: {
 		apiVersion: "cilium.io/v2"
@@ -155,15 +155,15 @@ template: {
 			// The exempt namespaces are left out of every selection, so a baseline can't cut KubeVela off the API
 			// server or its webhooks.
 			endpointSelector: {
-				if parameter.namespaceLabels != _|_ || parameter.podLabels != _|_ {
+				if NS.labels != _|_ || parameter.podLabels != _|_ {
 					matchLabels: {
-						for k, v in *parameter.namespaceLabels | {} {"k8s:io.cilium.k8s.namespace.labels.\(k)": v}
+						for k, v in *NS.labels | {} {"k8s:io.cilium.k8s.namespace.labels.\(k)": v}
 						for k, v in *parameter.podLabels | {} {(k): v}
 					}
 				}
-				if parameter.namespaces != _|_ || len(Exempt) > 0 {
+				if NS.names != _|_ || len(Exempt) > 0 {
 					matchExpressions: [
-						if parameter.namespaces != _|_ {key: "k8s:io.kubernetes.pod.namespace", operator: "In", values: parameter.namespaces},
+						if NS.names != _|_ {key: "k8s:io.kubernetes.pod.namespace", operator: "In", values: NS.names},
 						if len(Exempt) > 0 {key: "k8s:io.kubernetes.pod.namespace", operator: "NotIn", values: Exempt},
 					]
 				}
@@ -205,10 +205,9 @@ template: {
 		]
 	}
 	errs: [
-		if len(Chosen) == 0 {"say which namespaces the policy covers: namespaces by name, namespaceLabels, or allNamespaces"},
-		if len(Chosen) > 1 {"namespaces, namespaceLabels and allNamespaces each choose the namespaces the policy covers: set one"},
-		for n in *parameter.namespaces | [] for e in Exempt if n == e {
-			"namespaces names \(n), which exemptNamespaces leaves out: take it out of exemptNamespaces to mean it"
+		if parameter.namespaces == _|_ {"say which namespaces the policy covers: namespaces by names, by labels, or all"},
+		for n in *NS.names | [] for e in Exempt if n == e {
+			"namespaces.names has \(n), which exemptNamespaces leaves out: take it out of exemptNamespaces to mean it"
 		},
 		if len(Ingress) == 0 if len(Egress) == 0 if !DenyIn if !DenyOut {
 			"the policy has no ingress or egress rules: add rules, or set defaultDeny to deny a direction outright"
@@ -243,15 +242,22 @@ template: {
 	#Entity: "world" | "cluster" | "host" | "remote-node" | "kube-apiserver" | "ingress" | "all"
 
 	parameter: {
-		// +usage=The namespaces the policy covers, by name. Set one of namespaces, namespaceLabels and allNamespaces
+		// +usage=The namespaces the policy covers: by name, by the labels they carry, or all of them, the exempt ones aside
 		// +ui:label=Namespaces
-		namespaces?: [...string]
-		// +usage=The namespaces the policy covers, by the labels they carry, such as policy: restricted
-		// +ui:label=Namespaces By Label
-		namespaceLabels?: #Labels
-		// +usage=Cover every namespace but the exempt ones
-		// +ui:label=All Namespaces
-		allNamespaces: *false | bool
+		// +ui:oneOf
+		namespaces?: close({
+			// +usage=Namespaces by name
+			// +ui:label=By Name
+			names: [...string]
+		}) | close({
+			// +usage=Namespaces carrying these labels, such as policy: restricted
+			// +ui:label=By Label
+			labels: #Labels
+		}) | close({
+			// +usage=Every namespace but the exempt ones
+			// +ui:label=All
+			all: true
+		})
 		// +usage=Only pods carrying these labels, in the namespaces covered. Default: every pod
 		// +ui:label=Pod Labels
 		podLabels?: #Labels
