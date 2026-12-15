@@ -88,7 +88,7 @@ _catalogMap: {kind: "ConfigMap", metadata: {name: "backstage-kubevela-catalog", 
 				image:      "oamdev/backstage-plugin-kubevela:v0.4.0"
 				exposeType: "ClusterIP"
 				ports: [{port: 8080, protocol: "TCP", expose: true}] @exact()
-				args: [] @exact()
+				args: ["--exclude-namespaces=vela-system"] @exact()
 			}
 			traits: [{
 				type: "service-account"
@@ -531,7 +531,12 @@ _pgConfig: """
 
 "velauxURL is the connector's link to each Application": test.#AddonRender & _base & {
 	parameter: velauxURL: "https://velaux.example.com"
-	expect: components: "backstage-plugin-vela": properties: args: ["--velaux-url=https://velaux.example.com"] @exact()
+	expect: components: "backstage-plugin-vela": properties: args: ["--velaux-url=https://velaux.example.com", "--exclude-namespaces=vela-system"] @exact()
+}
+
+"systemApplications lists the Applications in vela-system too": test.#AddonRender & _base & {
+	parameter: systemApplications: true
+	expect: components: "backstage-plugin-vela": properties: args: ["--exclude-namespaces="] @exact()
 }
 
 "kubernetes false: no plugin config, no role, no token": test.#AddonRender & _base & {
