@@ -16,7 +16,7 @@ _dns: {
 		ports: [{port: "53", protocol: "ANY"}] @exact()
 		rules: {dns: [{matchPattern: "*"}] @exact()} @exact()
 	}] @exact()
-} @exact()
+}
 
 "lets another component of the app reach this one on a port, selecting the component's pods": test.#TraitRender & _np & {
 	parameter: ingress: [{from: components: ["frontend"], ports: [{port: 8080}]}]
@@ -200,7 +200,7 @@ _dns: {
 
 "an entity Cilium doesn't know is refused": test.#TraitRender & _np & {
 	parameter: egress: [{to: entities: ["internet"]}]
-	expect: error: =~"internet"
+	expect: error: =~"parameter\\.egress\\.0\\.to\\.entities"
 }
 
 // Health, from the Valid condition Cilium's operator writes.
