@@ -1,0 +1,13 @@
+name: secrets-store-csi-driver
+version: 1.0.0
+description: The Kubernetes Secrets Store CSI Driver, which mounts secrets from OpenBao, Azure Key Vault or AWS Secrets Manager into pods as files, so no secret value passes through an Application.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubernetes/icon/color/kubernetes-icon-color.svg
+url: https://secrets-store-csi-driver.sigs.k8s.io
+
+tags:
+  - Non-CNCF
+  - Key Management
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
