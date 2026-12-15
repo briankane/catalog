@@ -31,10 +31,10 @@ parameter: {
 	// +ui:placeholder=nats://nats.messaging.svc:4222
 	// +ui:showWhen=!server
 	natsURL?: =~"^(nats|tls)://[^\\s]+$"
-	// +usage=NATS servers. 1, or an odd number from 3, which clusters them: JetStream needs a majority of its servers up, so an even number gains nothing. A stream with 3 replicas needs 3 servers
+	// +usage=NATS servers. 1, or an odd number from 3, which clusters them: JetStream needs a majority of its servers up, so an even number gains nothing. A stream with 3 replicas needs 3 servers. Going from 1 to a cluster starts JetStream empty
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
-	// +usage=Where JetStream keeps streams and buckets
+	// +usage=Where JetStream keeps streams and buckets. Set at install: a StatefulSet's volumes can't change after, so a later change fails the upgrade (the guide has the way round it)
 	// +ui:label=Storage
 	storage: {
 		// +usage=file: on a volume per server, kept across restarts. memory: in each server's memory, lost when it restarts
@@ -42,7 +42,7 @@ parameter: {
 		// +ui:optionLabel=file:File, on a volume
 		// +ui:optionLabel=memory:Memory
 		type: *"file" | "memory"
-		// +usage=How much JetStream may hold on each server. Default: 10Gi for file, 1Gi for memory. A volume can grow but not shrink
+		// +usage=How much JetStream may hold on each server. Default: 10Gi for file, 1Gi for memory
 		// +ui:label=Size
 		// +ui:type=Memory
 		size?: =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
@@ -51,7 +51,7 @@ parameter: {
 		// +ui:label=Storage Class
 		storageClassName?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	}
-	// +usage=Turns on users and accounts, from a Secret in the addon's namespace on each cluster with key auth.conf: a NATS config fragment with accounts, users and permissions. Make it before enabling, such as with kubectl create secret generic nats-auth -n nats --from-file=auth.conf. The servers reload it when it changes. Leave unset to let any client connect, as NATS does by default
+	// +usage=Turns on users and accounts, from a Secret in the addon's namespace on each cluster with key auth.conf: a NATS config fragment with accounts, users and permissions. Make it before enabling, such as with kubectl create secret generic nats-auth -n nats --from-file=auth.conf. The servers reload it when it changes. Leave unset to let any client connect, as NATS does by default. Turn it on before making streams: those made without it can't be read once accounts are on
 	// +ui:label=Auth
 	// +ui:docs=https://docs.nats.io/running-a-nats-service/configuration/securing_nats/accounts
 	auth?: {

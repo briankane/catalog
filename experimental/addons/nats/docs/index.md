@@ -70,8 +70,22 @@ use it at your own risk.
 
 `replicas` runs a cluster of servers: 1, or an odd number from 3. JetStream needs a majority of its servers up, so
 an even number gains nothing over the odd one below it, and two lose JetStream when either goes. A stream with
-`replicas: 3` needs three servers. `storage` sizes each server's volume, or keeps JetStream in memory, which is
-faster and lost on restart. A volume can grow, but not shrink. `websocket` opens port 8080 for browser clients, and
+`replicas: 3` needs three servers. Pick it before anything you'd miss is in JetStream: going from one server to a
+cluster starts JetStream again empty, as a lone server's streams don't carry into a cluster. NACK makes the streams,
+buckets and stores again, with no messages in them.
+
+`storage` sizes each server's volume, or keeps JetStream in memory, which is faster and lost on restart. Set it at
+install: a StatefulSet's volumes can't change, so a later `storage` change fails the upgrade with `updates to
+statefulset spec for fields other than ... are forbidden`. To grow the volumes, resize each claim (where its
+StorageClass allows), then delete the StatefulSet alone, which leaves the servers running, and upgrade again:
+
+```shell
+kubectl patch pvc nats-js-nats-0 -n nats -p '{"spec":{"resources":{"requests":{"storage":"20Gi"}}}}'
+kubectl delete statefulset nats -n nats --cascade=orphan
+vela addon upgrade nats storage.size=20Gi
+```
+
+`websocket` opens port 8080 for browser clients, and
 `natsBox` runs a pod with the `nats` CLI.
 
 `server=false` runs NACK alone, against a NATS you already run, at `natsURL`. With one chart, `releaseName` can name
@@ -81,7 +95,8 @@ Already running NATS or NACK, from a `helm install`, your own Argo CD Applicatio
 [Already running nats?](/addons/catalog/nats/already-running) has what the addon does with them, what it refuses,
 and how to hand them over. A plain `helm install nats` and `helm install nack` in `nats`, as NATS's own docs write
 them, are taken over in place; a NACK in legacy mode moves to control-loop mode, and its streams and consumers carry
-on as they were.
+on as they were. A `nats` release with JetStream off, or a different volume size, can't be taken over as it is, for
+the same reason `storage` can't change: delete its StatefulSet with `--cascade=orphan` first, as above.
 
 ## Auth
 
@@ -105,6 +120,10 @@ system_account: SYS
 kubectl create secret generic nats-auth -n nats --from-file=auth.conf
 vela addon enable nats auth.secret=nats-auth
 ```
+
+Turn auth on before making streams. Streams made without it sit in NATS's default account, which accounts don't carry
+over: with auth on, the servers fail their health check (`could not be recovered`) until those streams' folders,
+under `/data/jetstream/$G` on each server, are moved aside.
 
 Write passwords as bcrypt hashes (`nats server passwd` makes one), or use NKeys or a JWT resolver through `values`.
 See [Securing NATS](https://docs.nats.io/running-a-nats-service/configuration/securing_nats) for the format.
