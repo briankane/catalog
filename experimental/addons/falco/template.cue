@@ -217,7 +217,9 @@ _install: {
 				if parameter.alerts.secret != _|_ {existingSecret: *parameter.alerts.secret | _}
 				if parameter.alerts.alertmanagerURL != _|_ {
 					alertmanager: {
-						hostport:    *parameter.alerts.alertmanagerURL | _
+						hostport: *parameter.alerts.alertmanagerURL | _
+						// Alertmanager 0.27 dropped the v1 API the chart posts to by default.
+						endpoint:    *"/api/v2/alerts" | _
 						extralabels: *_appLabels | _
 						if parameter.alerts.minPriority != _|_ {minimumpriority: *parameter.alerts.minPriority | _}
 					}
