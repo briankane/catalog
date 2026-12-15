@@ -69,7 +69,7 @@ template: {
 		// +usage=The list of ClusterRoles and Roles that may be associated with the `system:unauthenticated` group and `system:anonymous` user.
 		// +ui:label=Allowed Roles
 		allowedRoles?: [...string]
-		// +usage=A boolean indicating whether `system:authenticated` should also be disallowed by this policy.. Default: false
+		// +usage=A boolean indicating whether `system:authenticated` should also be disallowed by this policy. Default: false
 		// +ui:label=Disallow Authenticated
 		disallowAuthenticated?: bool
 		// +usage=Enforcement action: deny refuses a matching write; dryrun lets it through and leaves it to the audit to report; warn lets it through with a warning to whoever wrote it. The audit reports what breaks it whichever is set

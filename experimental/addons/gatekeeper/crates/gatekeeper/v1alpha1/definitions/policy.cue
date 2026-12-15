@@ -62,7 +62,6 @@ template: {
 								if v.messageExpression != _|_ {messageExpression: v.messageExpression}
 							}]
 							if C.variables != _|_ {variables: C.variables}
-							if C.generateVAP != _|_ {generateVAP: C.generateVAP}
 						}
 					}]
 				}
@@ -88,7 +87,7 @@ template: {
 		// +ui:label=Engine
 		// +ui:oneOf
 		engine: close({
-			// +usage=CEL validations, as a ValidatingAdmissionPolicy writes them. object is the object written, oldObject what it replaces, variables.params the constraint's parameters, and variables.anyObject whichever of the two is set
+			// +usage=CEL validations, as a ValidatingAdmissionPolicy writes them. object is the object written, oldObject what it replaces, variables.params the constraint's parameters, and variables.anyObject whichever of the two is set. Gatekeeper also generates a ValidatingAdmissionPolicy from them, with a binding per constraint, so the API server enforces the template itself, while Gatekeeper is down too
 			// +ui:label=CEL
 			cel: close({
 				// +usage=CEL expressions an object must make true, each with the message shown when it doesn't
@@ -117,10 +116,6 @@ template: {
 					// +usage=The CEL expression
 					expression: string
 				}]
-				// +usage=Have the API server enforce the template itself, as a ValidatingAdmissionPolicy Gatekeeper generates, with a binding per constraint. Default: Gatekeeper's, on from 3.24. The API server then enforces it while Gatekeeper is down, and after the addon is disabled if the template is left behind
-				// +ui:label=Generate VAP
-				// +ui:advanced
-				generateVAP?: bool
 			})
 		}) | close({
 			// +usage=A Rego policy: package and violation rules, as Gatekeeper's templates write them
