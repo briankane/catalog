@@ -80,9 +80,10 @@ _observed: {
 	_status: *"True" | string
 	_reason: *"Ready" | string
 	_msg:    *"Account is ready" | string
+	_spec: {...}
 	output: {
 		metadata: generation: _gen
-		spec: *{name: "shop-nats", creds: {secret: name: "shop-nats-creds", file: "nats.creds"}} | {...}
+		spec: _spec
 		status: {
 			observedGeneration: 1
 			conditions: [{type: "Ready", status: _status, reason: _reason, message: _msg, lastTransitionTime: "2026-12-15T10:00:00Z"}]
@@ -92,7 +93,7 @@ _observed: {
 
 "healthy once NACK has taken it up, naming the Secret it reads": test.#ComponentStatus & _acct & {
 	parameter: credentials: creds: secret: "shop-nats-creds"
-	observed: _observed
+	observed: _observed & {_spec: {name: "shop-nats", creds: {secret: name: "shop-nats-creds", file: "nats.creds"}}}
 	expect: {
 		healthy: true
 		message: "NACK connects for this namespace's objects with the creds in Secret shop-nats-creds"
@@ -102,7 +103,7 @@ _observed: {
 
 "to other servers, with a user": test.#ComponentStatus & _acct & {
 	parameter: credentials: user: secret: "shop-nats-user"
-	observed: _observed & {output: spec: {name: "shop-nats", servers: ["nats://a:4222", "nats://b:4222"], user: {secret: name: "shop-nats-user", user: "username", password: "password"}}}
+	observed: _observed & {_spec: {name: "shop-nats", servers: ["nats://a:4222", "nats://b:4222"], user: {secret: name: "shop-nats-user", user: "username", password: "password"}}}
 	expect: {
 		message: "NACK connects for this namespace's objects with the user and password in Secret shop-nats-user, to nats://a:4222, nats://b:4222"
 		details: {credentials: "user", secret: "shop-nats-user", servers: "nats://a:4222, nats://b:4222"}
@@ -111,13 +112,13 @@ _observed: {
 
 "without credentials": test.#ComponentStatus & _acct & {
 	parameter: {}
-	observed: _observed & {output: spec: {name: "shop-nats"}}
+	observed: _observed & {_spec: {name: "shop-nats"}}
 	expect: message: "NACK connects for this namespace's objects with no credentials"
 }
 
 "unhealthy while it waits on what uses it, as it is deleted": test.#ComponentStatus & _acct & {
 	parameter: credentials: creds: secret: "shop-nats-creds"
-	observed: _observed & {_status: "False", _reason: "Finalizing", _msg: "Account has dependent resources that must be deleted first"}
+	observed: _observed & {_spec: {name: "shop-nats", creds: {secret: name: "shop-nats-creds", file: "nats.creds"}}, _status: "False", _reason: "Finalizing", _msg: "Account has dependent resources that must be deleted first"}
 	expect: {healthy: false, message: "Account has dependent resources that must be deleted first"}
 }
 
