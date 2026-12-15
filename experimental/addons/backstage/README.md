@@ -2,9 +2,9 @@
 
 Puts your KubeVela Applications in [Backstage](https://backstage.io), the CNCF developer portal. Installs Backstage from
 the project's chart at `https://backstage.github.io/charts` into the `backstage` namespace on the hub, on upstream's
-stock image pinned by digest, and a connector in `vela-system` that lists every Application as Backstage catalog YAML:
-each Application a System, each component a Component, with its workloads in the Kubernetes tab and a link to it in
-VelaUX. Ships a software template that writes new Applications.
+stock image pinned by digest, and a connector in `vela-system` that lists your Applications (not the addons' own) as
+Backstage catalog YAML: each Application a System, each component a Component, with its workloads in the Kubernetes tab
+and a link to it in VelaUX. Ships a software template that writes new Applications.
 
 It's in the catalog's experimental registry, which the first line adds.
 

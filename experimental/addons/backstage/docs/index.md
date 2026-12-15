@@ -3,7 +3,7 @@ title: Backstage
 ---
 
 The backstage addon puts your KubeVela Applications in [Backstage](https://backstage.io), the CNCF developer portal.
-It installs Backstage from the project's chart, and a small connector beside KubeVela that lists every Application as
+It installs Backstage from the project's chart, and a small connector beside KubeVela that lists your Applications as
 Backstage entities: each Application a System, each of its components a Component, with the workloads it runs in the
 Component's Kubernetes tab and a link back to it in VelaUX. A software template writes new Applications from a form.
 
@@ -74,6 +74,9 @@ An Application's annotations fill in what its System says, and its components' d
 | `backstage.oam.dev/system` | The System its components belong to, if not the Application's own |
 | `backstage.oam.dev/description`, `title`, `tags` | The System's description, title, and tags (comma separated) |
 | `backstage.oam.dev/catalog: "false"` | Leave the Application out of the catalog altogether |
+
+The Applications in `vela-system`, the addons' own, are left out, so the catalog holds your teams' Applications only.
+List them too with `systemApplications=true`.
 
 Delete an Application and its entities go at the catalog's next pass, in a few minutes.
 
