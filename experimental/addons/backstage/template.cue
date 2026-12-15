@@ -337,7 +337,11 @@ _connectorComponent: {
 		// With no Backstage beside it, the connector is what a Backstage elsewhere reaches.
 		exposeType: [if !parameter.chartInstall {parameter.serviceType}, "ClusterIP"][0]
 		ports: [{port: 8080, protocol: "TCP", expose: true}]
-		args: [if parameter.velauxURL != _|_ {"--velaux-url=\(parameter.velauxURL)"}]
+		args: [
+			if parameter.velauxURL != _|_ {"--velaux-url=\(parameter.velauxURL)"},
+			// Set either way, so the addon decides what is listed rather than the connector's default.
+			[if parameter.systemApplications {"--exclude-namespaces="}, "--exclude-namespaces=vela-system"][0],
+		]
 		if parameter.imagePullSecrets != _|_ {imagePullSecrets: parameter.imagePullSecrets}
 		readinessProbe: httpGet: {path: "/healthz", port: 8080}
 		livenessProbe: httpGet: {path: "/healthz", port: 8080}

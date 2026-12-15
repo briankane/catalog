@@ -108,6 +108,10 @@ parameter: {
 	// +ui:label=VelaUX URL
 	// +ui:placeholder=https://velaux.example.com
 	velauxURL?: =~"^https?://[^\\s/]+(/[^\\s]*)?$"
+	// +usage=List the Applications in vela-system too, the addons' own among them. Off, the catalog holds your teams' Applications only. 1.2.0 listed them
+	// +ui:advanced
+	// +ui:label=System Applications
+	systemApplications: *false | bool
 	// +usage=Show each component's workloads (pods, Deployments, restarts, events and logs) in the Kubernetes tab of its page, with read access to workload kinds on this cluster, never Secrets or ConfigMaps
 	// +ui:label=Kubernetes Tab
 	kubernetes: *true | bool
