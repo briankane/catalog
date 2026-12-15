@@ -11,8 +11,27 @@ import (
 
 // Application holds the parts of a KubeVela Application the connector reads.
 type Application struct {
-	Metadata ApplicationMeta `json:"metadata"`
-	Spec     ApplicationSpec `json:"spec"`
+	Metadata ApplicationMeta   `json:"metadata"`
+	Spec     ApplicationSpec   `json:"spec"`
+	Status   ApplicationStatus `json:"status"`
+}
+
+// ApplicationStatus is the parts of the Application's status its health is read from.
+type ApplicationStatus struct {
+	Phase    string          `json:"status,omitempty"`
+	Workflow *WorkflowStatus `json:"workflow,omitempty"`
+	Services []ServiceStatus `json:"services,omitempty"`
+}
+
+// WorkflowStatus is the Application's workflow phase.
+type WorkflowStatus struct {
+	Phase string `json:"status,omitempty"`
+}
+
+// ServiceStatus is one component's health, on one cluster.
+type ServiceStatus struct {
+	Name    string `json:"name"`
+	Healthy bool   `json:"healthy"`
 }
 
 // ApplicationMeta is the Application's object metadata.

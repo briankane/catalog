@@ -231,3 +231,31 @@ func TestCatalogTagsFitBackstage(t *testing.T) {
 		t.Errorf("tags %v, want %v", tags, want)
 	}
 }
+
+func TestTheCatalogCarriesHealth(t *testing.T) {
+	app := shopApp()
+	app.Status = ApplicationStatus{
+		Phase:    "running",
+		Workflow: &WorkflowStatus{Phase: "succeeded"},
+		Services: []ServiceStatus{{Name: "frontend", Healthy: true}, {Name: "api", Healthy: false}, {Name: "api", Healthy: true}},
+	}
+	got := catalog(t, &Server{List: fakeLister(app)}, "/catalog-info.yaml")
+	sys := got["System:shop/shop"].Metadata.Annotations
+	if sys["kubevela.io/health"] != "unhealthy" || sys["kubevela.io/workflow-phase"] != "succeeded" {
+		t.Errorf("an unhealthy component makes the Application unhealthy: %v", sys)
+	}
+	if h := got["Component:shop/shop-frontend"].Metadata.Annotations["kubevela.io/health"]; h != "healthy" {
+		t.Errorf("frontend %q", h)
+	}
+	if h := got["Component:shop/shop-api"].Metadata.Annotations["kubevela.io/health"]; h != "unhealthy" {
+		t.Errorf("api is unhealthy anywhere it runs: %q", h)
+	}
+	if _, ok := got["Component:shop/shop-org"].Metadata.Annotations["kubevela.io/health"]; ok {
+		t.Errorf("a component with no status has no health")
+	}
+	for phase, want := range map[string]string{"": "progressing", "workflowFailed": "failed", "workflowTerminated": "failed", "workflowSuspending": "suspended", "unhealthy": "unhealthy", "runningWorkflow": "progressing"} {
+		if got := appHealth(ApplicationStatus{Phase: phase}); got != want {
+			t.Errorf("%q is %q, want %q", phase, got, want)
+		}
+	}
+}
