@@ -11,12 +11,13 @@ _step: {
 	} & _props
 }
 
-// An object on _cluster ("" for the hub), or the error the API server gives for it.
+// An object on _cluster ("" for the hub), or the error the API server gives for it. A mock for the hub answers every
+// cluster, so a case lists the other clusters' mocks first.
 _read: {
 	_cluster: *"" | string
 	_kind:    string
 	_name:    string
-	_ns:      *"" | string
+	_ns:      string
 	_value: {...}
 	_err: *"" | string
 	out: {
@@ -36,17 +37,19 @@ _crd: {
 	let C = _cluster
 	let N = _name
 	let E = _err
-	out: (_read & {_cluster: C, _kind: "CustomResourceDefinition", _name: N, _err: E, _value: {metadata: name: N}}).out
+	out: (_read & {_cluster: C, _kind: "CustomResourceDefinition", _name: N, _ns: "", _err: E, _value: {metadata: name: N}}).out
 }
 
 _cnp: "ciliumnetworkpolicies.cilium.io"
 _ccnp: "ciliumclusterwidenetworkpolicies.cilium.io"
 
+_agentImage: "quay.io/cilium/cilium:v1.20.5@sha256:5b0cf1b3c4f1ad6e3b4c5f8a0b3f1e8c7d2a9b6e4f0c1d2e3f4a5b6c7d8e9f00"
+
 // The agent DaemonSet, running _image, or missing when _err is set.
 _agent: {
 	_cluster: *"" | string
 	_ns:      *"kube-system" | string
-	_image:   *"quay.io/cilium/cilium:v1.20.5@sha256:5b0cf1b3c4f1ad6e3b4c5f8a0b3f1e8c7d2a9b6e4f0c1d2e3f4a5b6c7d8e9f00" | string
+	_image:   *_agentImage | string
 	_ready:   *1 | int
 	_err:     *"" | string
 	let C = _cluster
@@ -62,7 +65,7 @@ _agent: {
 // Everything in place on _cluster.
 _installed: {
 	_cluster: *"" | string
-	_image:   *"quay.io/cilium/cilium:v1.20.5" | string
+	_image:   *_agentImage | string
 	let C = _cluster
 	let I = _image
 	out: [(_crd & {_cluster: C, _name: _cnp}).out, (_crd & {_cluster: C, _name: _ccnp}).out, (_agent & {_cluster: C, _image: I}).out]
@@ -148,10 +151,10 @@ _notFound: {
 "checks every cluster in clusters, naming the one without Cilium": test.#WorkflowStepExec & _step & {
 	_props: clusters: ["local", "eu-1"]
 	mocks: "vela/kube": "#Read": [
-		for r in (_installed & {}).out {r},
 		(_crd & {_cluster: "eu-1", _name: _cnp, _err: (_notFound & {_what: _cnp}).out}).out,
 		(_crd & {_cluster: "eu-1", _name: _ccnp, _err: (_notFound & {_what: _ccnp}).out}).out,
 		(_agent & {_cluster: "eu-1", _err: "daemonsets.apps \"cilium\" not found"}).out,
+		for r in (_installed & {}).out {r},
 	]
 	expect: {phase: "running", message: =~"^Waiting for Cilium on cluster eu-1: ciliumnetworkpolicies\\.cilium\\.io isn't there\\."}
 }
@@ -159,8 +162,8 @@ _notFound: {
 "passes several clusters, naming each one's version": test.#WorkflowStepExec & _step & {
 	_props: clusters: ["local", "eu-1"]
 	mocks: "vela/kube": "#Read": [
-		for r in (_installed & {}).out {r},
 		for r in (_installed & {_cluster: "eu-1", _image: "quay.io/cilium/cilium:v1.19.11"}).out {r},
+		for r in (_installed & {}).out {r},
 	]
 	expect: {phase: "succeeded", message: "Cilium 1.20.5 on local, 1.19.11 on eu-1"}
 }
