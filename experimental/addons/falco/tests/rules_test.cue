@@ -22,7 +22,8 @@ _rule: {
 	expect: output: {
 		apiVersion: "artifact.falcosecurity.dev/v1alpha1"
 		kind:       "Rulesfile"
-		metadata: {name: "falco-rules-shell-rules", namespace: "falco"}
+		// Every Application's rules share the Falco namespace, so the name carries the Application's namespace too.
+		metadata: {name: "platform-falco-rules-shell-rules", namespace: "falco"}
 		spec: {
 			inlineRules: [
 				{required_engine_version: "0.62.0"},
@@ -153,8 +154,8 @@ _programmed: [
 	observed: _observed & {_conditions: _programmed}
 	expect: {
 		healthy: true
-		message: "Installed on every node Falco runs on, in falco/falco-rules-shell-rules. Falco reloads it within seconds, best effort"
-		details: {rulesfile: "falco/falco-rules-shell-rules", priority: "60", reason: "Programmed"}
+		message: "Installed on every node Falco runs on, in falco/platform-falco-rules-shell-rules. Falco reloads it within seconds, best effort"
+		details: {rulesfile: "falco/platform-falco-rules-shell-rules", priority: "60", reason: "Programmed"}
 	}
 }
 
