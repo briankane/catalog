@@ -54,7 +54,7 @@ template: {
 		apiVersion: "artifact.falcosecurity.dev/v1alpha1"
 		kind:       "Rulesfile"
 		metadata: {
-			name:      "\(context.appName)-\(context.name)"
+			name:      "\(context.namespace)-\(context.appName)-\(context.name)"
 			namespace: parameter.falcoNamespace
 		}
 		spec: {
