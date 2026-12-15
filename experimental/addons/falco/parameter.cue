@@ -116,7 +116,6 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Resources
-	// +ui:label=Resources
 	resources?: {
 		// +usage=What it is guaranteed
 		// +ui:label=Requests
