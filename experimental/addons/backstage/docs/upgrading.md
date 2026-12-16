@@ -2,6 +2,26 @@
 title: Upgrading
 ---
 
+## From 2.1.0 to 2.2.0
+
+2.2.0 adds software templates drawn from VelaUX's definitions. With the defaults nothing changes: the config and
+catalog files are 2.1.0's byte for byte, so Backstage doesn't even roll, and the shipped template stays.
+
+```shell
+vela addon upgrade backstage --version 2.2.0
+```
+
+To switch to VelaUX's templates, the key needs `schema-reader` as well as `catalog-reader`. On a plain VelaUX, grant
+it to the key's service account on the **Permission Sets** page; on a Global Portal, upgrading each hub's VelaUX grants
+the portal's account both through `portalCatalogAccount`. Then:
+
+```shell
+vela addon enable backstage --version 2.2.0 templates.source=velaux
+```
+
+The shipped template goes and the generated ones appear. Runs of the shipped template stay in Backstage's history.
+To go back to 2.1.0, set `templates.source=shipped` and drop the `templates` settings first: 2.1.0 doesn't know them.
+
 ## From 2.0.0 to 2.1.0
 
 2.1.0 adds VelaUX as a catalog source and the Kubernetes tab across hubs. With the defaults nothing changes but the
