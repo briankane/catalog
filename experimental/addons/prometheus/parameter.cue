@@ -69,6 +69,86 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Monitor Labels
 	monitorLabels?: [string]: string
+	// +usage=Thanos for this Prometheus, with the thanos addon on the hub. Either a sidecar, which serves this Prometheus's data to Thanos Query and, with objectStorage, uploads each two-hour block to a bucket, or receive, which sends every sample to a Thanos Receive by remote write. Every Prometheus carries its cluster's name as the cluster label either way, which Thanos needs to tell the clusters apart
+	// +ui:label=Thanos
+	thanos?: {
+		// +usage=Upload each two-hour block to a bucket, for the thanos addon's Store Gateway to serve as history. Every cluster writing to the bucket needs the Secret in its own namespace. Leave it out for the sidecar alone, which Query reads live where it can reach it
+		// +ui:label=Object Storage
+		// +ui:oneOf
+		objectStorage?: close({
+			// +usage=An S3 or S3-compatible bucket, such as one from the seaweedfs addon, MinIO or AWS S3
+			// +ui:label=S3 or S3-compatible
+			s3: {
+				// +usage=The store's S3 address, such as http://shared-s3.storage:8333 for the seaweedfs addon. Leave it out for AWS S3
+				// +ui:label=Endpoint
+				// +ui:placeholder=http://shared-s3.storage:8333
+				endpoint?: =~"^https?://[^/\\s]+$"
+				// +usage=The bucket the blocks go to
+				// +ui:label=Bucket
+				// +ui:placeholder=metrics
+				bucket: =~"^[a-z0-9][-.a-z0-9]{1,61}[a-z0-9]$"
+				// +usage=The bucket's region. Default: us-east-1 with an endpoint
+				// +ui:label=Region
+				// +ui:placeholder=us-east-1
+				region?: =~"^[a-z0-9-]+$"
+				// +usage=Address the bucket in the path (endpoint/bucket) rather than as a host name, as most stores outside AWS need. Default: on with an endpoint, off without
+				// +ui:advanced
+				// +ui:label=Path Style
+				pathStyle?: bool
+				// +usage=Reach an https endpoint without checking its certificate. An http endpoint is plain HTTP whatever this says
+				// +ui:advanced
+				// +ui:label=Insecure
+				insecure: *false | bool
+				// +usage=A Secret in this namespace holding the access key, such as the one a seaweedfs bucket writes. Leave it out to use the pod's own cloud identity, such as IAM roles for service accounts on EKS
+				// +ui:label=Credentials Secret
+				secretRef?: {
+					// +usage=The Secret's name
+					// +ui:label=Name
+					// +ui:placeholder=metrics-s3
+					name: =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+					// +usage=Key holding the access key ID. Default: accessKey, as the seaweedfs addon writes it
+					// +ui:label=Access Key ID Key
+					accessKeyIdKey: *"accessKey" | =~"^[-._a-zA-Z0-9]+$"
+					// +usage=Key holding the secret access key. Default: secretKey, as the seaweedfs addon writes it
+					// +ui:label=Secret Access Key Key
+					secretAccessKeyKey: *"secretKey" | =~"^[-._a-zA-Z0-9]+$"
+				}
+			}
+		}) | close({
+			// +usage=A Secret in this namespace holding a whole Thanos objstore config, for GCS, Azure, Swift or any other store Thanos reads
+			// +ui:label=Thanos objstore Secret
+			secret: {
+				// +usage=The Secret's name
+				// +ui:label=Name
+				// +ui:placeholder=thanos-objstore
+				name: =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+				// +usage=Key holding the config. Default: objstore.yml
+				// +ui:label=Key
+				key: *"objstore.yml" | =~"^[-._a-zA-Z0-9]+$"
+			}
+		})
+		// +usage=Send every sample to a Thanos Receive by remote write, in place of the sidecar. Receive uploads the blocks, so leave objectStorage out
+		// +ui:label=Receive
+		receive?: {
+			// +usage=Receive's remote-write URL, the same from every cluster, the hub included, such as https://thanos-receive.example.com:10908/api/v1/receive
+			// +ui:label=URL
+			// +ui:placeholder=https://thanos-receive.example.com:10908/api/v1/receive
+			url: =~"^https?://[^\\s]+$"
+			// +usage=Sign in to Receive with a client certificate, from a kubernetes.io/tls Secret in this namespace on each cluster that also holds ca.crt, the CA Receive's certificate is checked against, as cert-manager writes them. Leave it out only for a Receive in the same cluster
+			// +ui:label=TLS
+			tls?: {
+				// +usage=The Secret's name
+				// +ui:label=Secret
+				// +ui:placeholder=thanos-receive-client
+				secret: =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+				// +usage=The name on Receive's certificate, where the URL's host isn't on it, such as an IP address
+				// +ui:advanced
+				// +ui:label=Server Name
+				// +ui:placeholder=thanos-receive.monitoring.svc
+				serverName?: string
+			}
+		}
+	}
 	// +usage=CPU and memory for each Prometheus replica. Default: none set
 	// +ui:advanced
 	// +ui:section=Pods
