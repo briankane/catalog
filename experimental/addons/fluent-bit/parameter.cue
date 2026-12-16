@@ -143,7 +143,7 @@ parameter: {
 	// +usage=How much the agents log about themselves
 	// +ui:advanced
 	// +ui:label=Log Level
-	logLevel: *"info" | "debug" | "warn" | "error" | "off"
+	logLevel: *"info" | "debug" | "trace" | "warning" | "error" | "off"
 	// +usage=Have Prometheus scrape the agents and the operator, with ServiceMonitors
 	// +ui:label=Monitoring
 	// +ui:requiresAddon=prometheus

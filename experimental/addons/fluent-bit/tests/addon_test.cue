@@ -207,10 +207,10 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 	expect: components: "fluent-operator": properties: values: fluentbit: filter: multiline: enable: true
 }
 
-"logLevel reaches the agents": test.#AddonRender & {
+"logLevel reaches the agents, in the operator's words": test.#AddonRender & {
 	addon: ".."
-	parameter: logLevel: "warn"
-	expect: components: "fluent-operator": properties: values: fluentbit: logLevel: "warn"
+	parameter: logLevel: "warning"
+	expect: components: "fluent-operator": properties: values: fluentbit: logLevel: "warning"
 }
 
 "monitoring turns on both ServiceMonitors": test.#AddonRender & {
@@ -271,7 +271,7 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 "values win over a parameter, and can turn Fluentd back on": test.#AddonRender & {
 	addon: ".."
 	parameter: {
-		logLevel: "warn"
+		logLevel: "warning"
 		values: "fluent-operator": {
 			fluentbit: logLevel: "debug"
 			fluentd: enable:     true
@@ -614,4 +614,10 @@ _ref: {
 	addon: ".."
 	parameter: outputs: [{name: "lk", type: "loki", host: "loki", credentials: keys: httpPassword: "hunter2 with spaces"}]
 	expect: error: =~"keys"
+}
+
+"refuses warn, which the operator's CRD doesn't take": test.#AddonRender & {
+	addon: ".."
+	parameter: logLevel: "warn"
+	expect: error: =~"logLevel"
 }
