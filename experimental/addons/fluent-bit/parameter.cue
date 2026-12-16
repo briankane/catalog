@@ -29,6 +29,16 @@ parameter: {
 		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,40}$"
 		// +usage=Where it sends: loki, opentelemetry (OTLP over HTTP, such as an OpenTelemetry Collector or ClickStack), elasticsearch, opensearch, http (JSON lines to any endpoint), s3, datadog, splunk (HTTP Event Collector), forward (to Fluentd, Fluent Bit or Vector) or stdout (the agents' own log, for a first look)
 		// +ui:label=Type
+		// +ui:optionLabel=loki:Loki
+		// +ui:optionLabel=opentelemetry:OpenTelemetry
+		// +ui:optionLabel=elasticsearch:Elasticsearch
+		// +ui:optionLabel=opensearch:OpenSearch
+		// +ui:optionLabel=http:HTTP
+		// +ui:optionLabel=splunk:Splunk
+		// +ui:optionLabel=datadog:Datadog
+		// +ui:optionLabel=forward:Forward
+		// +ui:optionLabel=s3:S3
+		// +ui:optionLabel=stdout:stdout
 		type: *"loki" | "opentelemetry" | "elasticsearch" | "opensearch" | "http" | "s3" | "datadog" | "splunk" | "forward" | "stdout"
 		// +usage=Send only these namespaces' logs. Leave empty for every namespace's
 		// +ui:label=Namespaces

@@ -178,6 +178,14 @@ template: {
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,30}$"
 			// +usage=Where it sends: loki, opentelemetry (OTLP over HTTP), elasticsearch, opensearch, http (JSON lines to any endpoint), splunk (HTTP Event Collector), datadog or forward (to Fluentd, Fluent Bit or Vector)
 			// +ui:label=Type
+			// +ui:optionLabel=loki:Loki
+			// +ui:optionLabel=opentelemetry:OpenTelemetry
+			// +ui:optionLabel=elasticsearch:Elasticsearch
+			// +ui:optionLabel=opensearch:OpenSearch
+			// +ui:optionLabel=http:HTTP
+			// +ui:optionLabel=splunk:Splunk
+			// +ui:optionLabel=datadog:Datadog
+			// +ui:optionLabel=forward:Forward
 			type: *"loki" | "opentelemetry" | "elasticsearch" | "opensearch" | "http" | "splunk" | "datadog" | "forward"
 			// +usage=Host to send to. Default for datadog: http-intake.logs.datadoghq.com
 			// +ui:label=Host
