@@ -174,3 +174,13 @@ _live: {
 	parameter: {schedule: "@daily", fault: stress: {}}
 	expect: error: =~"stress needs cpu, memory or both"
 }
+
+"reads a Schedule that has never run, whose time Chaos Mesh writes as null": test.#TraitStatus & _sched & {
+	parameter: {schedule: "0 10 * * 1-5", fault: pod: {}}
+	observed: outputs: schedule: (_live & {_status: time: null}).out
+	expect: {
+		healthy: true
+		message: "On 0 10 * * 1-5, not run yet"
+		details: {lastRun: "", running: "0"}
+	}
+}
