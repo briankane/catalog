@@ -19,7 +19,7 @@ kagent 1.x is a rewrite rather than an upgrade: a new API group, and agents that
 | kagent | 0.10.7 | 1.0.2 |
 | An agent runs as | a Deployment | a gVisor or microVM sandbox on Agent Substrate, snapshotted while idle |
 | Definitions | `kagent/v1alpha1/*`, on `kagent.dev` | `kagent/v2alpha1/*`, on `api.kagent.dev` |
-| Database | a bundled PostgreSQL, or your own | your own PostgreSQL, prepared as [below](#database-on-1x) |
+| Database | a bundled PostgreSQL, or your own | a CloudNativePG cluster, or your own, as [below](#database-on-1x) |
 | What an agent reaches | anything | only the origins an [`egress`](/addons/catalog/kagent/definitions/kagent-v2alpha1-egress) trait grants |
 | Needs | Kubernetes 1.29 or later | Kubernetes 1.35 or later and the agent-substrate addon |
 
@@ -364,7 +364,6 @@ gateway, so the agent never holds them.
   which managed clusters can't do: see the agent-substrate addon's page).
 - **The agent-substrate addon**, enabled and running. `vela addon enable kagent line=1.x` enables it first if it is
   missing, and the install waits for Substrate's API server before kagent starts.
-- **A PostgreSQL** of your own, prepared as [below](#database-on-1x). kagent 1.x has no bundled database.
 - **The model's API key** in a Secret in `kagent`, as on 0.10.
 
 ### Install
@@ -373,10 +372,6 @@ gateway, so the agent never holds them.
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
 vela addon enable agent-substrate
 kubectl create namespace kagent
-kubectl -n kagent create secret generic kagent-postgres-owner \
-  --from-literal=ownerConnectionString='postgres://kagent_owner_user:<password>@db.example.com:5432/kagent?sslmode=require'
-kubectl -n kagent create secret generic kagent-postgres-readwrite \
-  --from-literal=readWriteConnectionString='postgres://kagent_readwrite_user:<password>@db.example.com:5432/kagent?sslmode=require'
 kubectl -n kagent create secret generic kagent-openai --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY"
 vela addon enable kagent line=1.x
 ```
@@ -417,7 +412,9 @@ own:
 | `harnesses` | `[kagent]` | The default Harnesses to make: `kagent`, `claude` (Claude Code), `codex` |
 | `snapshotLocation` | `s3://ate-snapshots/kagent/` | Where the default Harnesses snapshot to, the bundled RustFS's bucket by default |
 | `runtimeDefaults.cpu`, `.memory` | `1`, `1Gi` | Each agent sandbox's size, unless its Harness says otherwise |
-| `database.external.*` | see [below](#database-on-1x) | The PostgreSQL's Secrets, roles and schema |
+| `database.provider` | `cloudnative-pg` | Where the PostgreSQL comes from: `cloudnative-pg`, or `external`, as [below](#database-on-1x) |
+| `database.instances`, `.storageSize`, `.storageClass` | `1`, `10Gi`, the default | The CloudNativePG cluster's size |
+| `database.external.*` | see [below](#database-on-1x) | An external PostgreSQL's Secrets, roles and schema |
 | `memory` | `false` | Agent memory, stored as vectors: needs pgvector in the database |
 | `ui` | `true` | kagent's UI |
 
@@ -428,9 +425,22 @@ needs an identity provider the addon doesn't set up yet.
 
 ### Database on 1.x
 
-kagent 1.x keeps sessions, tasks and memory in a PostgreSQL you run, with two logins: an owner, which creates the
-schema and runs migrations, and a read/write login for everything else. Create the roles, logins and schema with
-kagent's [setup.sql](https://github.com/kagent-dev/kagent/blob/v1.0.2/go/core/pkg/postgressetup/setup.sql), as a
+kagent 1.x keeps sessions, tasks and memory in PostgreSQL, with two logins: an owner, which creates the schema and
+runs migrations, and a read/write login for everything else, each taking a role of the same name without `_user`.
+
+By default the addon makes it with the [CloudNativePG](/addons/catalog/cloudnative-pg/) addon, which line 1.x
+enables too: a cluster named `kagent-postgres` in `kagent`, one instance on a 10Gi volume. The cluster runs the same
+setup as kagent's own
+[setup.sql](https://github.com/kagent-dev/kagent/blob/v1.0.2/go/core/pkg/postgressetup/setup.sql) once, as it is
+made, and the operator keeps the two logins. Their passwords are made in the cluster by a Job, in
+`kagent-postgres-owner` and `kagent-postgres-readwrite`, each with the whole connection string under `uri`, which the
+controller reads. No password or connection string passes through the addon. The connection is encrypted
+(`sslmode=require`) but kagent doesn't check the database's certificate. With `memory=true`, the cluster makes the
+pgvector extension as it starts; CloudNativePG's standard images carry it.
+
+#### Your own database
+
+Set `database.provider=external` to bring your own. Create the roles, logins and schema with kagent's setup.sql, as a
 database administrator:
 
 ```shell
@@ -443,19 +453,26 @@ psql "$ADMIN_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
   --file=setup.sql
 ```
 
-Then put each login's connection string in its Secret in `kagent`, under the key the chart reads, as in
-[Install](#install-1): `kagent-postgres-owner` with `ownerConnectionString`, and `kagent-postgres-readwrite` with
-`readWriteConnectionString`. The addon passes kagent the Secrets' names only, so the strings never pass through it.
-Other names, roles or a schema other than `kagent` go in `database.external`:
+Then put each login's connection string in its Secret in `kagent`, under the key the chart reads:
 
 ```shell
-vela addon enable kagent line=1.x database.external.ownerSecret=pg-owner database.external.readWriteSecret=pg-rw
+kubectl -n kagent create secret generic kagent-postgres-owner \
+  --from-literal=ownerConnectionString='postgres://kagent_owner_user:<password>@db.example.com:5432/kagent?sslmode=require'
+kubectl -n kagent create secret generic kagent-postgres-readwrite \
+  --from-literal=readWriteConnectionString='postgres://kagent_readwrite_user:<password>@db.example.com:5432/kagent?sslmode=require'
+```
+
+The addon passes kagent the Secrets' names only, so the strings never pass through it. Other names, roles or a schema
+other than `kagent` go in `database.external`:
+
+```shell
+vela addon enable kagent line=1.x database.provider=external database.external.ownerSecret=pg-owner database.external.readWriteSecret=pg-rw
 ```
 
 With `database.external.clientCertificate=true` the logins use Substrate's pod certificates instead of passwords: the
 connection strings then name the files under `/run/postgres.podcert.ate.dev`, and the agent-substrate addon must grant
 kagent's controller those database users. `memory=true` needs the [pgvector](https://github.com/pgvector/pgvector)
-extension in the database.
+extension in the database. The cloudnative-pg addon is enabled with line 1.x even for an external database.
 
 ### Your first agent on 1.x
 
@@ -493,8 +510,8 @@ components. kmcp is gone, and so is 0.10's `mcp-server`.
 
 - **The `kagent` namespace only.** Substrate's default clients name kagent's controller there.
 - **No sign-in.** kagent's API runs with auth mode `insecure`, so keep it inside the cluster, as on 0.10.
-- **Your own database.** There is no bundled PostgreSQL, and CloudNativePG can't prepare one for kagent yet: its
-  Database resource can't set the default privileges setup.sql grants.
+- **The database stays.** Disabling the addon leaves the `kagent-postgres` cluster and its Secrets; enabling it again
+  takes them back.
 - **microVM workers are untested** by the addon; gVisor is the default and what it is tested on.
 - **The namespace stays.** Disabling the addon leaves `kagent`, with the Secrets you made in it.
 - **VelaUX cannot add these definitions to an application yet**, as on 0.10. Write the Application in YAML, with the

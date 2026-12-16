@@ -26,10 +26,13 @@ requirements: [{kubernetes: ">=1.35.0", scenario: "kagent-1-chart"}]
 
 // fluxcd 4.0.0 is the first to run Flux 2.3 or later (HelmRelease v2), argocd 1.0.0 the first to run Argo CD 3.1 or
 // later (OCI sources, server-side apply). agent-substrate 1.0.0 installs the Substrate 1.0 that kagent 1.0 pairs with.
+// cloudnative-pg 1.0.0 is the first whose cluster takes setup SQL and sign-in roles. It comes with line 1.x's chart
+// even for an external database: a scenario reads only what every line declares.
 dependencies: [
 	{name: "fluxcd", version: ">=4.0.0", scenario: "flux"},
 	{name: "argocd", version: ">=1.0.0", scenario: "argo"},
 	{name: "agent-substrate", version: ">=1.0.0", scenario: "kagent-1-chart"},
+	{name: "cloudnative-pg", version: ">=1.0.0", scenario: "kagent-1-chart"},
 ]
 
 // Lines version our definitions' contract, not kagent's: v1alpha1 for kagent 0.10's kagent.dev API, v2alpha1 for

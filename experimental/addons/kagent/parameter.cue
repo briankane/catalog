@@ -208,34 +208,54 @@ parameter: {
 		}
 	}
 	if line == "1.x" {
-		// +usage=The PostgreSQL kagent 1.x keeps sessions, tasks and memory in, which you prepare: an owner and a read/write role, a schema, and two Secrets in kagent's namespace holding the connection strings, as the addon's guide shows
+		// +usage=The PostgreSQL kagent 1.x keeps sessions, tasks and memory in: an owner and a read/write role, a schema, and a login for each. Connection strings and passwords never pass through the addon
 		// +ui:label=Database
 		database: {
-			// +usage=A PostgreSQL you run, reached through connection strings in Secrets
-			// +ui:label=External
-			external: {
-				// +usage=Secret holding the owner login's connection string, under the key ownerConnectionString. The owner creates the schema and runs migrations
-				// +ui:label=Owner Secret
-				ownerSecret: *"kagent-postgres-owner" | string
-				// +usage=Secret holding the read/write login's connection string, under the key readWriteConnectionString, used for every query
-				// +ui:label=Read/Write Secret
-				readWriteSecret: *"kagent-postgres-readwrite" | string
-				// +usage=Role the owner login assumes on each connection
+			// +usage=cloudnative-pg, a PostgreSQL cluster in kagent's namespace from the cloudnative-pg addon, which is then enabled with this one, set up and kept by it; or external, one you prepare, whose connection strings the addon reads from two Secrets in kagent's namespace, as the addon's guide shows. Default: cloudnative-pg
+			// +ui:label=Provider
+			// +ui:optionLabel=cloudnative-pg:CloudNativePG
+			// +ui:optionLabel=external:External
+			provider: *"cloudnative-pg" | "external"
+			if provider == "cloudnative-pg" {
+				// +usage=PostgreSQL instances: one primary, the rest streaming replicas that take over if it fails. Default: 1
+				// +ui:label=Instances
+				instances: *1 | int & >=1
+				// +usage=Size of each instance's volume. Default: 10Gi
+				// +ui:label=Storage Size
+				// +ui:type=Memory
+				storageSize: *"10Gi" | =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+				// +usage=StorageClass for the volumes. Default: the cluster's default class
 				// +ui:advanced
-				// +ui:label=Owner Role
-				ownerRole: *"kagent_owner" | string
-				// +usage=Role the read/write login assumes on each connection
-				// +ui:advanced
-				// +ui:label=Read/Write Role
-				readWriteRole: *"kagent_readwrite" | string
-				// +usage=Schema kagent's tables live in
-				// +ui:advanced
-				// +ui:label=Schema
-				schema: *"kagent" | string
-				// +usage=Sign in with Agent Substrate's pod certificates instead of passwords: the connection strings then name the files under /run/postgres.podcert.ate.dev, and the agent-substrate addon's clients must grant kagent's controller its database users
-				// +ui:advanced
-				// +ui:label=Client Certificates
-				clientCertificate: *false | bool
+				// +ui:label=Storage Class
+				storageClass?: string
+			}
+			if provider == "external" {
+				// +usage=A PostgreSQL you run, reached through connection strings in Secrets
+				// +ui:label=External
+				external: {
+					// +usage=Secret holding the owner login's connection string, under the key ownerConnectionString. The owner creates the schema and runs migrations
+					// +ui:label=Owner Secret
+					ownerSecret: *"kagent-postgres-owner" | string
+					// +usage=Secret holding the read/write login's connection string, under the key readWriteConnectionString, used for every query
+					// +ui:label=Read/Write Secret
+					readWriteSecret: *"kagent-postgres-readwrite" | string
+					// +usage=Role the owner login assumes on each connection
+					// +ui:advanced
+					// +ui:label=Owner Role
+					ownerRole: *"kagent_owner" | string
+					// +usage=Role the read/write login assumes on each connection
+					// +ui:advanced
+					// +ui:label=Read/Write Role
+					readWriteRole: *"kagent_readwrite" | string
+					// +usage=Schema kagent's tables live in
+					// +ui:advanced
+					// +ui:label=Schema
+					schema: *"kagent" | string
+					// +usage=Sign in with Agent Substrate's pod certificates instead of passwords: the connection strings then name the files under /run/postgres.podcert.ate.dev, and the agent-substrate addon's clients must grant kagent's controller its database users
+					// +ui:advanced
+					// +ui:label=Client Certificates
+					clientCertificate: *false | bool
+				}
 			}
 		}
 	}

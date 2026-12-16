@@ -33,8 +33,9 @@ vela addon enable agent-substrate
 vela status addon-agent-substrate -n vela-system
 ```
 
-Prepare kagent 1.x's PostgreSQL and its two Secrets, as [Database on 1.x](/addons/catalog/kagent/#database-on-1x)
-shows. It can be the server 0.10 used, with a new schema and new logins.
+kagent 1.x gets a CloudNativePG cluster of its own by default. To keep using your own server, prepare it and its two
+Secrets as [Database on 1.x](/addons/catalog/kagent/#database-on-1x) shows, and add `database.provider=external`
+below: it can be the server 0.10 used, with a new schema and new logins.
 
 ## 3. Disable kagent 0.10
 

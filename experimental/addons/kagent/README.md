@@ -16,8 +16,8 @@ kubectl -n kagent create secret generic kagent-openai --from-literal=OPENAI_API_
 vela addon enable kagent
 ```
 
-For kagent 1.x, enable the agent-substrate addon and prepare a PostgreSQL first, as the
-[addon docs](docs/index.md#kagent-1x-on-agent-substrate) show, then:
+For kagent 1.x, enable the agent-substrate addon first; the database comes from the cloudnative-pg addon, as the
+[addon docs](docs/index.md#kagent-1x-on-agent-substrate) show:
 
 ```shell
 vela addon enable kagent line=1.x

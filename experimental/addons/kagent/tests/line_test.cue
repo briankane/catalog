@@ -1,6 +1,7 @@
-import "vela/test"
+import ( "vela/test"
 
-// Picking the line: 0.10 by default, kagent 1.x on Agent Substrate with line 1.x.
+	// Picking the line: 0.10 by default, kagent 1.x on Agent Substrate with line 1.x.
+)
 
 _one: {
 	addon: ".."
@@ -52,9 +53,11 @@ _crate2: {
 				} @exact()
 			}
 			"kagent-resource-topology": type: "k8s-objects"
-			"kagent-namespace"?:              _|_
+			"kagent-namespace"?: _|_
 		}
-		application: spec: workflow: steps: [{type: "kagent-substrate-check"}] @contains() @not()
+		application: spec: workflow: {
+			steps: [{type: "kagent-substrate-check"}] @contains() @not()
+		}
 	}
 }
 
@@ -96,7 +99,9 @@ _crate2: {
 }
 
 "line 1.x needs the agent-substrate addon, and Kubernetes 1.35 or later for the chart": test.#AddonRender & _one & {
-	expect: plan: dependencies: [{name: "agent-substrate", version: ">=1.0.0"}] @contains()
+	expect: plan: {
+		dependencies: [{name: "agent-substrate", version: ">=1.0.0"}] @contains()
+	}
 }
 
 "line 0.10 needs no agent-substrate": test.#AddonRender & {
@@ -114,13 +119,17 @@ _crate2: {
 				metadata: {name: "kagent", labels: "ate.dev/api-access": "true"}
 			}]
 		}
-		application: spec: policies: [{
-			type: "garbage-collect"
-			properties: rules: [{selector: componentNames: ["kagent-namespace"], strategy: "never"}] @contains()
-		}, {
-			type: "take-over"
-			properties: rules: [{selector: componentNames: ["kagent-namespace"]}]
-		}] @contains()
+		application: spec: {
+			policies: [{
+				type: "garbage-collect"
+				properties: {
+					rules: [{selector: componentNames: ["kagent-namespace"], strategy: "never"}] @contains()
+				}
+			}, {
+				type: "take-over"
+				properties: rules: [{selector: componentNames: ["kagent-namespace"]}]
+			}] @contains()
+		}
 	}
 }
 
@@ -129,10 +138,14 @@ _crate2: {
 		application: spec: workflow: steps: [
 			{name: "install-owners"},
 			{name: "substrate-check", type: "kagent-substrate-check"},
+			{name: "namespace", type: "deploy", properties: policies: ["kagent-namespace-only", "deploy-kagent"]},
+			{name: "database", type: "deploy", properties: policies: ["kagent-database", "deploy-kagent-database"]},
 			{name: "deploy", type: "deploy", properties: policies: ["kagent-components", "deploy-kagent"]},
 			{name: "crate-kagent"},
 		]
-		application: spec: policies: [{name: "kagent-components", type: "override"}] @contains()
+		application: spec: {
+			policies: [{name: "kagent-components", type: "override"}] @contains()
+		}
 		definitions: WorkflowStepDefinition: "kagent-substrate-check": _
 	}
 }
@@ -140,9 +153,13 @@ _crate2: {
 "line 1.x with chartInstall false still checks nothing and installs the definitions alone": test.#AddonRender & _one & {
 	parameter: chartInstall: false
 	expect: {
-		application: spec: components: [{type: "helmchart"}] @contains() @not()
+		application: spec: {
+			components: [{type: "helmchart"}] @contains() @not()
+		}
 		components: "crate-kagent": type: "k8s-objects"
-		application: spec: workflow: steps: [{type: "kagent-substrate-check"}] @contains() @not()
+		application: spec: workflow: {
+			steps: [{type: "kagent-substrate-check"}] @contains() @not()
+		}
 	}
 }
 
@@ -162,23 +179,24 @@ _crate2: {
 		harnesses: {
 			enabled:          true
 			snapshotLocation: "s3://ate-snapshots/kagent/"
-			kagent: enabled:  true
-			claude: enabled:  false
-			codex: enabled:   false
+			kagent: enabled: true
+			claude: enabled: false
+			codex: enabled:  false
 		}
 		config: {
 			runtimeDefaults: {cpu: "1", memory: "1Gi"}
 			database: {owner: role: "kagent_owner", readWrite: role: "kagent_readwrite", schema: "kagent", vectorEnabled?: _|_}
 		}
 		database: postgres: {
-			ownerConnectionStringSecretRef: {name: "kagent-postgres-owner", key: "ownerConnectionString"}
-			readWriteConnectionStringSecretRef: {name: "kagent-postgres-readwrite", key: "readWriteConnectionString"}
+			// The CloudNativePG cluster's role Secrets.
+			ownerConnectionStringSecretRef: {name: "kagent-postgres-owner", key: "uri"}
+			readWriteConnectionStringSecretRef: {name: "kagent-postgres-readwrite", key: "uri"}
 			clientCertificate: enabled: false
 		}
 		// 0.10's settings stay out.
-		kmcp?:                _|_
-		"k8s-agent"?:         _|_
-		"grafana-mcp"?:       _|_
+		kmcp?:          _|_
+		"k8s-agent"?:   _|_
+		"grafana-mcp"?: _|_
 		database: postgres: bundled?: _|_
 	}
 }
@@ -228,6 +246,7 @@ _crate2: {
 }
 
 "line 1.x names the external database's Secrets, roles and schema": test.#AddonRender & _one & {
+	parameter: database: provider: "external"
 	parameter: database: external: {
 		ownerSecret:       "pg-owner"
 		readWriteSecret:   "pg-rw"
@@ -323,17 +342,17 @@ _crate2: {
 "refuses a 1.x version on line 0.10, naming the switch": test.#AddonRender & {
 	addon: ".."
 	parameter: version: "1.0.2"
-	expect: error: =~"version 1.0.2 is kagent 1.x: set line=1.x, or give a 0.10 version"
+	expect: error:      =~"version 1.0.2 is kagent 1.x: set line=1.x, or give a 0.10 version"
 }
 
 "refuses a 0.10 version on line 1.x": test.#AddonRender & _one & {
 	parameter: version: "0.10.7"
-	expect: error: =~"version 0.10.7 is kagent 0.10: set line=0.10, or give a 1.x version"
+	expect: error:      =~"version 0.10.7 is kagent 0.10: set line=0.10, or give a 1.x version"
 }
 
 "refuses another namespace on line 1.x": test.#AddonRender & _one & {
 	parameter: namespace: "agents"
-	expect: error: =~"line 1.x installs kagent into the kagent namespace"
+	expect: error:        =~"line 1.x installs kagent into the kagent namespace"
 }
 
 "refuses Mistral on line 0.10": test.#AddonRender & {
@@ -359,7 +378,7 @@ _crate2: {
 
 "refuses harnesses on line 1.x with no snapshot location": test.#AddonRender & _one & {
 	parameter: snapshotLocation: ""
-	expect: error: =~"snapshotLocation"
+	expect: error:               =~"snapshotLocation"
 }
 
 "refuses a switch from 0.10 to 1.x in place, naming the cutover": test.#AddonRender & _one & {
@@ -369,14 +388,14 @@ _crate2: {
 }
 
 "refuses a switch from 1.x back to 0.10 in place": test.#AddonRender & {
-	addon: ".."
+	addon:           ".."
 	previousVersion: "2.0.0"
 	previousParameters: line: "1.x"
-	expect: error: =~"line 0.10 replaces kagent 1.x"
+	expect: error:            =~"line 0.10 replaces kagent 1.x"
 }
 
 "an upgrade on 0.10 with the stored parameters is no switch": test.#AddonRender & {
-	addon: ".."
+	addon:           ".."
 	previousVersion: "1.0.0"
 	previousParameters: {version: "0.10.7", defaultModel: provider: "Ollama"}
 	parameter: {version: "0.10.7", defaultModel: provider: "Ollama"}

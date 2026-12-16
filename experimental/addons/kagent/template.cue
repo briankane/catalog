@@ -267,7 +267,7 @@ if !_one {
 }
 
 if _one {
-	_ext:     parameter.database.external
+	_ext:     _database.roles
 	_workers: parameter.workers
 	// harnesses is optional, as builtinAgents is on 0.10: a list's default doesn't reach the parameter schema.
 	_harnesses: [if parameter.harnesses != _|_ {parameter.harnesses}, ["kagent"]][0]
@@ -283,6 +283,9 @@ if _one {
 		},
 		if _userAuth != "insecure" {
 			"values.kagent.config.server.auth.mode \(_userAuth) needs an identity provider the addon does not set up yet: leave it insecure and keep kagent's API inside the cluster, as the addon's guide says"
+		},
+		if parameter.database.provider == "cloudnative-pg" if parameter.database.external != _|_ {
+			"database.external is for an external database: with provider cloudnative-pg, the addon makes the database and its Secrets; set provider external to bring your own"
 		},
 		if len(_harnesses) > 0 && parameter.snapshotLocation == "" {
 			"harnesses need a snapshotLocation, the bucket path their agents snapshot to"
@@ -412,8 +415,8 @@ if _one {
 
 		// The connection strings stay in their Secrets: the chart reads them by reference.
 		database: postgres: {
-			ownerConnectionStringSecretRef: {name: *_ext.ownerSecret | _, key: *"ownerConnectionString" | _}
-			readWriteConnectionStringSecretRef: {name: *_ext.readWriteSecret | _, key: *"readWriteConnectionString" | _}
+			ownerConnectionStringSecretRef: {name: *_database.owner.secret | _, key: *_database.owner.key | _}
+			readWriteConnectionStringSecretRef: {name: *_database.readWrite.secret | _, key: *_database.readWrite.key | _}
 			clientCertificate: enabled: *_ext.clientCertificate | _
 		}
 
@@ -442,6 +445,8 @@ if _one {
 	}
 }
 
+_databaseNames: [if _one for c in *_database.components | [] {c.name}]
+
 _install: {
 	name:      "kagent"
 	namespace: parameter.namespace
@@ -469,11 +474,22 @@ _install: {
 		deploySteps: [{
 			name: "substrate-check"
 			type: "kagent-substrate-check"
-		}, {
-			name: "deploy"
-			type: "deploy"
-			properties: policies: ["kagent-components", "deploy-kagent"]
-		}]
+		},
+			// The database comes up ahead of kagent, in its namespace, which it needs made first.
+			if _database.components != _|_ {
+				name: "namespace"
+				type: "deploy"
+				properties: policies: ["kagent-namespace-only", "deploy-kagent"]
+			},
+			if _database.components != _|_ {
+				name: "database"
+				type: "deploy"
+				properties: policies: ["kagent-database", "deploy-kagent-database"]
+			}, {
+				name: "deploy"
+				type: "deploy"
+				properties: policies: ["kagent-components", "deploy-kagent"]
+			}]
 	}
 
 	if len(_problems) > 0 {
@@ -494,6 +510,7 @@ output: {
 			},
 			if !_one {_resourceTopology},
 			if !_one if _tools.shareWith != _|_ {_sharedToolServer},
+			if _one for c in *_database.components | [] {c},
 		]
 		// The hub alone unless clusters are named: each cluster needs its own model Secret.
 		policies: [for p in _install.policies {p}, {
@@ -504,7 +521,11 @@ output: {
 			// The deploy step applies the addon's own components; KubeVela adds the crate's.
 			name: "kagent-components"
 			type: "override"
-			properties: selector: [for c in components {c.name}]
+			properties: selector: [for c in components if !list.Contains(_databaseNames, c.name) {c.name}]
+		}, if _one if _database.components != _|_ {
+			name: "kagent-namespace-only"
+			type: "override"
+			properties: selector: ["kagent-namespace"]
 		}, if _one && parameter.chartInstall {
 			name: "kagent-namespace"
 			type: "garbage-collect"
@@ -514,6 +535,6 @@ output: {
 			name: "kagent-namespace-take-over"
 			type: "take-over"
 			properties: rules: [{selector: componentNames: ["kagent-namespace"]}]
-		}]
+		}, if _one for p in *_database.policies | [] {p}]
 	}
 }
