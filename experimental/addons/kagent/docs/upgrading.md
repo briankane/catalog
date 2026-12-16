@@ -63,7 +63,7 @@ Each team's Application moves to the `kagent/v2alpha1` definitions:
 | `model` | `model`, almost as it was: `apiKeyPassthrough` and `shareWith` keep their meaning |
 | `agent` | `agent`: `harness` names a Harness, and the model and prompt move under `template.inline` |
 | `tool-access` | `tool-access`: `agents` now hands work to an `agent-template`, run inside the agent's sandbox |
-| `remote-mcp-server` | `remote-mcp-server`, as it was |
+| `remote-mcp-server` | `mcp-remote`, as it was apart from the name, which fits VelaUX |
 | `mcp-server` | a `webservice` (or any workload) with the `mcp-endpoint` trait |
 | `agent-runtime` | gone: an agent's sandbox is sized by the addon's `runtimeDefaults`, and placed by its WorkerPool |
 | none | `harness`, `agent-template`, `sandbox-template`, and the `egress` trait |

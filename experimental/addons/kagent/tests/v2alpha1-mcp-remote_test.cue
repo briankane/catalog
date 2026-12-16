@@ -1,7 +1,7 @@
 import "vela/test"
 
 _r2: {
-	definition: "../crates/kagent/v2alpha1/definitions/remote-mcp-server"
+	definition: "../crates/kagent/v2alpha1/definitions/mcp-remote"
 	context: {name: "github", namespace: "team-a"}
 }
 

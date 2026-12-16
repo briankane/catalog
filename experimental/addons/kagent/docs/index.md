@@ -486,7 +486,7 @@ kagent makes for that namespace read it.
 
 MCP servers a team runs are plain components on 1.x, with the
 [`kagent/v2alpha1/mcp-endpoint`](/addons/catalog/kagent/definitions/kagent-v2alpha1-mcp-endpoint) trait, and servers
-running elsewhere are [`kagent/v2alpha1/remote-mcp-server`](/addons/catalog/kagent/definitions/kagent-v2alpha1-remote-mcp-server)
+running elsewhere are [`kagent/v2alpha1/mcp-remote`](/addons/catalog/kagent/definitions/kagent-v2alpha1-mcp-remote)
 components. kmcp is gone, and so is 0.10's `mcp-server`.
 
 ### Limitations on 1.x
@@ -498,8 +498,7 @@ components. kmcp is gone, and so is 0.10's `mcp-server`.
 - **microVM workers are untested** by the addon; gVisor is the default and what it is tested on.
 - **The namespace stays.** Disabling the addon leaves `kagent`, with the Secrets you made in it.
 - **VelaUX cannot add these definitions to an application yet**, as on 0.10. Write the Application in YAML, with the
-  full `kagent/v2alpha1/agent` type. `kagent-v2alpha1-remote-mcp-server` is also 33 characters, past the 31 VelaUX
-  takes for a definition name.
+  full `kagent/v2alpha1/agent` type.
 
 ## Uninstall
 

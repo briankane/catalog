@@ -95,7 +95,7 @@ template: {
 		// +ui:rowKey=name
 		// +ui:itemLabel=name
 		mcpServers?: [...{
-			// +usage=Name of the server: a kagent/v2alpha1/remote-mcp-server component, or kagent-tool-server in kagent's namespace for kagent's built-in tools
+			// +usage=Name of the server: a kagent/v2alpha1/mcp-remote component, or kagent-tool-server in kagent's namespace for kagent's built-in tools
 			// +ui:label=Name
 			name: string
 			// +usage=Namespace of the server, if not this one. The server must share itself with this namespace

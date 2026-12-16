@@ -13,7 +13,7 @@ Substrate snapshots the agent while it waits. kagent takes one approval setting 
 writes a server whose tools differ as two bindings, one that runs and one that waits.
 
 A server in another namespace must share itself with the agent's namespace (`shareWith` on
-[`kagent/v2alpha1/remote-mcp-server`](/addons/catalog/kagent/definitions/kagent-v2alpha1-remote-mcp-server) and
+[`kagent/v2alpha1/mcp-remote`](/addons/catalog/kagent/definitions/kagent-v2alpha1-mcp-remote) and
 [`kagent/v2alpha1/mcp-endpoint`](/addons/catalog/kagent/definitions/kagent-v2alpha1-mcp-endpoint), or the addon's
 `toolServer.shareWith` for kagent's built-in `kagent-tool-server`). If it doesn't, kagent refuses the agent, and the
 agent's health says so.

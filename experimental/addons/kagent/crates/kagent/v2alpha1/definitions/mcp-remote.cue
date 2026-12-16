@@ -1,4 +1,4 @@
-"remote-mcp-server": {
+"mcp-remote": {
 	type:        "component"
 	description: "An MCP server kagent 1.x agents reach over HTTP, running anywhere: a RemoteMCPServer, with any headers it needs read from Secrets or ConfigMaps. Agents are granted its tools with the kagent/v2alpha1/tool-access trait."
 	attributes: {
