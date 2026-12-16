@@ -1,0 +1,6 @@
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: logs-otel, labels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+spec:
+  match: 'kube.*'
+  opentelemetry: {host: otel.example, port: 4318, logsUri: /v1/logs, header: {X-Scope: team-a}, httpUser: {valueFrom: {secretKeyRef: {name: team-creds, key: u}}}, httpPassword: {valueFrom: {secretKeyRef: {name: team-creds, key: p}}}}

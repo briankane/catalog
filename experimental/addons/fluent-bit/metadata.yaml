@@ -1,0 +1,13 @@
+name: fluent-bit
+version: 1.0.0
+description: Collects every pod's logs with Fluent Bit and ships them to the platform's outputs, with per-team pipelines that read only their own namespace.
+icon: https://raw.githubusercontent.com/cncf/artwork/master/projects/fluentd/fluentbit/icon/fluentbit-icon-color.svg
+url: https://github.com/fluent/fluent-operator
+
+tags:
+  - Graduated
+  - Observability
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

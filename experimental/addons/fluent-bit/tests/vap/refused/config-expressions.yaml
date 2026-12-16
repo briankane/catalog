@@ -1,0 +1,6 @@
+# want: spec.outputSelector is refused
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: FluentBitConfig
+metadata: {name: pipeline}
+spec:
+  outputSelector: {matchExpressions: [{key: app, operator: Exists}]}

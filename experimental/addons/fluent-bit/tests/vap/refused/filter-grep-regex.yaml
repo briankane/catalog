@@ -1,0 +1,8 @@
+# want: spec.filters grep exclude log \(\[unclosed is refused
+# F6: Fluent Bit can't compile it, so every node's agent stops.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: bad}
+spec:
+  match: 'kube.*'
+  filters: [{grep: {exclude: 'log ([unclosed'}}]

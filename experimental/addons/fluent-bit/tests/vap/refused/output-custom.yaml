@@ -1,0 +1,8 @@
+# want: spec.customPlugin is refused
+# T2: raw config, any plugin.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: raw}
+spec:
+  match: 'kube.*'
+  customPlugin: {config: "Name exec\ncommand id"}

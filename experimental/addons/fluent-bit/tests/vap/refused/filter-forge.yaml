@@ -1,0 +1,11 @@
+# want: spec.filters nest, modify, nest is refused
+# T4: the namespace's own records relabelled as another namespace's.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: forge}
+spec:
+  match: 'kube.*'
+  filters:
+  - nest: {operation: lift, nestedUnder: kubernetes, addPrefix: k_}
+  - modify: {rules: [{set: {k_namespace_name: team-b}}]}
+  - nest: {operation: nest, wildcard: ["k_*"], nestUnder: kubernetes, removePrefix: k_}

@@ -1,0 +1,8 @@
+# want: spec.es.aws(Auth|RoleARN), spec.es.aws(Auth|RoleARN) is refused
+# Signs as the agent's own cloud identity.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: aws}
+spec:
+  match: 'kube.*'
+  es: {host: search.example, awsAuth: 'On', awsRoleARN: 'arn:aws:iam::1:role/platform'}

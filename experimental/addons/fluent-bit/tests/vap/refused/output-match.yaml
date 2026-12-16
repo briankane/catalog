@@ -1,0 +1,7 @@
+# want: spec.match is a tag pattern
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: match}
+spec:
+  match: 'kube.* extra'
+  http: {host: a}

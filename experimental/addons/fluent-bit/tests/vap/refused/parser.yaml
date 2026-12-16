@@ -1,0 +1,6 @@
+# want: Parser is refused outside the fluent namespace
+# F6: Fluent Bit compiles a parser's regex at load.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Parser
+metadata: {name: broken}
+spec: {regex: {regex: '^([unclosed'}}

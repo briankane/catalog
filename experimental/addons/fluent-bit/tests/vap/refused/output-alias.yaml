@@ -1,0 +1,8 @@
+# want: spec.alias is refused
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: alias}
+spec:
+  match: 'kube.*'
+  alias: platform
+  http: {host: a}

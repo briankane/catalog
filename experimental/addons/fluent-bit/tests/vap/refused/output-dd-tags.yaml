@@ -1,0 +1,7 @@
+# want: spec.datadog.dd_tags has a value
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: dd}
+spec:
+  match: 'kube.*'
+  datadog: {host: a, dd_tags: 'env prod'}

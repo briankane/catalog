@@ -1,0 +1,8 @@
+# want: spec.filters wasm is refused
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: wasm}
+spec:
+  match: 'kube.*'
+  filters:
+  - wasm: {wasmPath: /fluent-bit/tail/x.wasm, functionName: f}

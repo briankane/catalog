@@ -1,0 +1,8 @@
+# want: spec.s3 is refused
+# s3 signs as the agent's own cloud identity, and buffers in its store_dir inside the agent.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: archive}
+spec:
+  match: 'kube.*'
+  s3: {Bucket: platform-logs, Region: eu-west-1}

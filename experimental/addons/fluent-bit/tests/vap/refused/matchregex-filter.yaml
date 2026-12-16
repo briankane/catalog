@@ -1,0 +1,8 @@
+# want: spec.matchRegex is refused outside the fluent namespace
+# T1: a grep that drops every namespace's records before the platform's outputs see them.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: drop-all}
+spec:
+  matchRegex: 'x|.*'
+  filters: [{grep: {exclude: 'log (?:/a)'}}]
