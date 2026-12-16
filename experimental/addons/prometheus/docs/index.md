@@ -164,6 +164,33 @@ The health the definitions report comes from the operator's `StatusForConfigurat
 addon turns on. On an operator without it (with `chartInstall=false`), each is healthy once applied, and its status
 says no Prometheus reports selecting it.
 
+## Thanos
+
+With the [thanos addon](/addons/catalog/thanos/guide) on the hub, `thanos` sends every cluster's Prometheus to
+Thanos, so the fleet can be queried as one and its history kept in a bucket. Each Prometheus carries its cluster's
+name as the `cluster` external label: `local` on the hub, and the name each spoke was joined with. A workflow step
+writes the name into the `prometheus-cluster` ConfigMap on each cluster once Prometheus is there, and Prometheus reads
+it from its environment. Thanos needs it to tell the clusters apart, so leave it as it is.
+
+Two ways in, one at a time:
+
+| `thanos` | What runs on each cluster |
+| --- | --- |
+| `receive` | Prometheus sends every sample to the hub's Thanos Receive by remote write, with a client certificate |
+| `objectStorage` | A sidecar uploads each two-hour block to the bucket, and serves the hub's Query its last two hours |
+
+```shell
+vela addon enable prometheus \
+  thanos.receive.url=https://thanos-receive.example.com:10908/api/v1/receive \
+  thanos.receive.tls.secret=thanos-receive-client
+```
+
+`thanos.receive.tls.secret` names a `kubernetes.io/tls` Secret in the addon's namespace on every cluster, holding the
+cluster's certificate, its key and the CA's `ca.crt`; the thanos addon's guide shows how to make them. With
+`thanos.objectStorage`, the bucket's key Secret must be in that namespace on every cluster too. Either way, no key
+passes through the addon. Setting both is refused; to move from one to the other, disable the addon and enable it
+again, since an upgrade keeps what was set before.
+
 ## Credentials
 
 No definition takes a credential's value. A scrape target's password or token, a Slack webhook URL, a PagerDuty key
