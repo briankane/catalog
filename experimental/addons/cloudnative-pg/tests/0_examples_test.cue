@@ -65,6 +65,31 @@ _clusterPage: yaml.Unmarshal(#"""
 	            schedule: 0 2 * * *
 	"""#)
 
+_clusterRolesPage: yaml.Unmarshal(#"""
+	apiVersion: core.oam.dev/v1beta1
+	kind: Application
+	metadata:
+	  name: orders
+	  namespace: default
+	spec:
+	  components:
+	    - name: orders-db
+	      type: cloudnative-pg/v1alpha1/cluster
+	      properties:
+	        postInitSQL:
+	          - CREATE ROLE orders_owner NOLOGIN
+	          - CREATE ROLE orders_rw NOLOGIN
+	          - CREATE SCHEMA orders AUTHORIZATION orders_owner
+	          - GRANT USAGE ON SCHEMA orders TO orders_rw
+	          - ALTER DEFAULT PRIVILEGES FOR ROLE orders_owner IN SCHEMA orders GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO orders_rw
+	        roles:
+	          - name: orders_owner_user
+	            inherit: false
+	            inRoles: [orders_owner]
+	          - name: orders_rw_user
+	            inherit: false
+	            inRoles: [orders_rw]
+	"""#)
 _connectionPage: yaml.Unmarshal(#"""
 	apiVersion: core.oam.dev/v1beta1
 	kind: Application
@@ -357,4 +382,18 @@ _trait: {
 	parameter: _s.properties
 	resources: [{apiVersion: "postgresql.cnpg.io/v1", kind: "Cluster", metadata: {name: "orders-db", namespace: "default"}, spec: {instances: 1, storage: size: "1Gi"}}]
 	expect: output: {readHost: "orders-db-ro.default.svc", database: "app", secret: "orders-db-app"}
+}
+
+"the cluster page's roles: a schema made once, and a user of its own for each role": test.#ComponentRender & _comp & {
+	_page: _clusterRolesPage
+	expect: {
+		output: spec: {
+			bootstrap: initdb: postInitApplicationSQL: [_, _, _, _, _, _, "CREATE SCHEMA orders AUTHORIZATION orders_owner", _, _]
+			managed: roles: [
+				{name: "orders_owner_user", inherit: false, inRoles: ["orders_owner"], passwordSecret: name: "orders-db-orders-owner-user"},
+				{name: "orders_rw_user", inherit: false, inRoles: ["orders_rw"], passwordSecret: name: "orders-db-orders-rw-user"},
+			]
+		}
+		outputs: "roles-role": rules: [_, {resourceNames: ["orders-db-orders-owner-user", "orders-db-orders-rw-user"]}]
+	}
 }

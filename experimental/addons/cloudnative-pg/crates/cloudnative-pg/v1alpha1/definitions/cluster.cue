@@ -1,3 +1,10 @@
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+)
+
 cluster: {
 	type:        "component"
 	alias:       "Postgres Cluster"
@@ -14,7 +21,10 @@ cluster: {
 			healthPolicy: #"""
 				_ready: [for c in *context.output.status.conditions | [] if c.type == "Ready" {c.status}, "Unknown"][0]
 				_archiving: [for c in *context.output.status.conditions | [] if c.type == "ContinuousArchiving" {c.status}, "Unknown"][0]
-				isHealth: _ready == "True" && (*context.output.status.phase | "") == "Cluster in healthy state" && _archiving != "False"
+				_roles: [for r in *context.output.spec.managed.roles | [] {r.name}]
+				_reconciled: *context.output.status.managedRolesStatus.byStatus.reconciled | []
+				_rolesDone: len([for r in _roles if len([for x in _reconciled if x == r {x}]) == 0 {r}]) == 0
+				isHealth: _ready == "True" && (*context.output.status.phase | "") == "Cluster in healthy state" && _archiving != "False" && _rolesDone
 				"""#
 			customStatus: #"""
 				_s: *context.output.status | {}
@@ -22,8 +32,14 @@ cluster: {
 				_archiving: [for c in *_s.conditions | [] if c.type == "ContinuousArchiving" if c.status == "False" {[if c.message != _|_ {c.message}, if c.reason != _|_ {c.reason}, "unknown"][0]}]
 				_count: "\(*_s.readyInstances | 0)/\(*_s.instances | context.output.spec.instances) instances ready"
 				_phase: *_s.phase | ""
+				_roles: [for r in *context.output.spec.managed.roles | [] {r.name}]
+				_reconciled: *_s.managedRolesStatus.byStatus.reconciled | []
+				_failing: [for r, e in *_s.managedRolesStatus.cannotReconcile | {} if len(e) > 0 {"\(r): \(e[0])"}]
+				_waiting: [for r in _roles if len([for x in _reconciled if x == r {x}]) == 0 {r}]
 				message: [
 					if len(_archiving) > 0 {"WAL archiving to \(_store) failing: \(_archiving[0])"},
+					if len(_failing) > 0 {"role \(_failing[0])"},
+					if _phase == "Cluster in healthy state" if len(_waiting) > 0 {"\(_count), waiting for role \(_waiting[0])"},
 					if _phase == "Cluster in healthy state" {"\(_count), primary \(*_s.currentPrimary | "unknown")"},
 					if _phase != "" if _s.phaseReason != _|_ {"\(_phase): \(_s.phaseReason) (\(_count))"},
 					if _phase != "" {"\(_phase) (\(_count))"},
@@ -49,8 +65,23 @@ template: {
 	// The Barman Cloud Plugin, which archives WAL and takes backups to an ObjectStore.
 	let Plugin = "barman-cloud.cloudnative-pg.io"
 	let Recovery = parameter.bootstrap.recovery
+
 	// Without a bootstrap, a new cluster with the app database and owner.
 	let Initdb = *parameter.bootstrap.initdb | {database: "app", owner: "app"}
+	let Roles = *parameter.roles | []
+
+	// CloudNativePG lets no role but the owner connect to the app database, so each sign-in role is made with the
+	// cluster and given CONNECT there; the operator then keeps it like any other.
+	let Connect = [for r in Roles if r.login for q in [
+		"CREATE ROLE \"\(r.name)\" LOGIN \([if r.inherit {"INHERIT"}, "NOINHERIT"][0])",
+		"GRANT CONNECT ON DATABASE \"\(Initdb.database)\" TO \"\(r.name)\"",
+	] {q}]
+
+	// Login roles, each with the Secret its password and connection string are made in.
+	let Logins = [for r in Roles if r.login {
+		name:   r.name
+		secret: *r.secret | "\(context.name)-\(strings.Replace(r.name, "_", "-", -1))"
+	}]
 
 	output: {
 		apiVersion: "postgresql.cnpg.io/v1"
@@ -85,6 +116,9 @@ template: {
 					database: Initdb.database
 					owner:    Initdb.owner
 					if Initdb.secret != _|_ {secret: name: Initdb.secret}
+					if len(Connect) > 0 || parameter.postInitSQL != _|_ {
+						postInitApplicationSQL: [for q in Connect {q}, for q in *parameter.postInitSQL | [] {q}]
+					}
 				}
 			}
 			if Recovery != _|_ {
@@ -105,6 +139,16 @@ template: {
 						barmanObjectName: parameter.backup.objectStore
 						if parameter.backup.serverName != _|_ {serverName: parameter.backup.serverName}
 					}
+				}]
+			}
+			if len(Roles) > 0 {
+				managed: roles: [for r in Roles {
+					name:    r.name
+					ensure:  "present"
+					login:   r.login
+					inherit: r.inherit
+					if r.inRoles != _|_ {inRoles: r.inRoles}
+					for l in Logins if l.name == r.name {passwordSecret: name: l.secret}
 				}]
 			}
 			if parameter.nodeSelector != _|_ || parameter.tolerations != _|_ {
@@ -131,10 +175,108 @@ template: {
 		}
 	}
 
+	// Each login role's password is made in its Secret by a Job, once, and never passes through the Application. The
+	// Secret is basic-auth, as CloudNativePG reads a role's password, plus uri: the whole connection string to the
+	// app database through the read-write Service, encrypted (sslmode=require).
+	if len(Logins) > 0 {
+		let SA = "\(context.name)-roles"
+		let Script = """
+			set -eu
+			make() {
+				if kubectl -n "$POD_NAMESPACE" get secret "$1" -o name >/dev/null 2>&1; then
+					echo "kept: $1"
+					return
+				fi
+				d=$(mktemp -d)
+				printf %s "$2" >"$d/username"
+				head -c 1024 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 32 >"$d/password"
+				printf 'postgresql://%s:%s@%s:5432/%s?sslmode=require' "$2" "$(cat "$d/password")" "$HOST" "$DATABASE" >"$d/uri"
+				kubectl -n "$POD_NAMESPACE" create secret generic "$1" --type=kubernetes.io/basic-auth --from-file="$d/username" \\
+					--from-file="$d/password" --from-file="$d/uri" --dry-run=client -o yaml |
+					kubectl label --local -f - cnpg.io/reload=true -o yaml | kubectl -n "$POD_NAMESPACE" create -f - >/dev/null
+				rm -rf "$d"
+				echo "made: $1"
+			}
+			
+			""" + strings.Join([for l in Logins {"make \(l.secret) \(l.name)"}], "\n")
+		let Job = {
+			apiVersion: "batch/v1"
+			kind:       "Job"
+			metadata: {
+				namespace: context.namespace
+				// Kubernetes orphans a Job's pods when it is deleted with no propagation given; this takes them with it.
+				finalizers: ["foregroundDeletion"]
+			}
+			spec: {
+				// A Job past its backoffLimit stays failed under the same name, so the cluster would wait for good.
+				backoffLimit: 1000
+				template: spec: {
+					serviceAccountName: SA
+					restartPolicy:      "OnFailure"
+					securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
+					containers: [{
+						name: "roles"
+						// Pinned by digest: kubectl.
+						image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+						command: ["sh", "-c", Script]
+						env: [
+							{name: "HOME", value: "/tmp"},
+							{name: "TMPDIR", value: "/tmp"},
+							{name: "POD_NAMESPACE", valueFrom: fieldRef: fieldPath: "metadata.namespace"},
+							{name: "HOST", value: "\(context.name)-rw.\(context.namespace).svc"},
+							{name: "DATABASE", value: Initdb.database},
+						]
+						securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
+						volumeMounts: [{name: "tmp", mountPath: "/tmp"}]
+					}]
+					volumes: [{name: "tmp", emptyDir: medium: "Memory"}]
+				}
+			}
+		}
+
+		// A Job's pod template can't change, so other roles or another database is another Job.
+		let Hash = strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Job))), 0, 10)
+		outputs: {
+			// The Job controller labels its pods with its name, 63 characters at most.
+			"roles-job": Job & {metadata: name: "\([if len(context.name) > 46 {strings.SliceRunes(context.name, 0, 46)}, context.name][0])-roles-\(Hash)"}
+			"roles-account": {
+				apiVersion: "v1"
+				kind:       "ServiceAccount"
+				metadata: {name: SA, namespace: context.namespace}
+			}
+			// RBAC can't narrow create to a name, so the Job may create any Secret here; it reads only its own.
+			"roles-role": {
+				apiVersion: "rbac.authorization.k8s.io/v1"
+				kind:       "Role"
+				metadata: {name: SA, namespace: context.namespace}
+				rules: [
+					{apiGroups: [""], resources: ["secrets"], verbs: ["create"]},
+					{apiGroups: [""], resources: ["secrets"], resourceNames: [for l in Logins {l.secret}], verbs: ["get"]},
+				]
+			}
+			"roles-binding": {
+				apiVersion: "rbac.authorization.k8s.io/v1"
+				kind:       "RoleBinding"
+				metadata: {name: SA, namespace: context.namespace}
+				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: SA}
+				subjects: [{kind: "ServiceAccount", name: SA, namespace: context.namespace}]
+			}
+		}
+	}
+
 	errs: [
 		if Recovery != _|_ if parameter.backup != _|_ if parameter.backup.objectStore == Recovery.objectStore if *parameter.backup.serverName | context.name == Recovery.cluster {
 			"backup would archive into \(Recovery.objectStore)/\(Recovery.cluster), the backups it restores from: give backup a serverName of its own"
 		},
+		if Recovery != _|_ if parameter.postInitSQL != _|_ {
+			"postInitSQL runs only when a new database is made, not on a cluster restored from backups"
+		},
+		for i, r in Roles for j, o in Roles if j > i if o.name == r.name {"roles: \(r.name) is listed twice"},
+		for r in Roles if r.name == "postgres" || r.name == "streaming_replica" || r.name == Initdb.owner {
+			"roles: \(r.name) is CloudNativePG's own; name another role"
+		},
+		for r in Roles if !r.login if r.secret != _|_ {"roles: \(r.name) can't sign in, so it has no Secret"},
+		for i, a in Logins for j, b in Logins if j > i if a.secret == b.secret {"roles: \(a.name) and \(b.name) both use Secret \(a.secret)"},
 	]
 
 	parameter: {
@@ -236,6 +378,32 @@ template: {
 				targetTime?: =~"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})?$"
 			}
 		})
+		// +usage=SQL run once in the app database, as the superuser, when the cluster is first made: roles without sign-in, schemas, default privileges. It never runs again, and holds no passwords: sign-in roles go in Roles
+		// +ui:advanced
+		// +ui:section=Access
+		// +ui:label=Setup SQL
+		postInitSQL?: [...string]
+		// +usage=Roles CloudNativePG keeps in step. Each one that signs in gets a password, made once in a Secret of its own with its username, password and uri, the whole connection string to the app database
+		// +ui:advanced
+		// +ui:section=Access
+		// +ui:label=Roles
+		roles?: [...{
+			// +usage=The role's name in Postgres
+			// +ui:label=Name
+			name: =~"^[a-z_][a-z0-9_]{0,62}$"
+			// +usage=Whether it signs in. Off, it is a group role others are granted
+			// +ui:label=Sign In
+			login: *true | bool
+			// +usage=Whether it has the privileges of the roles it is in without SET ROLE
+			// +ui:label=Inherit
+			inherit: *true | bool
+			// +usage=Roles it is a member of, such as ones Setup SQL makes
+			// +ui:label=Member Of
+			inRoles?: [...string]
+			// +usage=The Secret its password and connection string are made in. Default: the cluster's name, a dash, and the role's with dashes for underscores
+			// +ui:label=Secret
+			secret?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+		}]
 		// +usage=Archive WAL continuously to an object store, so the cluster can be backed up and restored to any point in time. Needs the addon's backups on
 		// +ui:label=Backup
 		backup?: {
