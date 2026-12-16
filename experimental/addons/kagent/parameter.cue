@@ -1,16 +1,21 @@
 parameter: {
-	// +usage=Chart version of both kagent charts (kagent-crds and kagent), at 0.10.0 or later. The vela installer pulls the charts from an OCI registry, so it takes an exact version. With installWith flux or argo it may be a range within one 0.x minor, such as ~0.10.7, which upgrades kagent whenever a newer chart in it is published (hence the exact default). kagent 1.x is a different product, and refused
-	// +ui:label=Version
+	// +usage=Which kagent to run: 0.10, where each agent is a Deployment, with the kagent/v1alpha1 definitions; or 1.x, where agents run in gVisor or microVM sandboxes on Agent Substrate, with the kagent/v2alpha1 definitions. 1.x needs the agent-substrate addon and Kubernetes 1.35 or later, and nothing carries over from 0.10: switching is a cutover, disabling the addon first, as the upgrading guide shows
+	// +ui:label=Line
+	// +ui:optionLabel=0.10:kagent 0.10
+	// +ui:optionLabel=1.x:kagent 1.x on Agent Substrate
+	line: *"0.10" | "1.x"
+	// +usage=Chart version of both kagent charts (kagent-crds and kagent), within the line. Default: 0.10.7 on line 0.10, 1.0.2 on line 1.x. The vela installer pulls the charts from an OCI registry, so it takes an exact version. With installWith flux or argo it may be a range within one 0.x minor on line 0.10, such as ~0.10.7, or within 1.x, such as ~1.0.2, which upgrades kagent whenever a newer chart in it is published
+	// +ui:label=kagent Chart Version
 	// +ui:placeholder=0.10.7
-	version: *"0.10.7" | string
-	// +usage=Namespace to install kagent into. Its UI, built-in tool server, built-in agents and default model live here
+	version?: string
+	// +usage=Namespace to install kagent into. Its UI, built-in tool server and default model live here. Line 1.x installs into kagent alone, the namespace the agent-substrate addon lets call its API
 	// +ui:label=Namespace
 	namespace: *"kagent" | string
-	// +usage=Deploy to the named clusters. Default: the hub alone (local), since every cluster needs its own model Secret
+	// +usage=Deploy to the named clusters. Default: the hub alone (local), since every cluster needs its own model Secret, and on line 1.x its own Agent Substrate
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters
 	clusters?: [...string]
-	// +usage=Replicas of each kagent Deployment: the controller, the UI, the tool server and kmcp
+	// +usage=Replicas of each kagent Deployment: the controller, the UI, the tool server, and on line 0.10 kmcp
 	// +ui:label=Replicas
 	replicas: *1 | int & >=1
 	// +usage=Keep the controller, UI and tool server available through node drains, with a PodDisruptionBudget each. Needs replicas of 2 or more
@@ -19,12 +24,12 @@ parameter: {
 	// +usage=Expose the controller's metrics, over HTTPS on port 8443, for Prometheus to scrape
 	// +ui:label=Monitoring
 	monitoring: *false | bool
-	// +usage=The model kagent's UI and built-in agents use: the ModelConfig default-model-config in kagent's namespace. Its API key is read from a Secret you create there, never from a parameter
+	// +usage=The model kagent's UI and default agents use: the ModelConfig default-model-config in kagent's namespace. Its API key is read from a Secret you create there, never from a parameter
 	// +ui:label=Default Model
 	defaultModel: {
-		// +usage=Model provider
+		// +usage=Model provider. Mistral needs line 1.x
 		// +ui:label=Provider
-		provider: *"OpenAI" | "Anthropic" | "AzureOpenAI" | "Gemini" | "Ollama"
+		provider: *"OpenAI" | "Anthropic" | "AzureOpenAI" | "Gemini" | "Ollama" | "Mistral"
 		// +usage=Model name. Default: the chart's for the provider, such as gpt-4.1-mini for OpenAI and llama3.2 for Ollama
 		// +ui:label=Model
 		// +ui:placeholder=gpt-4.1-mini
@@ -61,9 +66,97 @@ parameter: {
 			apiVersion?: string
 		}
 	}
-	// +usage=Built-in agents to run, each a kagent Agent in kagent's namespace on the default model. Their tool lists name write tools, which the tool server offers only with toolServer.access admin; observability brings the Grafana MCP server too. Default: none
-	// +ui:label=Built-in Agents
-	builtinAgents?: [...("k8s" | "kgateway" | "istio" | "promql" | "observability" | "argo-rollouts" | "helm" | "cilium-policy" | "cilium-manager" | "cilium-debug")]
+	if line == "0.10" {
+		// +usage=Built-in agents to run, each a kagent Agent in kagent's namespace on the default model. Their tool lists name write tools, which the tool server offers only with toolServer.access admin; observability brings the Grafana MCP server too. Default: none
+		// +ui:label=Built-in Agents
+		builtinAgents?: [...("k8s" | "kgateway" | "istio" | "promql" | "observability" | "argo-rollouts" | "helm" | "cilium-policy" | "cilium-manager" | "cilium-debug")]
+	}
+	if line == "1.x" {
+		// +usage=The WorkerPool kagent's own agents run on, kagent-default in kagent's namespace. Agents in other namespaces run on a pool in theirs, an agent-substrate/v1alpha1/worker-pool component
+		// +ui:label=Workers
+		workers: {
+			// +usage=Sandbox class: gvisor runs on any Linux node; microvm needs nodes with /dev/kvm and a microvm SandboxConfig
+			// +ui:label=Class
+			// +ui:optionLabel=gvisor:gVisor
+			// +ui:optionLabel=microvm:microVM
+			class: *"gvisor" | "microvm"
+			// +usage=Worker pods, each hosting many sandboxes
+			// +ui:label=Replicas
+			replicas: *1 | int & >=0
+			// +usage=Worker image. Default: ghcr.io/kagent-dev/substrate/ateworker-gvisor or ateworker-microvm at v1.0.1, the Substrate the agent-substrate addon installs
+			// +ui:advanced
+			// +ui:label=Image
+			// +ui:placeholder=ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+			image?: string
+			// +usage=CPU and memory for each worker pod, shared by the sandboxes on it
+			// +ui:label=Resources
+			resources?: {
+				// +usage=What each worker is guaranteed
+				// +ui:label=Requests
+				requests?: {
+					// +usage=CPU, in cores (0.5) or millicores (500m)
+					// +ui:label=CPU
+					// +ui:type=CPU
+					cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
+					// +usage=Memory, in bytes or with a suffix such as Mi or Gi
+					// +ui:type=Memory
+					memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+				}
+				// +usage=The most each worker may use
+				// +ui:label=Limits
+				limits?: {
+					// +usage=CPU, in cores (0.5) or millicores (500m)
+					// +ui:label=CPU
+					// +ui:type=CPU
+					cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
+					// +usage=Memory, in bytes or with a suffix such as Mi or Gi
+					// +ui:type=Memory
+					memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+				}
+			}
+			// +usage=Run the workers only on nodes with these labels, such as a node pool kept for sandboxes
+			// +ui:advanced
+			// +ui:label=Node Selector
+			nodeSelector?: [string]: string
+			// +usage=Taints the workers tolerate, such as ate.dev/sandboxClass on nodes kept for sandboxes
+			// +ui:advanced
+			// +ui:label=Tolerations
+			tolerations?: [...{
+				// +usage=Taint key; leave empty with operator Exists to tolerate every taint
+				key?: string
+				// +usage=Equal matches the taint's value; Exists matches any value
+				operator: *"Equal" | "Exists"
+				// +usage=Taint value, with operator Equal
+				value?: string
+				// +usage=Taint effect to tolerate; leave empty for every effect
+				effect?: "NoSchedule" | "PreferNoSchedule" | "NoExecute"
+				// +usage=With effect NoExecute, how long the pod stays on a node after the taint appears
+				// +ui:label=Toleration Seconds
+				tolerationSeconds?: int
+			}]
+		}
+		// +usage=Default Harnesses to make in kagent's namespace, each a runtime agents can name: kagent, claude (Claude Code) or codex (Codex), named kagent-default, claude-default and codex-default, on the workers above. Default: kagent
+		// +ui:label=Harnesses
+		harnesses?: [...("kagent" | "claude" | "codex")]
+		// +usage=Where the default Harnesses snapshot their agents when idle: a bucket path in the object store the agent-substrate addon names. The default is the bucket of its bundled RustFS
+		// +ui:label=Snapshot Location
+		// +ui:placeholder=s3://ate-snapshots/kagent/
+		snapshotLocation: *"s3://ate-snapshots/kagent/" | string
+		// +usage=CPU and memory each agent's sandbox gets, unless its Harness says otherwise
+		// +ui:label=Runtime Defaults
+		runtimeDefaults: {
+			// +usage=CPU, in cores (1) or millicores (500m)
+			// +ui:label=CPU
+			// +ui:type=CPU
+			cpu: *"1" | string & =~"^[0-9]+(\\.[0-9]+)?m?$"
+			// +usage=Memory, with a suffix such as Mi or Gi
+			// +ui:type=Memory
+			memory: *"1Gi" | string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+		}
+		// +usage=Run kagent's UI
+		// +ui:label=UI
+		ui: *true | bool
+	}
 	// +usage=The built-in tool server, kagent-tools, which gives agents Kubernetes, Helm, Istio, Argo, Cilium and Prometheus tools. What an agent can do is what the tool servers it is granted can do
 	// +ui:label=Tool Server
 	toolServer: {
@@ -76,7 +169,7 @@ parameter: {
 		// +usage=Let the read-only tool server read Secrets too
 		// +ui:label=Read Secrets
 		readSecrets: *false | bool
-		// +usage=Share the tool server with agents in other namespaces, through a second RemoteMCPServer, kagent-shared-tool-server, in kagent's namespace. Default: agents in kagent's namespace alone. Agents still name each tool they use, with the kagent/v1alpha1/tool-access trait
+		// +usage=Share the tool server with agents in other namespaces. On line 0.10 through a second RemoteMCPServer, kagent-shared-tool-server; on line 1.x through the chart's own, kagent-tool-server. Default: agents in kagent's namespace alone. Agents still name each tool they use, with the tool-access trait
 		// +ui:label=Share With
 		shareWith?: {
 			// +usage=Selector shares it with namespaces carrying namespaceLabels; All with every namespace
@@ -91,28 +184,62 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Watch Namespaces
 	watchNamespaces?: [...string]
-	// +usage=Where kagent keeps sessions and memory. Default: a bundled PostgreSQL, for trying kagent: its password is fixed and it has no TLS
-	// +ui:advanced
-	// +ui:label=Database
-	database: {
-		// +usage=An external PostgreSQL, its connection URL read from a Secret in kagent's namespace
-		// +ui:label=External
-		external?: {
-			// +usage=Secret holding the connection URL, such as postgres://kagent:password@db:5432/kagent?sslmode=require
-			// +ui:label=Secret Name
-			secretName: string
-			// +usage=Key in the Secret holding the URL. Default: url
-			// +ui:label=Key
-			key: *"url" | string
+	if line == "0.10" {
+		// +usage=Where kagent keeps sessions and memory. Default: a bundled PostgreSQL, for trying kagent: its password is fixed and it has no TLS
+		// +ui:advanced
+		// +ui:label=Database
+		database: {
+			// +usage=An external PostgreSQL, its connection URL read from a Secret in kagent's namespace
+			// +ui:label=External
+			external?: {
+				// +usage=Secret holding the connection URL, such as postgres://kagent:password@db:5432/kagent?sslmode=require
+				// +ui:label=Secret Name
+				secretName: string
+				// +usage=Key in the Secret holding the URL. Default: url
+				// +ui:label=Key
+				key: *"url" | string
+			}
+			// +usage=Size of the bundled PostgreSQL's volume
+			// +ui:label=Storage
+			storage: *"500Mi" | string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+			// +usage=StorageClass of the bundled PostgreSQL's volume. Default: the cluster's default
+			// +ui:label=Storage Class Name
+			storageClassName?: string
 		}
-		// +usage=Size of the bundled PostgreSQL's volume
-		// +ui:label=Storage
-		storage: *"500Mi" | string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
-		// +usage=StorageClass of the bundled PostgreSQL's volume. Default: the cluster's default
-		// +ui:label=Storage Class Name
-		storageClassName?: string
 	}
-	// +usage=Long-term memory for agents, stored as vectors. Needs database.external, on a PostgreSQL with the pgvector extension
+	if line == "1.x" {
+		// +usage=The PostgreSQL kagent 1.x keeps sessions, tasks and memory in, which you prepare: an owner and a read/write role, a schema, and two Secrets in kagent's namespace holding the connection strings, as the addon's guide shows
+		// +ui:label=Database
+		database: {
+			// +usage=A PostgreSQL you run, reached through connection strings in Secrets
+			// +ui:label=External
+			external: {
+				// +usage=Secret holding the owner login's connection string, under the key ownerConnectionString. The owner creates the schema and runs migrations
+				// +ui:label=Owner Secret
+				ownerSecret: *"kagent-postgres-owner" | string
+				// +usage=Secret holding the read/write login's connection string, under the key readWriteConnectionString, used for every query
+				// +ui:label=Read/Write Secret
+				readWriteSecret: *"kagent-postgres-readwrite" | string
+				// +usage=Role the owner login assumes on each connection
+				// +ui:advanced
+				// +ui:label=Owner Role
+				ownerRole: *"kagent_owner" | string
+				// +usage=Role the read/write login assumes on each connection
+				// +ui:advanced
+				// +ui:label=Read/Write Role
+				readWriteRole: *"kagent_readwrite" | string
+				// +usage=Schema kagent's tables live in
+				// +ui:advanced
+				// +ui:label=Schema
+				schema: *"kagent" | string
+				// +usage=Sign in with Agent Substrate's pod certificates instead of passwords: the connection strings then name the files under /run/postgres.podcert.ate.dev, and the agent-substrate addon's clients must grant kagent's controller its database users
+				// +ui:advanced
+				// +ui:label=Client Certificates
+				clientCertificate: *false | bool
+			}
+		}
+	}
+	// +usage=Long-term memory for agents, stored as vectors, on a PostgreSQL with the pgvector extension. Line 0.10 needs database.external for it
 	// +ui:advanced
 	// +ui:label=Agent Memory
 	memory: *false | bool
@@ -120,7 +247,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Tracing
 	tracing?: {
-		// +usage=OTLP gRPC endpoint of a collector
+		// +usage=OTLP endpoint of a collector: gRPC on line 0.10, an http or https URL on line 1.x
 		// +ui:label=Endpoint
 		// +ui:placeholder=http://otel-collector.observability:4317
 		endpoint: string
@@ -130,7 +257,7 @@ parameter: {
 	// +ui:label=Keep CRDs
 	keepCRDs: *true | bool
 
-	// +usage=CPU and memory for kagent's controller and UI pods. Each agent's pods are sized by the kagent/v1alpha1/agent-runtime trait
+	// +usage=CPU and memory for kagent's controller and UI pods. On line 0.10 each agent's pods are sized by the kagent/v1alpha1/agent-runtime trait; on line 1.x its sandbox by runtimeDefaults
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Resources
@@ -158,12 +285,12 @@ parameter: {
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
 		}
 	}
-	// +usage=Run kagent's controller, UI, tool server and kmcp only on nodes with these labels
+	// +usage=Run kagent's controller, UI, tool server, and on line 0.10 kmcp, only on nodes with these labels
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Node Selector
 	nodeSelector?: [string]: string
-	// +usage=Taints kagent's controller, UI, tool server and kmcp pods tolerate, so they can run on nodes kept for them
+	// +usage=Taints kagent's controller, UI, tool server and (line 0.10) kmcp pods tolerate, so they can run on nodes kept for them
 	// +ui:advanced
 	// +ui:section=Pods
 	// +ui:label=Tolerations

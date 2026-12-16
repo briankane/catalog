@@ -271,9 +271,9 @@ _noChart: spec: components: [{type: "helmchart"}] @contains() @not()
 	expect: error: =~"version >=0.10 <1 spans more than one 0.x minor"
 }
 
-"refuses kagent 1.x, a different product this addon has no definitions for": test.#AddonRender & _kagent & {
+"refuses a kagent 1.x version on line 0.10, naming the switch": test.#AddonRender & _kagent & {
 	parameter: version: "1.0.1"
-	expect: error:      =~"version 1.0.1 is major 1: this addon has definitions for major 0"
+	expect: error:      =~"version 1.0.1 is kagent 1.x: set line=1.x, or give a 0.10 version"
 }
 
 "refuses a version below 0.10.0": test.#AddonRender & _kagent & {
