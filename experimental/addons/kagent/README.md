@@ -1,7 +1,9 @@
 # kagent
 
-Installs [kagent](https://kagent.dev) 0.10, which runs AI agents in the cluster as Kubernetes objects, with definitions
+Installs [kagent](https://kagent.dev), which runs AI agents in the cluster as Kubernetes objects, with definitions
 for the models, agents and MCP servers teams declare, and a trait that grants each agent the tools it may call, by name.
+`line` picks which kagent: 0.10 by default, where each agent is a Deployment, or 1.x, where agents run in sandboxes on
+Agent Substrate.
 kagent's two charts, `kagent-crds` then `kagent`, install from `oci://ghcr.io/kagent-dev/kagent/helm` with the built-in
 `helmchart` component on the hub cluster, or through Flux or Argo CD.
 
@@ -14,11 +16,18 @@ kubectl -n kagent create secret generic kagent-openai --from-literal=OPENAI_API_
 vela addon enable kagent
 ```
 
-Needs KubeVela 1.12 or later and Kubernetes 1.29 or later. kagent 1.x is a different product (Agent Substrate, a new
-API group) and is refused.
+For kagent 1.x, enable the agent-substrate addon and prepare a PostgreSQL first, as the
+[addon docs](docs/index.md#kagent-1x-on-agent-substrate) show, then:
 
-The definitions are the `v1alpha1` API line of the `kagent` crate, so an Application names them in full, as
-`type: kagent/v1alpha1/agent`; a bare `agent` is refused.
+```shell
+vela addon enable kagent line=1.x
+```
+
+Needs KubeVela 1.12 or later, and Kubernetes 1.29 or later for line 0.10, 1.35 or later for line 1.x. Moving an
+installed kagent between the lines is a cutover, covered in [Upgrading from kagent 0.10](docs/upgrading.md).
+
+Each line's definitions are an API line of the `kagent` crate, `v1alpha1` for 0.10 and `v2alpha1` for 1.x, so an
+Application names them in full, as `type: kagent/v2alpha1/agent`; a bare `agent` is refused.
 
 The addon differs from upstream's defaults on purpose: the built-in tool server is read-only, with no shell
 (`toolServer.access=admin` is upstream's), no built-in agent runs unless named in `builtinAgents`, and no key is ever a

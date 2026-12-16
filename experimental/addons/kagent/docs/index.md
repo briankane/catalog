@@ -3,23 +3,36 @@ title: kagent
 ---
 
 The kagent addon installs [kagent](https://kagent.dev), which runs AI agents in the cluster as Kubernetes objects. An
-agent names a model, a system prompt and the MCP tools it may call, and kagent runs it as a Deployment that you talk to
-in kagent's UI or over [A2A](https://a2a-protocol.org). The addon installs kagent's controller, UI and built-in tool
-server, and gives teams definitions to declare the rest beside their applications: [models](#models-and-credentials),
-[agents](#your-first-agent), [MCP servers](#mcp-servers), and the [tools each agent is granted](#tools-and-what-an-agent-can-do).
-Each definition has its own reference page, linked from the [addon's overview](/addons/catalog/kagent/).
+agent names a model, a system prompt and the MCP tools it may call, and you talk to it in kagent's UI or over
+[A2A](https://a2a-protocol.org). The addon installs kagent's controller, UI and built-in tool server, and gives teams
+definitions to declare the rest beside their applications: models, agents, MCP servers, and the tools each agent is
+granted. Each definition has its own reference page, linked from the [addon's overview](/addons/catalog/kagent/).
 
-The definitions are the `v1alpha1` API line of the `kagent` crate, so an Application names each one in full, as
-`kagent/v1alpha1/agent`, which stays on that line when a later one ships beside it. A bare `agent` is refused, naming
-the full type to use; the installed definition is `kagent-v1alpha1-agent`. See
+## Choosing a line
+
+kagent 1.x is a rewrite rather than an upgrade: a new API group, and agents that run in sandboxes on
+[Agent Substrate](/addons/catalog/agent-substrate/) instead of as Deployments. The addon installs either, picked with
+`line`:
+
+| | `line=0.10` (default) | `line=1.x` |
+| --- | --- | --- |
+| kagent | 0.10.7 | 1.0.2 |
+| An agent runs as | a Deployment | a gVisor or microVM sandbox on Agent Substrate, snapshotted while idle |
+| Definitions | `kagent/v1alpha1/*`, on `kagent.dev` | `kagent/v2alpha1/*`, on `api.kagent.dev` |
+| Database | a bundled PostgreSQL, or your own | your own PostgreSQL, prepared as [below](#database-on-1x) |
+| What an agent reaches | anything | only the origins an [`egress`](/addons/catalog/kagent/definitions/kagent-v2alpha1-egress) trait grants |
+| Needs | Kubernetes 1.29 or later | Kubernetes 1.35 or later and the agent-substrate addon |
+
+Both need KubeVela 1.12 or later. Nothing carries over between the lines, so moving an installed kagent from one to
+the other is a cutover: [Upgrading from kagent 0.10](/addons/catalog/kagent/upgrading) walks through it.
+
+Each line's definitions are an API line of the `kagent` crate, so an Application names each one in full, as
+`kagent/v1alpha1/agent` or `kagent/v2alpha1/agent`. A bare `agent` is refused, naming the full type to use; the
+installed definition is `kagent-v1alpha1-agent`. Only the definitions of the line installed are there. See
 [Type rules](/docs/platform-engineers/crate/crate-install#type-rules) for how a crate's definitions are named.
 
-:::info
-The addon installs kagent 0.10. kagent 1.x is a different product: agents run in sandboxes on Agent Substrate, under a
-new API group, and it needs Kubernetes feature gates that managed clusters (EKS, GKE, AKS) can't turn on. The addon
-refuses a 1.x `version` until it has definitions for it. It needs KubeVela 1.12 or later and
-Kubernetes 1.29 or later.
-:::
+The rest of this page, up to [kagent 1.x on Agent Substrate](#kagent-1x-on-agent-substrate), is the default line,
+0.10.
 
 ## Install
 
@@ -213,8 +226,8 @@ or for every namespace with `from: All`. The label key has a dot and a slash in 
 dot:
 
 ```shell
-vela addon enable kagent 'toolServer.shareWith.namespaceLabels.kagent\.dev/tools=shared'
-kubectl label namespace team-a kagent.dev/tools=shared
+vela addon enable kagent 'toolServer.shareWith.namespaceLabels.kagent-tools=shared'
+kubectl label namespace team-a kagent-tools=shared
 ```
 
 **Every tool is named.** The [`kagent/v1alpha1/tool-access`](/addons/catalog/kagent/definitions/kagent-v1alpha1-tool-access) trait grants
@@ -331,10 +344,162 @@ the bundled one has none, so memory needs `database.external`.
   shows on the agent's own health.
 - **Exact versions on the `vela` installer.** The charts are in an OCI registry, which `helmchart` pulls by exact
   version: a range needs `installWith=flux` or `argo`.
-- **kagent 0.10 only.** See the note at the top of this page.
+- **Each line keeps to its own versions.** A 1.x `version` on line 0.10 is refused, and the other way round: change
+  `line` instead, as [Upgrading from kagent 0.10](/addons/catalog/kagent/upgrading) shows.
 - **VelaUX cannot add these definitions to an application yet.** It lists them by their installed names, such as
   `kagent-v1alpha1-agent`, and writes that name as the type, which KubeVela refuses for a crate's definition. Write the
   Application in YAML, with the full `kagent/v1alpha1/agent` type, until VelaUX knows crates.
+
+## kagent 1.x on Agent Substrate
+
+With `line=1.x` the addon installs kagent 1.0.2, whose agents run in sandboxes on Agent Substrate: gVisor by default,
+or microVMs on nodes with `/dev/kvm`. An agent's sandbox is snapshotted while it waits, for a person to approve a tool
+call or for its next message, which frees the worker it ran on. It reaches nothing outside the cluster unless an
+EgressPolicy grants the origin, and the credentials for those origins are added on the way out by Substrate's egress
+gateway, so the agent never holds them.
+
+### Before you install
+
+- **Kubernetes 1.35 or later**, for the pod certificates Substrate issues (with feature gates set by hand below 1.37,
+  which managed clusters can't do: see the agent-substrate addon's page).
+- **The agent-substrate addon**, enabled and running. `vela addon enable kagent line=1.x` enables it first if it is
+  missing, and the install waits for Substrate's API server before kagent starts.
+- **A PostgreSQL** of your own, prepared as [below](#database-on-1x). kagent 1.x has no bundled database.
+- **The model's API key** in a Secret in `kagent`, as on 0.10.
+
+### Install
+
+```shell
+vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable agent-substrate
+kubectl create namespace kagent
+kubectl -n kagent create secret generic kagent-postgres-owner \
+  --from-literal=ownerConnectionString='postgres://kagent_owner_user:<password>@db.example.com:5432/kagent?sslmode=require'
+kubectl -n kagent create secret generic kagent-postgres-readwrite \
+  --from-literal=readWriteConnectionString='postgres://kagent_readwrite_user:<password>@db.example.com:5432/kagent?sslmode=require'
+kubectl -n kagent create secret generic kagent-openai --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY"
+vela addon enable kagent line=1.x
+```
+
+With a local model on [Ollama](https://ollama.com) instead:
+
+```shell
+vela addon enable kagent line=1.x defaultModel.provider=Ollama defaultModel.model=llama3.2 \
+  defaultModel.ollamaHost=http://host.k3d.internal:11434
+```
+
+The addon then:
+
+- labels the `kagent` namespace `ate.dev/api-access=true`, so Substrate's network policy lets kagent call its API, and
+  takes it over if it exists already;
+- checks the agent-substrate addon is running and its API server ready, and fails naming what is missing if not;
+- installs `kagent-crds`, then `kagent`, both at `1.0.2`, from `oci://ghcr.io/kagent-dev/kagent/helm`;
+- has the chart make a WorkerPool, `kagent-default`, of gVisor workers, the `kagent-default` Harness on it, the default
+  model, and the read-only tool server, `kagent-tool-server`.
+
+kagent 1.x installs into `kagent` alone: it is the namespace the agent-substrate addon's default clients let call
+Substrate's API, so another `namespace` is refused. Agents in other namespaces are fine; see
+[Agents in other namespaces](#agents-in-other-namespaces).
+
+### Parameters on 1.x
+
+The shared parameters work as on 0.10: `version` (now within 1.x, such as `1.0.2`), `clusters`, `replicas`,
+`highAvailability`, `monitoring`, `defaultModel` (which adds `Mistral`), `toolServer`, `watchNamespaces`, `tracing` (an
+`http` or `https` URL on 1.x), `keepCRDs`, the Pods section, `imageRegistry` and `imagePullSecrets`. These are 1.x's
+own:
+
+| Parameter | Default | What it sets |
+| --- | --- | --- |
+| `workers.class` | `gvisor` | The sandbox class of `kagent-default`: `gvisor`, or `microvm` on nodes with `/dev/kvm` and a microVM SandboxConfig |
+| `workers.replicas` | `1` | Worker pods, each hosting many sandboxes |
+| `workers.image` | `ghcr.io/kagent-dev/substrate/ateworker-<class>:v1.0.1` | The worker image, matching the Substrate the agent-substrate addon installs |
+| `workers.resources`, `.nodeSelector`, `.tolerations` | none | The worker pods' size and placement |
+| `harnesses` | `[kagent]` | The default Harnesses to make: `kagent`, `claude` (Claude Code), `codex` |
+| `snapshotLocation` | `s3://ate-snapshots/kagent/` | Where the default Harnesses snapshot to, the bundled RustFS's bucket by default |
+| `runtimeDefaults.cpu`, `.memory` | `1`, `1Gi` | Each agent sandbox's size, unless its Harness says otherwise |
+| `database.external.*` | see [below](#database-on-1x) | The PostgreSQL's Secrets, roles and schema |
+| `memory` | `false` | Agent memory, stored as vectors: needs pgvector in the database |
+| `ui` | `true` | kagent's UI |
+
+`builtinAgents` and the 0.10 `database` are 0.10's alone. The hidden `values` parameter passes
+[chart values](https://github.com/kagent-dev/kagent/blob/v1.0.2/helm/kagent/values.yaml) as on 0.10, with the same
+credentials refused, and one more: an auth mode other than `insecure` (`values.kagent.config.server.auth.mode`), which
+needs an identity provider the addon doesn't set up yet.
+
+### Database on 1.x
+
+kagent 1.x keeps sessions, tasks and memory in a PostgreSQL you run, with two logins: an owner, which creates the
+schema and runs migrations, and a read/write login for everything else. Create the roles, logins and schema with
+kagent's [setup.sql](https://github.com/kagent-dev/kagent/blob/v1.0.2/go/core/pkg/postgressetup/setup.sql), as a
+database administrator:
+
+```shell
+psql "$ADMIN_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
+  --set=kagent_schema=kagent \
+  --set=kagent_owner_role=kagent_owner --set=kagent_owner_user=kagent_owner_user \
+  --set=kagent_owner_password="$OWNER_PASSWORD" \
+  --set=kagent_readwrite_role=kagent_readwrite --set=kagent_readwrite_user=kagent_readwrite_user \
+  --set=kagent_readwrite_password="$READWRITE_PASSWORD" \
+  --file=setup.sql
+```
+
+Then put each login's connection string in its Secret in `kagent`, under the key the chart reads, as in
+[Install](#install-1): `kagent-postgres-owner` with `ownerConnectionString`, and `kagent-postgres-readwrite` with
+`readWriteConnectionString`. The addon passes kagent the Secrets' names only, so the strings never pass through it.
+Other names, roles or a schema other than `kagent` go in `database.external`:
+
+```shell
+vela addon enable kagent line=1.x database.external.ownerSecret=pg-owner database.external.readWriteSecret=pg-rw
+```
+
+With `database.external.clientCertificate=true` the logins use Substrate's pod certificates instead of passwords: the
+connection strings then name the files under `/run/postgres.podcert.ate.dev`, and the agent-substrate addon must grant
+kagent's controller those database users. `memory=true` needs the [pgvector](https://github.com/pgvector/pgvector)
+extension in the database.
+
+### Your first agent on 1.x
+
+An agent in `kagent` can use what the addon installed there: the `kagent-default` Harness, the default model
+(`default-model-config`) and the tool server. The
+[`kagent/v2alpha1/agent`](/addons/catalog/kagent/definitions/kagent-v2alpha1-agent) page has one, and a team's agent in
+its own namespace, with tools waiting for approval and a GitHub token added at the gateway.
+
+### Agents in other namespaces
+
+An agent in a team's namespace needs, in that namespace:
+
+- a WorkerPool, made with the agent-substrate addon's
+  [`worker-pool`](/addons/catalog/agent-substrate/definitions/agent-substrate-v1alpha1-worker-pool) component, since a
+  Harness runs on a pool in its own namespace;
+- a [`kagent/v2alpha1/harness`](/addons/catalog/kagent/definitions/kagent-v2alpha1-harness) on that pool;
+- a [`kagent/v2alpha1/model`](/addons/catalog/kagent/definitions/kagent-v2alpha1-model), or a model shared with it;
+- the tool server shared with it, with `toolServer.shareWith`, if it uses kagent's built-in tools:
+
+```shell
+vela addon enable kagent line=1.x toolServer.shareWith.namespaceLabels.kagent-tools=shared
+kubectl label namespace team-a kagent-tools=shared
+```
+
+A credential an [`egress`](/addons/catalog/kagent/definitions/kagent-v2alpha1-egress) trait names is read from a
+Secret in the agent's namespace, and only where the agent-substrate addon's `credentialAccess` lets the atespace
+kagent makes for that namespace read it.
+
+MCP servers a team runs are plain components on 1.x, with the
+[`kagent/v2alpha1/mcp-endpoint`](/addons/catalog/kagent/definitions/kagent-v2alpha1-mcp-endpoint) trait, and servers
+running elsewhere are [`kagent/v2alpha1/remote-mcp-server`](/addons/catalog/kagent/definitions/kagent-v2alpha1-remote-mcp-server)
+components. kmcp is gone, and so is 0.10's `mcp-server`.
+
+### Limitations on 1.x
+
+- **The `kagent` namespace only.** Substrate's default clients name kagent's controller there.
+- **No sign-in.** kagent's API runs with auth mode `insecure`, so keep it inside the cluster, as on 0.10.
+- **Your own database.** There is no bundled PostgreSQL, and CloudNativePG can't prepare one for kagent yet: its
+  Database resource can't set the default privileges setup.sql grants.
+- **microVM workers are untested** by the addon; gVisor is the default and what it is tested on.
+- **The namespace stays.** Disabling the addon leaves `kagent`, with the Secrets you made in it.
+- **VelaUX cannot add these definitions to an application yet**, as on 0.10. Write the Application in YAML, with the
+  full `kagent/v2alpha1/agent` type. `kagent-v2alpha1-remote-mcp-server` is also 33 characters, past the 31 VelaUX
+  takes for a definition name.
 
 ## Uninstall
 
