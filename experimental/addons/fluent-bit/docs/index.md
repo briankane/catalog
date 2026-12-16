@@ -299,6 +299,8 @@ holds up neither the platform's outputs nor another team's.
 - The `fluent-bit-credentials` step reads the credentials Secret on the hub only.
 - The operator reports nothing on a team's objects. A sink with a missing Secret is skipped, and named in the
   operator's log.
+- Disabling the addon leaves the agents running until the `FluentBit`'s finalizer is released by hand
+  ([Uninstall](#uninstall)).
 - Adding a namespace to an output's `namespaces` follows the container log's file name, so it covers pods'
   logs, not the nodes'.
 
@@ -308,5 +310,13 @@ holds up neither the platform's outputs nor another team's.
 vela addon disable fluent-bit
 ```
 
-This removes the operator, the agents and the platform's outputs and filters. The Fluent Bit CRDs stay, and with them
-any team's pipeline objects; delete those Applications first, or the CRDs after.
+Delete the Applications using the `pipeline` component and the `logs` trait first. Disabling removes the operator
+and the platform's outputs and filters, but the chart deletes its `FluentBit` and the operator together, so the
+`FluentBit` keeps a finalizer nothing is left to remove, and the agents keep running. Release it, and the agents and
+the addon's Application go:
+
+```shell
+kubectl -n fluent patch fluentbit fluent-bit --type merge -p '{"metadata":{"finalizers":null}}'
+```
+
+The Fluent Bit CRDs stay.
