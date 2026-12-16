@@ -40,8 +40,8 @@ _crdsJob: {
 	}
 }
 
-// What Argo CD leaves out of its diff: the certificates the chart generates on every render, and the webhooks'
-// caBundle that carries them.
+// What Argo CD leaves out of its diff: the certificates the chart generates on every render, the webhooks' caBundle
+// that carries them, and the random rollme annotation that restarts the controller and daemon to load them.
 _ignored: [
 	{group: "", kind: "Secret", name: "chaos-mesh-webhook-certs", jsonPointers: ["/data"]},
 	{group: "", kind: "Secret", name: "chaos-mesh-daemon-certs", jsonPointers: ["/data"]},
@@ -50,6 +50,8 @@ _ignored: [
 	{group: "admissionregistration.k8s.io", kind: "MutatingWebhookConfiguration", name: "chaos-mesh-mutation", jqPathExpressions: [".webhooks[].clientConfig.caBundle"]},
 	{group: "admissionregistration.k8s.io", kind: "ValidatingWebhookConfiguration", name: "chaos-mesh-validation", jqPathExpressions: [".webhooks[].clientConfig.caBundle"]},
 	{group: "admissionregistration.k8s.io", kind: "ValidatingWebhookConfiguration", name: "chaos-mesh-validation-auth", jqPathExpressions: [".webhooks[].clientConfig.caBundle"]},
+	{group: "apps", kind: "Deployment", name: "chaos-controller-manager", jsonPointers: ["/spec/template/metadata/annotations/rollme"]},
+	{group: "apps", kind: "DaemonSet", name: "chaos-daemon", jsonPointers: ["/spec/template/metadata/annotations/rollme"]},
 ]
 
 _crdNames: [

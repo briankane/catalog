@@ -50,14 +50,18 @@ _install: {
 		// 2.8 is the only line whose supported Kubernetes reaches 1.33.
 		minVersion: "2.8.0"
 		majors: [2]
-		// The chart makes its certificates anew on every render, so Argo CD leaves them, and the caBundle carrying
-		// them, out of its diff: otherwise every sync rotates them under the running pods.
+		// The chart makes its certificates anew on every render, with a random rollme annotation that restarts the
+		// controller and daemon to load them. Argo CD leaves all three out of its diff: otherwise every fresh render
+		// rotates the certificates and restarts both.
 		ignoreDifferences: [
 			for s in ["chaos-mesh-webhook-certs", "chaos-mesh-daemon-certs", "chaos-mesh-daemon-client-certs", "chaos-mesh-chaosd-client-certs"] {
 				{group: "", kind: "Secret", name: s, jsonPointers: ["/data"]}
 			},
 			for w in [["MutatingWebhookConfiguration", "chaos-mesh-mutation"], ["ValidatingWebhookConfiguration", "chaos-mesh-validation"], ["ValidatingWebhookConfiguration", "chaos-mesh-validation-auth"]] {
 				{group: "admissionregistration.k8s.io", kind: w[0], name: w[1], jqPathExpressions: [".webhooks[].clientConfig.caBundle"]}
+			},
+			for w in [["Deployment", "chaos-controller-manager"], ["DaemonSet", "chaos-daemon"]] {
+				{group: "apps", kind: w[0], name: w[1], jsonPointers: ["/spec/template/metadata/annotations/rollme"]}
 			},
 		]
 	}

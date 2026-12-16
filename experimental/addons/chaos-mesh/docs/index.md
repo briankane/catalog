@@ -56,7 +56,9 @@ dockershim is gone from every Kubernetes the addon supports.
 vela addon enable chaos-mesh runtime=k3s
 ```
 
-A wrong runtime shows up as a fault that never reaches a pod, with the daemon's error in the step's message.
+A wrong runtime shows up as a fault that never reaches a pod, with the daemon's error in the step's message, such as
+`unable to flush ip sets` for a network fault. Chaos Mesh can't recover what it never injected, so that fault then
+waits on its finalizer, `Terminating`, until the runtime is set right, and goes by itself after.
 
 ### Which namespaces can be broken
 
@@ -74,10 +76,12 @@ own namespace and pods either way: a step or trait never reaches another Applica
 
 `installWith=flux` installs the chart through a Flux HelmRelease (needs the fluxcd addon 4.0.0 or later), and
 `installWith=argo` through an Argo CD Application (needs the argocd addon 1.0.0 or later). Either addon is enabled
-first if it isn't already. The chart makes new certificates for its webhooks and daemon every time it renders, so on
-Argo CD the addon leaves those Secrets, and the webhooks' `caBundle`, out of the Application's diff; otherwise every
-sync would rotate them under the running pods. With `certManager=true` cert-manager issues them instead, and they stay
-put on every installer.
+first if it isn't already. The chart makes new certificates for its webhooks and daemon every time it renders, with a
+random annotation that restarts the controller manager and the daemons to load them. On Argo CD the addon leaves those
+Secrets, the webhooks' `caBundle` and that annotation out of the Application's diff, so a fresh render changes nothing
+on the cluster. On vela and Flux, each upgrade of the addon makes new certificates and restarts both, which is
+harmless between experiments. With `certManager=true` cert-manager issues the certificates instead, and they stay put
+on every installer.
 
 ### Parameters
 
@@ -110,7 +114,7 @@ workflow:
           url: http://web.shop.svc.cluster.local
 ```
 
-While the fault runs, the step says how many pods it reached. `statusCheck` has Chaos Mesh's controller call the URL
+While the fault runs, the step says how many pods it reached; after a kill, how many are ready again. `statusCheck` has Chaos Mesh's controller call the URL
 every few seconds, and the step stops the fault and fails the moment the check fails `failureThreshold` times in a row.
 The fault and the check are deleted when the step ends, pass or fail.
 
@@ -213,8 +217,10 @@ A Chaos Mesh installed with `helm install chaos-mesh` into `chaos-mesh` is taken
 
 ## Disabling
 
-Disabling uninstalls Chaos Mesh. It leaves, on every installer and every cluster:
+Disabling uninstalls Chaos Mesh, the dashboard's volume claim with it. KubeVela refuses to disable it while an
+Application still uses the experiment step or the schedule trait. It leaves, on every installer and every cluster:
 
 - Chaos Mesh's CRDs, which the CRDs Job applied and nothing uninstalls;
+- the `chaos-mesh` namespace, empty;
 - any fault or Schedule still in a namespace: delete those first, as nothing recovers a running fault once the
   controller has gone. `kubectl get podchaos,networkchaos,stresschaos,httpchaos,schedules -A` lists them.
