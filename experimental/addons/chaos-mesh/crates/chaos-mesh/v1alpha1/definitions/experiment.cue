@@ -2,6 +2,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"list"
+	"strconv"
 	"strings"
 	"vela/builtin"
 	"vela/kube"
@@ -127,17 +128,19 @@ template: {
 		}
 	}
 
-	// Every fault runs for duration: Chaos Mesh recovers it then, and a one-shot pod action counts it as the time to
-	// watch the Application recover.
+	// A pod or container kill is over at once, and Chaos Mesh never stops or recovers it: the step watches the pods
+	// come back instead. Every other fault runs for duration, and Chaos Mesh recovers it then.
+	_kill: [if _f.pod != _|_ if _f.pod.action != "pod-failure" {true}, false][0]
 	_spec: {
 		for k, v in _fault.spec {(k): v}
 		selector: _selector
 		mode:     parameter.mode
 		if _value != "" {value: _value}
-		duration: parameter.duration
+		if !_kill {duration: parameter.duration}
 	}
 
-	// One fault per run of the step: its name carries the step's session, so a restart starts afresh.
+	// One fault per step: its name carries the step's session. The step removes it as it ends, so the next run of the
+	// step starts afresh.
 	_prefix: strings.SliceRunes("\(_app)-\(context.stepName)", 0, list.Min([len("\(_app)-\(context.stepName)"), 52]))
 	_name: strings.TrimSuffix(_prefix, "-") + "-" + strings.SliceRunes(hex.Encode(sha256.Sum256("\(_ns)/\(_app)/\(context.stepName)/\(context.stepSessionID)")), 0, 10)
 	_api:  "chaos-mesh.org/v1alpha1"
@@ -188,7 +191,8 @@ template: {
 			filter: {namespace: _ns, matchingLabels: _labels}
 		}
 	}
-	_total: len(*pods.$returns.values.items | [])
+	_items: *pods.$returns.values.items | []
+	_total: len(_items)
 
 	namespace: kube.#Read & {
 		$params: _on & {value: {apiVersion: "v1", kind: "Namespace", metadata: {name: _ns, namespace: ""}}}
@@ -205,8 +209,40 @@ template: {
 	_injected: len([for r in _records if (*r.injectedCount | 0) > 0 {r}])
 	_failures: [for r in _records for e in *r.events | [] if e.type == "Failed" if e.message != _|_ {e.message}]
 	_lastFailure: [if len(_failures) > 0 {_failures[len(_failures)-1]}, ""][0]
-	_stopped:   *(_st.experiment.desiredPhase == "Stop") | false
-	_recovered: _found && _stopped && (*_cond.AllRecovered.status | "") == "True"
+	_stopped: *(_st.experiment.desiredPhase == "Stop") | false
+
+	// How many pods matched when the fault started, which the fault carries, and how many are ready now. A pod a kill
+	// took counts once its replacement is ready.
+	_base: [if _found if fault.$returns.value.metadata.annotations["chaos-mesh.oam.dev/pods"] != _|_ {strconv.Atoi(fault.$returns.value.metadata.annotations["chaos-mesh.oam.dev/pods"])}, _total][0]
+	_killedIDs: [if _kill if _f.pod.action == "pod-kill" for r in _records {r.id}]
+	_readyNow: len([
+		for p in _items
+		if p.metadata.deletionTimestamp == _|_
+		if !list.Contains(_killedIDs, "\(_ns)/\(p.metadata.name)")
+		for c in *p.status.conditions | []
+		if c.type == "Ready" && c.status == "True" {p},
+	])
+	_allReady:  _readyNow >= _base
+	_checkDone: parameter.statusCheck == _|_ || (*_ccond.Completed | "") == "True"
+	_recovered: [
+		if _kill {_found && (*_cond.AllInjected.status | "") == "True" && _injected > 0 && _allReady && _checkDone},
+		_found && _stopped && (*_cond.AllRecovered.status | "") == "True",
+	][0]
+
+	// Chaos Mesh reports a selector that matched nothing only as an Event on the fault.
+	events: kube.#List & {
+		$params: _on & {
+			resource: {apiVersion: "v1", kind: "Event"}
+			filter: namespace: _ns
+		}
+	}
+	_selectFailed: [
+		for e in *events.$returns.values.items | []
+		if e.involvedObject.kind == _fault.kind
+		if e.involvedObject.name == _name
+		if e.reason == "Failed"
+		if strings.HasPrefix(e.message, "Failed to select") {e.message},
+	]
 
 	// Read whether or not the step has a check: a task inside a condition can run again after the clean-up.
 	check: kube.#Read & {
@@ -224,8 +260,13 @@ template: {
 		", \(_held)",
 	][0]
 
-	_of: [if _total > 0 {" of \(_total)"}, ""][0]
-	_what: "\(_who): \(_fault.desc) on \(_injected)\(_of) pods for \(parameter.duration)"
+	_of: [if _base > 0 {" of \(_base)"}, ""][0]
+	_for: [if !_kill {" for \(parameter.duration)"}, ""][0]
+	_back: [if _allReady {"all \(_base)"}, "\(_readyNow) of \(_base)"][0]
+	_what: [
+		if _kill {"\(_who): \(_fault.desc) on \(_injected)\(_of) pods, \(_back) ready again"},
+		"\(_who): \(_fault.desc) on \(_injected)\(_of) pods\(_for)",
+	][0]
 	_hint: [
 		if !_annotated {". Chaos Mesh injects only into namespaces annotated chaos-mesh.org/inject=enabled while the addon's filterNamespaces is on: kubectl annotate namespace \(_ns) chaos-mesh.org/inject=enabled"},
 		"",
@@ -233,7 +274,7 @@ template: {
 
 	// The workflow engine runs each provider call once, as soon as its parameters are complete, and a default counts as
 	// complete. So nothing below acts until every read has answered.
-	_ready: pods.$returns != _|_ && namespace.$returns != _|_ && fault.$returns != _|_ && check.$returns != _|_
+	_ready: pods.$returns != _|_ && namespace.$returns != _|_ && fault.$returns != _|_ && check.$returns != _|_ && events.$returns != _|_
 
 	_start: _ready && !_found && len(_refusals) == 0 && _total > 0
 	// Calls run in the order the engine finds them, top-level fields first, so every write is a top-level field written
@@ -266,8 +307,11 @@ template: {
 		startFault: kube.#Apply & {$params: _on & {value: {
 			apiVersion: _api
 			kind:       _fault.kind
-			metadata:   _meta
-			spec:       _spec
+			metadata: {
+				_meta
+				annotations: "chaos-mesh.oam.dev/pods": "\(_total)"
+			}
+			spec: _spec
 		}}}
 	}
 
@@ -275,15 +319,26 @@ template: {
 		if len(_refusals) > 0 {fail: _refusals[0]},
 		if !_ready {{}},
 		if !_found && _total == 0 {fail: "\(_who): no pods in \(_ns) match \(_matching)"},
-		if !_found {wait: "Starting \(_fault.desc) on \(_scope) of \(_who) for \(parameter.duration)"},
+		if _found if fault.$returns.value.metadata.deletionTimestamp != _|_ {
+			wait: "Waiting for \(_name), from an earlier run of this step, to be removed: Chaos Mesh is recovering it"
+		},
+		if !_found {wait: "Starting \(_fault.desc) on \(_scope) of \(_who)\(_for)"},
 		if _tripped && parameter.onFailure == "fail" {
 			fail:  "\(_who): health check failed during \(_fault.desc) (\(_passed)/\(_probes) passed), so the fault was stopped"
 			check: "failed"
 		},
-		if (*_cond.Selected.status | "") == "False" {
+		if (*_cond.Selected.status | "") != "True" if len(_selectFailed) > 0 {
+			fail: "\(_who): Chaos Mesh selected no pods for \(_fault.desc): \(_selectFailed[len(_selectFailed)-1])\(_hint)"
+		},
+		// Chaos Mesh writes every condition False as it starts, so Selected False means no pods only once the fault is over.
+		if _stopped if (*_cond.Selected.status | "") == "False" {
 			fail: "\(_who): Chaos Mesh selected no pods for \(_fault.desc)\([if _cond.Selected.reason != _|_ {": \(_cond.Selected.reason)"}, ""][0])\(_hint)"
 		},
-		if _recovered && _injected == 0 {
+		if (*_cond.Selected.status | "") != "True" {
+			wait: "Waiting for Chaos Mesh to select \(_who)'s pods for \(_fault.desc)\(_hint)"
+		},
+		// A pod Chaos Mesh never injected is never recovered either, so the fault's end settles it.
+		if _stopped && _injected == 0 {
 			fail: "\(_who): \(_fault.desc) reached no pods\([if _lastFailure != "" {": \(_lastFailure)"}, "\(_hint)"][0])"
 		},
 		if _recovered {
@@ -306,14 +361,30 @@ template: {
 		removeFault: kube.#Delete & {$params: _on & {value: {apiVersion: _api, kind: _fault.kind, metadata: {name: _name, namespace: _ns}}}}
 	}
 
+	// Declared, so _cleaned can name them.
+	removeFault?: _
+	removeCheck?: _
+	// Empty, but read from the clean-up calls, so the step's last word waits for them to run.
+	_cleaned: [
+		if _ends {strings.TrimPrefix(removeFault.$params.value.metadata.name, _name) + [
+			if parameter.statusCheck != _|_ {strings.TrimPrefix(removeCheck.$params.value.metadata.name, _name)},
+			"",
+		][0]},
+		"",
+	][0]
 	if _outcome.fail != _|_ {
-		failed: builtin.#Fail & {$params: message: _outcome.fail}
+		failed: builtin.#Fail & {$params: message: _outcome.fail + _cleaned}
+	}
+
+	// A step with nothing to say would pass, so a state it can't make sense of fails it instead.
+	if _outcome == _|_ {
+		broken: builtin.#Fail & {$params: message: "\(_who): the step couldn't read the fault's state from what Kubernetes returned for \(_name) in \(_ns)\([if _ready {""}, ""][0])"}
 	}
 	if _outcome.wait != _|_ {
 		wait: builtin.#ConditionalWait & {$params: {continue: false, message: _outcome.wait}}
 	}
 	if _outcome.done != _|_ {
-		done: builtin.#Message & {$params: message: _outcome.done}
+		done: builtin.#Message & {$params: message: _outcome.done + _cleaned}
 	}
 
 	// What later steps can read through outputs.
@@ -543,7 +614,7 @@ template: {
 		// +ui:label=Value
 		// +ui:placeholder=50
 		value?: (int & >=1) | (string & =~"^[1-9][0-9]*$")
-		// +usage=How long the fault lasts, such as 2m. For pod kill, how long the step watches the Application recover. Default: 1m
+		// +usage=How long the fault lasts, such as 2m. A pod or container kill is over at once: the step passes once the pods are ready again, and a statusCheck keeps checking for this long. Default: 1m
 		// +ui:label=Duration
 		// +ui:type=Duration
 		duration: *"1m" | =~"^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$"

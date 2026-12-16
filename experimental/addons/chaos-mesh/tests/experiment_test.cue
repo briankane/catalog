@@ -31,7 +31,9 @@ _pod: {
 			labels: {"app.oam.dev/name": "shop", "app.oam.dev/component": _c} & _l
 		}
 		spec: containers: [{name: "web", image: "nginx"}]
+		status: {phase: "Running", conditions: [{type: "Ready", status: [if _ready {"True"}, "False"][0]}]}
 	}
+	_ready: *true | bool
 }
 _web: [for i in ["a", "b", "c", "d"] {(_pod & {_n: "web-\(i)"}).out}]
 _annotated: {apiVersion: "v1", kind: "Namespace", metadata: {name: "shop", annotations: "chaos-mesh.org/inject": "enabled"}}
@@ -43,10 +45,11 @@ _fault: {
 	_phase: *"Run" | "Stop"
 	_conditions: *[] | [...]
 	_records: *[] | [...]
+	_annotations: *{} | {...}
 	out: {
 		apiVersion: "chaos-mesh.org/v1alpha1"
 		kind:       _kind
-		metadata: {name: _name, namespace: "shop"}
+		metadata: {name: _name, namespace: "shop", annotations: _annotations}
 		spec: _spec
 		status: {
 			conditions: _conditions
@@ -72,9 +75,10 @@ _over: [(_c & {_t: "Selected"}).out, (_c & {_t: "AllInjected", _s: "False"}).out
 
 // A StatusCheck the step made earlier: passed and failed probes, and whether it tripped.
 _check: {
-	_ok:      *8 | int
-	_bad:     *0 | int
-	_tripped: *false | bool
+	_ok:       *8 | int
+	_bad:      *0 | int
+	_tripped:  *false | bool
+	_complete: *false | bool
 	out: {
 		apiVersion: "chaos-mesh.org/v1alpha1"
 		kind:       "StatusCheck"
@@ -85,6 +89,7 @@ _check: {
 			records: [for _ in list.Repeat([0], _ok) {outcome: "Success", startTime: "2026-12-16T10:00:00Z"}, for _ in list.Repeat([0], _bad) {outcome: "Failure", startTime: "2026-12-16T10:01:00Z"}]
 			conditions: [
 				{type: "FailureThresholdExceed", status: [if _tripped {"True"}, "False"][0], reason: "StatusCheckFailureThresholdExceed", lastProbeTime: "2026-12-16T10:01:00Z", lastTransitionTime: "2026-12-16T10:01:00Z"},
+				{type: "Completed", status: [if _complete || _tripped {"True"}, "False"][0], reason: "StatusCheckDurationExceed", lastProbeTime: "2026-12-16T10:01:00Z", lastTransitionTime: "2026-12-16T10:01:00Z"},
 			]
 		}
 	}
@@ -99,25 +104,25 @@ _gone: {
 	}
 }
 
-"pod-kill on one of the Application's pods by default, for a minute, in its own namespace": test.#WorkflowStepExec & _exp & {
+"pod-kill on one of the Application's pods by default, in its own namespace, noting how many there were": test.#WorkflowStepExec & _exp & {
 	parameter: fault: pod: {}
 	resources: _web
 	expect: {
 		phase:   "running"
-		message: "Starting pod kill on one pod of shop for 1m"
+		message: "Starting pod kill on one pod of shop"
 		resources: [{
 			apiVersion: "chaos-mesh.org/v1alpha1"
 			kind:       "PodChaos"
 			metadata: {
 				name: _name
 				labels: {"app.oam.dev/name": "shop", "chaos-mesh.oam.dev/step": "chaos"}
+				annotations: "chaos-mesh.oam.dev/pods": "4"
 			}
 			spec: {
 				action: "pod-kill"
 				mode:   "one"
 				selector: {namespaces: ["shop"], labelSelectors: {"app.oam.dev/name": "shop"} @exact()}
-				duration: "1m"
-			}
+			} @exact()
 		}]
 	}
 }
@@ -381,33 +386,51 @@ _gone: {
 "cluster runs everything on that cluster": test.#WorkflowStepExec & _exp & {
 	parameter: {fault: pod: {}, cluster: "staging"}
 	mocks: "vela/kube": {
-		"#List": {$returns: values: items: [_web[0]]}
+		"#List": [{$params: resource: kind: "Pod", $returns: values: items: [_web[0]]}, {$params: resource: kind: "Event", $returns: values: items: []}]
 		"#Read": {$returns: err: "not found"}
 		"#Apply": {$returns: {}}
 	}
 	expect: {
 		phase: "running"
 		calls: "vela/kube": {
-			"#List": [{$params: cluster: "staging"}]
+			"#List": [{$params: cluster: "staging"}, {$params: cluster: "staging"}]
 			"#Read": [{$params: cluster: "staging"}, {$params: cluster: "staging"}, {$params: cluster: "staging"}]
 			"#Apply": [{$params: {cluster: "staging", value: kind: "PodChaos"}}]
 		}
 	}
 }
 
-"fails when Chaos Mesh selects no pods, naming the namespace filter's annotation": test.#WorkflowStepExec & _exp & {
+// Chaos Mesh writes every condition False as it starts, so Selected False means no pods only once the fault is over.
+"waits while Chaos Mesh has yet to select pods, saying what an unannotated namespace needs": test.#WorkflowStepExec & _exp & {
 	parameter: fault: pod: {}
 	resources: [for p in _web {p}, (_fault & {_conditions: [{type: "Selected", status: "False"}]}).out]
 	expect: {
+		phase:   "running"
+		message: "Waiting for Chaos Mesh to select shop's pods for pod kill. Chaos Mesh injects only into namespaces annotated chaos-mesh.org/inject=enabled while the addon's filterNamespaces is on: kubectl annotate namespace shop chaos-mesh.org/inject=enabled"
+	}
+}
+
+"fails when Chaos Mesh selects no pods, naming the namespace filter's annotation": test.#WorkflowStepExec & _exp & {
+	parameter: fault: pod: {}
+	resources: [for p in _web {p}, (_fault & {_conditions: [{type: "Selected", status: "False"}]}).out, {
+		apiVersion: "v1"
+		kind:       "Event"
+		metadata: {name: "\(_name).18a2b", namespace: "shop"}
+		involvedObject: {apiVersion: "chaos-mesh.org/v1alpha1", kind: "PodChaos", name: _name, namespace: "shop"}
+		reason:  "Failed"
+		message: "Failed to select targets: no pod is selected"
+		type:    "Warning"
+	}]
+	expect: {
 		phase:   "failed"
-		message: "shop: Chaos Mesh selected no pods for pod kill. Chaos Mesh injects only into namespaces annotated chaos-mesh.org/inject=enabled while the addon's filterNamespaces is on: kubectl annotate namespace shop chaos-mesh.org/inject=enabled"
+		message: "shop: Chaos Mesh selected no pods for pod kill: Failed to select targets: no pod is selected. Chaos Mesh injects only into namespaces annotated chaos-mesh.org/inject=enabled while the addon's filterNamespaces is on: kubectl annotate namespace shop chaos-mesh.org/inject=enabled"
 		checks: fault: _gone.out
 	}
 }
 
 "fails when Chaos Mesh selects no pods in an annotated namespace, with its reason": test.#WorkflowStepExec & _exp & {
 	parameter: fault: pod: {}
-	resources: [for p in _web {p}, (_fault & {_conditions: [{type: "Selected", status: "False", reason: "no pod is selected"}]}).out]
+	resources: [for p in _web {p}, (_fault & {_phase: "Stop", _conditions: [{type: "Selected", status: "False", reason: "no pod is selected"}]}).out]
 	mocks: "vela/kube": "#Read": [{$params: value: kind: "Namespace", $returns: value: _annotated}]
 	expect: {
 		phase:   "failed"
@@ -442,7 +465,7 @@ _gone: {
 }
 
 "passes once the fault is over, and removes it": test.#WorkflowStepExec & _exp & {
-	parameter: {fault: pod: {}, mode: "fixed-percent", value: 50}
+	parameter: {fault: pod: action: "pod-failure", mode: "fixed-percent", value: 50}
 	resources: [for p in _web {p}, (_fault & {
 		_phase:      "Stop"
 		_conditions: _over
@@ -450,13 +473,77 @@ _gone: {
 	}).out]
 	expect: {
 		phase:   "succeeded"
-		message: "shop: pod kill on 2 of 4 pods for 1m"
+		message: "shop: pod failure on 2 of 4 pods for 1m"
 		checks: fault: _gone.out
 	}
 }
 
+// A pod or container kill is over at once: Chaos Mesh never stops or recovers it, so the step waits for the pods.
+_killed: (_fault & {
+	_annotations: "chaos-mesh.oam.dev/pods": "4"
+	_conditions: _running
+	_records: [(_injectedRecord & {_n: "web-a"}).out, (_injectedRecord & {_n: "web-b"}).out]
+}).out
+_replaced: [for i in ["c", "d", "e", "f"] {(_pod & {_n: "web-\(i)"}).out}]
+
+"passes a pod kill once the pods it killed are replaced and every pod is ready": test.#WorkflowStepExec & _exp & {
+	parameter: {fault: pod: {}, mode: "fixed-percent", value: 50}
+	resources: [for p in _replaced {p}, _killed]
+	expect: {
+		phase:   "succeeded"
+		message: "shop: pod kill on 2 of 4 pods, all 4 ready again"
+		checks: fault: _gone.out
+	}
+}
+
+"waits for a killed pod's replacement to be ready": test.#WorkflowStepExec & _exp & {
+	parameter: {fault: pod: {}, mode: "fixed-percent", value: 50}
+	resources: [_replaced[0], _replaced[1], _replaced[2], (_pod & {_n: "web-f", _ready: false}).out, _killed]
+	expect: {
+		phase:   "running"
+		message: "shop: pod kill on 2 of 4 pods, 3 of 4 ready again"
+	}
+}
+
+"waits while a pod it killed is still there": test.#WorkflowStepExec & _exp & {
+	parameter: {fault: pod: {}, mode: "fixed-percent", value: 50}
+	resources: [for p in _web {p}, _killed]
+	expect: {
+		phase:   "running"
+		message: "shop: pod kill on 2 of 4 pods, 2 of 4 ready again"
+	}
+}
+
+"a container kill keeps its pods, so it passes once they are all ready": test.#WorkflowStepExec & _exp & {
+	parameter: {fault: pod: {action: "container-kill", containerNames: ["web"]}, mode: "fixed-percent", value: 50}
+	resources: [for p in _web {p}, _killed]
+	expect: {
+		phase:   "succeeded"
+		message: "shop: container kill on 2 of 4 pods, all 4 ready again"
+	}
+}
+
+"a pod kill with a health check passes only once the check has run its duration": test.#WorkflowStepExec & _exp & {
+	parameter: {fault: pod: {}, mode: "fixed-percent", value: 50, statusCheck: url: "http://web.shop.svc:8000/healthz"}
+	resources: [for p in _replaced {p}, (_check & {_ok: 6}).out, _killed]
+	expect: {
+		phase:   "running"
+		message: "shop: pod kill on 2 of 4 pods, all 4 ready again, health check held (6/6)"
+	}
+}
+
+"a pod kill with a health check passes once the check is complete": test.#WorkflowStepExec & _exp & {
+	parameter: {fault: pod: {}, mode: "fixed-percent", value: 50, statusCheck: url: "http://web.shop.svc:8000/healthz"}
+	resources: [for p in _replaced {p}, (_check & {_ok: 24, _complete: true}).out, _killed]
+	expect: {
+		phase:   "succeeded"
+		message: "shop: pod kill on 2 of 4 pods, all 4 ready again, health check held (24/24)"
+		checks: {fault: _gone.out, check: (_gone & {_kind: "StatusCheck"}).out}
+	}
+}
+
 "fails a fault that reached no pod by its end, with Chaos Mesh's reason": test.#WorkflowStepExec & _exp & {
-	parameter: fault: pod: {}
+	parameter: fault: pod: action: "pod-failure"
 	resources: [for p in _web {p}, (_fault & {
 		_phase:      "Stop"
 		_conditions: _over
@@ -464,13 +551,29 @@ _gone: {
 	}).out]
 	expect: {
 		phase:   "failed"
-		message: "shop: pod kill reached no pods: container runtime unreachable"
+		message: "shop: pod failure reached no pods: container runtime unreachable"
 		checks: fault: _gone.out
 	}
 }
 
+"fails a fault Chaos Mesh couldn't inject by its end, though it never recovered either": test.#WorkflowStepExec & _exp & {
+	parameter: fault: network: {action: "delay", delay: latency: "300ms"}
+	resources: [for p in _web {p}, (_fault & {
+		_kind: "NetworkChaos"
+		_spec: {action: "delay", mode: "one", selector: namespaces: ["shop"], delay: latency: "300ms"}
+		_phase: "Stop"
+		_conditions: [(_c & {_t: "Selected"}).out, (_c & {_t: "AllInjected", _s: "False"}).out, (_c & {_t: "AllRecovered", _s: "False"}).out]
+		_records: [{id: "shop/web-a", selectorKey: ".", phase: "Not Injected/Wait", injectedCount: 0, recoveredCount: 0, events: [{type: "Failed", operation: "Apply", message: "failed to apply for pod shop/web-a: unable to flush ip sets for pod web-a", timestamp: "2026-12-16T10:00:00Z"}]}]
+	}).out]
+	expect: {
+		phase:   "failed"
+		message: "shop: network delay 300ms reached no pods: failed to apply for pod shop/web-a: unable to flush ip sets for pod web-a"
+		checks: fault: (_gone & {_kind: "NetworkChaos"}).out
+	}
+}
+
 _withCheck: {
-	fault: pod: {}
+	fault: pod: action: "pod-failure"
 	mode:  "fixed-percent"
 	value: 50
 	statusCheck: url: "http://web.shop.svc:8000/healthz"
@@ -485,7 +588,7 @@ _withCheck: {
 	}).out]
 	expect: {
 		phase:   "succeeded"
-		message: "shop: pod kill on 2 of 4 pods for 1m, health check held (24/24)"
+		message: "shop: pod failure on 2 of 4 pods for 1m, health check held (24/24)"
 		checks: {fault: _gone.out, check: (_gone & {_kind: "StatusCheck"}).out}
 	}
 }
@@ -498,7 +601,7 @@ _withCheck: {
 	}).out]
 	expect: {
 		phase:   "failed"
-		message: "shop: health check failed during pod kill (6/9 passed), so the fault was stopped"
+		message: "shop: health check failed during pod failure (6/9 passed), so the fault was stopped"
 		checks: {fault: _gone.out, check: (_gone & {_kind: "StatusCheck"}).out}
 	}
 }
@@ -511,7 +614,7 @@ _withCheck: {
 	}).out]
 	expect: {
 		phase:   "running"
-		message: "shop: pod kill on 2 of 4 pods for 1m, health check failed (6/9 passed)"
+		message: "shop: pod failure on 2 of 4 pods for 1m, health check failed (6/9 passed)"
 	}
 }
 
@@ -524,7 +627,7 @@ _withCheck: {
 	}).out]
 	expect: {
 		phase:   "succeeded"
-		message: "shop: pod kill on 2 of 4 pods for 1m, health check failed (6/9 passed)"
+		message: "shop: pod failure on 2 of 4 pods for 1m, health check failed (6/9 passed)"
 	}
 }
 
@@ -544,4 +647,27 @@ _withCheck: {
 	parameter: fault: {pod: {}, stress: cpu: load: 50}
 	resources: _web
 	expect: {phase: "failed", message: =~"fault is not one Chaos Mesh fault: give exactly one of pod, network, stress, http or custom"}
+}
+
+"fails rather than passes when what it reads makes no sense": test.#WorkflowStepExec & _exp & {
+	parameter: fault: pod: {}
+	mocks: "vela/kube": {
+		"#List": {$returns: values: items: [_web[0]]}
+		"#Read": {$returns: err: "not found"}
+		"#Apply": {$returns: {}}
+	}
+	expect: {phase: "failed", message: =~"^shop: the step couldn't read the fault's state"}
+}
+
+"waits for a fault from an earlier run that is still going away": test.#WorkflowStepExec & _exp & {
+	parameter: fault: pod: {}
+	resources: _web
+	mocks: "vela/kube": "#Read": [{
+		$params: value: kind: "PodChaos"
+		$returns: value: (_fault & {_phase: "Stop", _conditions: _over}).out & {metadata: {deletionTimestamp: "2026-12-16T10:00:00Z", finalizers: ["chaos-mesh/records"]}}
+	}]
+	expect: {
+		phase:   "running"
+		message: "Waiting for \(_name), from an earlier run of this step, to be removed: Chaos Mesh is recovering it"
+	}
 }
