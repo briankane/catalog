@@ -4,7 +4,9 @@ default, all of them, a fixed number, or a percentage. Nothing reaches past the 
 Application or component is refused, and so is a `custom` spec with a selector of its own.
 
 While the fault runs, the step says how many pods it reached. It passes once Chaos Mesh has recovered every pod, and
-fails if Chaos Mesh selected no pods, or the fault reached none by its end, with Chaos Mesh's reason. The fault, and
+fails if Chaos Mesh selected no pods, or the fault reached none by its end, with Chaos Mesh's reason. A pod or
+container kill is over the moment it lands, so the step passes once every pod is ready again, the killed ones
+replaced, and `duration` is how long a `statusCheck` keeps checking. The fault, and
 the health check with it, is deleted when the step ends, pass or fail, so a rerun of the workflow starts clean.
 
 `statusCheck` runs an HTTP check from Chaos Mesh's controller for as long as the fault lasts. Once it fails

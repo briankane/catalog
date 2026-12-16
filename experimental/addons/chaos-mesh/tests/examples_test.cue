@@ -186,7 +186,6 @@ _trait: {
 				mode:   "fixed-percent"
 				value:  "50"
 				selector: {namespaces: ["shop"], labelSelectors: {"app.oam.dev/name": "shop", "app.oam.dev/component": "web"}}
-				duration: "2m"
 			}
 		}]
 	}
