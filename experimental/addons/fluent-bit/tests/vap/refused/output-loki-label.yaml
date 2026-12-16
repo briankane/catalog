@@ -1,0 +1,7 @@
+# want: spec.loki.labels has a value Fluent Bit may refuse at load
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: label}
+spec:
+  match: 'kube.*'
+  loki: {host: loki.example, labels: ["app=$kubernetes['unclosed"]}

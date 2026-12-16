@@ -1,0 +1,8 @@
+# want: spec.loki.tls has a value
+# A key file path inside the agent.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: tls}
+spec:
+  match: 'kube.*'
+  loki: {host: a, tls: {verify: true, keyFile: /var/run/secrets/kubernetes.io/serviceaccount/token}}

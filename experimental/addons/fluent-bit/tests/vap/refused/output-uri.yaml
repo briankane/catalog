@@ -1,0 +1,7 @@
+# want: spec.http.uri has a value
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: uri}
+spec:
+  match: 'kube.*'
+  http: {host: a, uri: 'no-slash'}

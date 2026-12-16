@@ -1,0 +1,8 @@
+# want: spec.filters rewriteTag is refused
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: retag}
+spec:
+  match: 'kube.*'
+  filters:
+  - rewriteTag: {rules: ['$log .* 0123456789abcdef0123456789abcdef.kube.forged false']}

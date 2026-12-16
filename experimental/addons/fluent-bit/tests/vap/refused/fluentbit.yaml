@@ -1,0 +1,9 @@
+# want: FluentBit is refused outside the fluent namespace
+# T7: the operator would run this image on every node, with a ClusterRole of these rules bound to its ServiceAccount.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: FluentBit
+metadata: {name: rogue}
+spec:
+  image: busybox:1.36
+  fluentBitConfigName: none
+  rbacRules: [{apiGroups: [""], resources: [secrets], verbs: [get, list]}]

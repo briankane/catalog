@@ -1,0 +1,7 @@
+# want: spec.filterSelector is refused
+# The operator can't read this selector, and stops rendering every namespace's config while it exists.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: FluentBitConfig
+metadata: {name: pipeline}
+spec:
+  filterSelector: {matchLabels: {'bad key!': x}}

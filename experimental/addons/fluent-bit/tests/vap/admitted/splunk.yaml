@@ -1,0 +1,6 @@
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: logs-splunk, labels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+spec:
+  match: 'kube.*'
+  splunk: {host: splunk.example, port: 8088, tls: {verify: true}, eventIndex: team_a, splunkToken: {valueFrom: {secretKeyRef: {name: team-creds, key: hec}}}}

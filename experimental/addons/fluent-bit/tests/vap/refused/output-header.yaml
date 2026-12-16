@@ -1,0 +1,7 @@
+# want: spec.opentelemetry.header has a value
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: header}
+spec:
+  match: 'kube.*'
+  opentelemetry: {host: a, header: {'bad header': x}}

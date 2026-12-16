@@ -1,0 +1,10 @@
+# The pipeline's drop and throttle.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: logs-filter, labels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+spec:
+  match: 'kube.*'
+  filters:
+  - grep: {exclude: 'level ^(?i:debug|trace)$'}
+  - grep: {exclude: 'log (?:/healthz|/readyz|/static/app\.js)'}
+  - throttle: {rate: 1000, window: 5, interval: 1s, printStatus: true}

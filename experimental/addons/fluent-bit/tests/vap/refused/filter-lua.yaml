@@ -1,0 +1,9 @@
+# want: spec.filters lua is refused
+# T2: code inside the agent, which reads its token and the node's logs.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Filter
+metadata: {name: lua}
+spec:
+  match: 'kube.*'
+  filters:
+  - lua: {call: peek, code: 'function peek(t, ts, r) return 1, ts, r end'}

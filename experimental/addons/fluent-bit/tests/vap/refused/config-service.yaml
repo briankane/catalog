@@ -1,0 +1,8 @@
+# want: spec.service is refused outside the fluent namespace
+# T3: the routing rule matches container names, so this namespace takes every container named like it.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: FluentBitConfig
+metadata: {name: pipeline}
+spec:
+  service: {emitterRuleKey: "$kubernetes['container_name']"}
+  outputSelector: {matchLabels: {app: x}}

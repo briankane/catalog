@@ -1,0 +1,11 @@
+# The pipeline component's FluentBitConfig, selecting only its own objects.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: FluentBitConfig
+metadata: {name: logs, labels: {fluent-bit.addons.oam.dev/pipeline: "true"}}
+spec:
+  filterSelector: {matchLabels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+  outputSelector: {matchLabels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+  parserSelector: {matchLabels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+  clusterParserSelector: {matchLabels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+  multilineParserSelector: {matchLabels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+  clusterMultilineParserSelector: {matchLabels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}

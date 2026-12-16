@@ -1,0 +1,15 @@
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: logs-loki, labels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+spec:
+  match: 'kube.*'
+  loki:
+    host: loki.team-a.svc
+    port: 3100
+    uri: /loki/api/v1/push
+    tls: {verify: true}
+    labels: ["namespace=$kubernetes['namespace_name']", "app=$kubernetes['labels']['app.oam.dev/name']", "component=$kubernetes['labels']['app.oam.dev/component']"]
+    httpUser: {valueFrom: {secretKeyRef: {name: team-creds, key: user}}}
+    httpPassword: {valueFrom: {secretKeyRef: {name: team-creds, key: password}}}
+    bearerToken: {valueFrom: {secretKeyRef: {name: team-creds, key: token}}}
+    tenantID: {valueFrom: {secretKeyRef: {name: team-creds, key: tenant}}}

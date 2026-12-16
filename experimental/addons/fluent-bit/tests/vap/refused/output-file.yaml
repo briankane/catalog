@@ -1,0 +1,8 @@
+# want: spec.file is refused
+# T5: writes inside the agent, onto the node's /var/lib/fluent-bit.
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: plant}
+spec:
+  match: 'kube.*'
+  file: {path: /fluent-bit/tail, file: planted}

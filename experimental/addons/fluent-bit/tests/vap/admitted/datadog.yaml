@@ -1,0 +1,6 @@
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: logs-datadog, labels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+spec:
+  match: 'kube.*'
+  datadog: {host: http-intake.logs.datadoghq.eu, tls: true, compress: gzip, apikey: {valueFrom: {secretKeyRef: {name: team-creds, key: api-key}}}, dd_service: payments, dd_source: kubernetes, dd_tags: 'env:prod,team:payments'}

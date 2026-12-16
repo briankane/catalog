@@ -1,0 +1,6 @@
+apiVersion: fluentbit.fluent.io/v1alpha2
+kind: Output
+metadata: {name: logs-opensearch, labels: {fluent-bit.addons.oam.dev/pipeline-name: logs}}
+spec:
+  match: 'kube.*'
+  opensearch: {host: search.payments.internal, port: 9200, index: payments, tls: {verify: true}, suppressTypeName: true, replaceDots: true, httpUser: {valueFrom: {secretKeyRef: {name: team-creds, key: username}}}, httpPassword: {valueFrom: {secretKeyRef: {name: team-creds, key: password}}}}
