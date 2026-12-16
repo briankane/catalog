@@ -46,13 +46,14 @@ parameter: {
 			// +usage=Keep the dashboard's history of experiments on a volume claim, so a restart doesn't lose it. Default: false
 			// +ui:label=Persistence
 			persistence: *false | bool
-			// +usage=The claim's size, such as 8Gi. Default: 8Gi
-			// +ui:label=Size
-			// +ui:type=Memory
-			size: *"8Gi" | =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
-			// +usage=Storage class for the claim. Default: the cluster's default
-			// +ui:label=Storage Class
-			storageClass?: string
+			if persistence {
+				// +usage=The claim's size, such as 8Gi. Default: 8Gi
+				// +ui:label=Size
+				size: *"8Gi" | =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+				// +usage=Storage class for the claim. Default: the cluster's default
+				// +ui:label=Storage Class
+				storageClass?: string
+			}
 		}
 	}
 	// +usage=Have cert-manager issue the webhook's and the daemon's certificates, renewing them, instead of the chart making new ones on every upgrade. Installs the cert-manager addon first
