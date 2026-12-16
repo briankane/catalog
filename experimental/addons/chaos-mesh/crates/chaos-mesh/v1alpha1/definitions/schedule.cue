@@ -112,8 +112,8 @@ template: {
 			let H = _f.http
 			kind: "HTTPChaos"
 			desc: "HTTP \(H.action)" + {
-				abort:   ""
-				delay:   " \(H.delay)"
+				abort: ""
+				delay: " \(H.delay)"
 				replace: [if H.replace.code != _|_ {" with \(H.replace.code)"}, ""][0]
 			}[H.action]
 			spec: {
@@ -132,7 +132,6 @@ template: {
 			spec: _f.custom.spec
 		}
 	}
-
 
 	// The Schedule's field for each kind of fault.
 	_field: {
@@ -312,6 +311,7 @@ template: {
 						buffer: *10000 | int & >0
 					}
 				}
+
 				// +usage=Limit the fault to traffic between the pods and other pods of this Application, rather than all their traffic. A partition needs this or externalTargets
 				// +ui:label=Target
 				target?: {
