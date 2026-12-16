@@ -1,0 +1,12 @@
+name: chaos-mesh
+version: 1.0.0
+description: Chaos Mesh injects faults into running pods (kills, network delay and loss, CPU and memory stress, HTTP errors) so you can prove an application survives them, with a workflow step that runs an experiment as part of a rollout and a trait for a recurring game day.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/chaosmesh/icon/color/chaosmesh-icon-color.svg
+url: https://chaos-mesh.org
+
+tags:
+  - Incubating
+  - Chaos Engineering
+
+system:
+  vela: ">=1.12.0"
