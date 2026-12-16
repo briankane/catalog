@@ -15,8 +15,7 @@ on 1.35 and 1.36 turned on by hand. The addon's preflight checks, and names what
 
 ## Enable
 
-Prepare a PostgreSQL database and put its two connection strings in Secrets in `ate-system` (the docs give the setup),
-then:
+The database comes from the cloudnative-pg addon, enabled with it; the docs show how to bring your own instead.
 
 ```shell
 vela addon enable agent-substrate

@@ -15,6 +15,7 @@ import (
 _bootstrap: {
 	let Name = "agent-substrate-bootstrap"
 	let SA = Name
+
 	// kubectl ate 1.0.1, whose pool formats every 1.0 chart reads.
 	let Ate = {
 		version: "v1.0.1"
@@ -25,7 +26,6 @@ _bootstrap: {
 		}
 	}
 	let Image = [if parameter.bootstrap != _|_ if parameter.bootstrap.image != _|_ {parameter.bootstrap.image}, _toolsImage][0]
-	let DB = parameter.database
 
 	// Its own component, so the objects placed in it are dry-run once it exists.
 	namespace: {
@@ -81,7 +81,7 @@ _bootstrap: {
 	_secretNames: [
 		"service-dns-ca-pool", "pod-identity-ca-pool", "postgres-ca-pool",
 		"actor-id-ca-pool", "egress-mitm-ca-pool", "actor-id-jwt-pool", "actor-id-ca-certs",
-		DB.ownerSecret, DB.readWriteSecret,
+		_database.owner.secret, _database.readWrite.secret,
 		if parameter.objectStore == "bundled" {"rustfs-credentials"},
 		if parameter.objectStore == "s3" if parameter.s3.credentialsSecret != _|_ {parameter.s3.credentialsSecret},
 	]
@@ -151,7 +151,7 @@ _bootstrap: {
 		fi
 		echo "made:${made:- nothing, all there already}"
 		# The API server reads the database from these; a missing one holds every chart until it is made.
-		for pair in "$OWNER_SECRET=ownerConnectionString" "$READWRITE_SECRET=readWriteConnectionString"; do
+		for pair in "$OWNER_SECRET=$OWNER_KEY" "$READWRITE_SECRET=$READWRITE_KEY"; do
 			secret=${pair%%=*}
 			key=${pair#*=}
 			until [ -n "$(kubectl -n "$NAMESPACE" get secret "$secret" -o jsonpath="{.data.$key}" 2>/dev/null)" ]; do
@@ -175,8 +175,10 @@ _bootstrap: {
 				{name: "ATE_URL", value: Ate.url},
 				{name: "ATE_SHA256_AMD64", value: Ate.sha256.amd64},
 				{name: "ATE_SHA256_ARM64", value: Ate.sha256.arm64},
-				{name: "OWNER_SECRET", value: DB.ownerSecret},
-				{name: "READWRITE_SECRET", value: DB.readWriteSecret},
+				{name: "OWNER_SECRET", value: _database.owner.secret},
+				{name: "OWNER_KEY", value: _database.owner.key},
+				{name: "READWRITE_SECRET", value: _database.readWrite.secret},
+				{name: "READWRITE_KEY", value: _database.readWrite.key},
 				{name: "CHART_VERSION", value: parameter.version},
 				{name: "RUSTFS_CHART", value: [if parameter.objectStore == "bundled" {"\(strings.TrimSuffix(_install._chart.repoURL, "/"))/substrate"}, ""][0]},
 			]
@@ -217,14 +219,16 @@ _bootstrap: {
 			{selector: {componentNames: [namespace.name], resourceTypes: ["Namespace"]}, strategy: "never"},
 			// The substrate chart's gvisor-default carries a finalizer only its controller, in the same release, removes.
 			{selector: {componentNames: ["substrate"], resourceTypes: ["SandboxConfig"]}, strategy: "never"},
+			if _database.kept != _|_ {{selector: _database.kept, strategy: "never"}},
 		]
 	}, {
-		// So what a disabled addon left behind, ate-system and gvisor-default, is taken on again.
+		// So what a disabled addon left behind, ate-system, gvisor-default and the database, is taken on again.
 		name: "\(Name)-adopt-kept"
 		type: "take-over"
 		properties: rules: [
 			{selector: {componentNames: [namespace.name], resourceTypes: ["Namespace"]}},
 			{selector: {componentNames: ["substrate"], resourceTypes: ["SandboxConfig"]}},
+			if _database.kept != _|_ {{selector: _database.kept}},
 		]
 	}]
 }

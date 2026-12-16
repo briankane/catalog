@@ -55,18 +55,32 @@ kubelets on Kubernetes 1.35 and 1.36 need --feature-gates=ClusterTrustBundleProj
 
 ### A PostgreSQL database
 
-Agent Substrate keeps its atespaces, actors and policies in PostgreSQL, which you provide: the addon doesn't install
-one. It needs two roles and their login users, and a schema the owner role owns:
+Agent Substrate keeps its atespaces, actors and policies in PostgreSQL. It needs two roles and their login users, and
+a schema the owner role owns:
 
 | Name | Kind | Does |
 | --- | --- | --- |
 | `substrate_owner` | role, no login | owns the schema; runs the migrations |
 | `substrate_readwrite` | role, no login | every query; reads and writes the owner's tables by default privileges |
-| `substrate_owner_user`, `substrate_readwrite_user` | login users, `NOINHERIT` | each assumes its role on connecting |
+| `substrate_owner_user`, `substrate_readwrite_user` | login users, `NOINHERIT` | each takes its role on connecting |
 | `substrate` | schema | owned by `substrate_owner` |
 
-Agent Substrate's own [setup.sql](https://github.com/kagent-dev/substrate/blob/v1.0.1/pkg/postgressetup/setup.sql)
-makes all of it, idempotently. Run it as a database administrator, with passwords of your choosing:
+By default the addon makes it with the [CloudNativePG](/addons/catalog/cloudnative-pg/) addon, which it enables
+too: a cluster named `substrate-postgres` in `ate-system`, one instance on a 10Gi volume (`database.instances`,
+`database.storageSize`, `database.storageClass`). The cluster runs the same setup as Agent Substrate's own
+[setup.sql](https://github.com/kagent-dev/substrate/blob/v1.0.1/pkg/postgressetup/setup.sql) once, as it is made, and
+the operator keeps the two logins. Their passwords are made in the cluster by a Job, in `substrate-postgres-owner`
+and `substrate-postgres-readwrite`, each with the whole connection string under `uri`, which the API server reads.
+No password or connection string passes through the addon, its Application or its Helm releases.
+
+The connection is encrypted (`sslmode=require`) but the API server doesn't check the database's certificate: the
+chart can't mount CloudNativePG's CA. A network policy admits the database's operator, its own instances and the API
+server past `ate-system`'s default deny, and nothing else.
+
+#### Your own database
+
+Set `database.provider=external` to bring your own. Agent Substrate's setup.sql makes the roles and schema,
+idempotently. Run it as a database administrator, with passwords of your choosing:
 
 ```shell
 psql "$ADMIN_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
@@ -88,16 +102,16 @@ kubectl -n ate-system create secret generic substrate-postgres-readwrite \
   --from-literal=readWriteConnectionString="postgres://substrate_readwrite_user:$READWRITE_PASSWORD@db.example.com:5432/agents?sslmode=require"
 ```
 
-The connection strings never pass through the addon, its Application or its Helm releases. The addon's bootstrap Job
-checks the Secrets are there and waits for them, so you can make them after enabling it too: until then it says
-`waiting for Secret ate-system/substrate-postgres-owner with the key ownerConnectionString`, and no chart installs.
-
-Other Secret names, roles and a schema are parameters under `database`. Give Agent Substrate a database of its own,
-or at least a schema and users of its own; kagent 1.x needs its own the same way.
+The addon's bootstrap Job checks the Secrets are there and waits for them, so you can make them after enabling it
+too: until then it says `waiting for Secret ate-system/substrate-postgres-owner with the key ownerConnectionString`,
+and no chart installs. Other Secret names are `database.ownerSecret` and `database.readWriteSecret`. Give Agent
+Substrate a database of its own, or at least a schema and users of its own; kagent 1.x needs its own the same way.
 
 To sign in with pod certificates instead of passwords, set `database.clientCertificates=true`: the API server then
 gets certificates for `substrate_owner_user` and `substrate_readwrite_user` from the signer's postgres CA, which your
 database must trust, and the connection strings name the files under `/run/postgres.podcert.ate.dev`.
+
+Other roles and a schema, either way, are `database.ownerRole`, `database.readWriteRole` and `database.schema`.
 
 ## Install
 
@@ -125,7 +139,7 @@ vela status addon-agent-substrate -n vela-system
 ```
 
 Pass `clusters` to install it elsewhere, such as `clusters='{local,edge-1}'`: each cluster runs its own Agent
-Substrate, with its own database Secrets, and the preflight checks each.
+Substrate, with its own database, and the preflight checks each.
 
 ### What the bootstrap Job makes
 
@@ -216,7 +230,9 @@ This uninstalls the charts. It leaves behind:
   Substrate has issued rests on them. Enabling the addon again takes the namespace back and reuses all of it;
 - the `gvisor-default` sandbox config, which carries a finalizer only Agent Substrate's controller removes, and the
   controller goes with the addon. Enabling the addon again takes it back;
-- your database, which the addon never touched.
+- the CloudNativePG cluster `substrate-postgres`, with its volumes and the Secrets holding its passwords. Enabling the
+  addon again takes it back. Delete it yourself (`kubectl -n ate-system delete clusters.postgresql.cnpg.io
+  substrate-postgres`) to drop the data; an external database the addon never touched.
 
 Delete `ate-system` yourself to start over with new identities. With `keepCRDs=false`, the SandboxConfig CRD waits on
 `gvisor-default`'s finalizer, so clear it once the addon is gone:
@@ -230,6 +246,5 @@ kubectl patch sandboxconfig gvisor-default --type=json -p '[{"op":"remove","path
 - Agent Substrate 1.0 only: a 2.x chart is refused until the addon has definitions for it.
 - An Agent Substrate installed by its own installer, `ate-setup`, is refused by the preflight: remove it first, or
   leave that cluster out.
-- The database is yours to provide. The [CloudNativePG](/addons/catalog/cloudnative-pg/) addon's `cluster`
-  and `database` definitions can't yet make the default privileges the read/write role relies on, or trust the
-  signer's CA for certificate logins, so they aren't wired in.
+- The CloudNativePG database signs in with passwords: pod-certificate logins need an external database that trusts
+  the signer's CA.

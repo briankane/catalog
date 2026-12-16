@@ -2,9 +2,9 @@ import "vela/test"
 
 _substrate: addon: ".."
 
-_kagent:    "spiffe://cluster.local/ns/kagent/sa/kagent-controller"
-_cli:       "system:serviceaccount:ate-system:ate-client"
-_oci:       "oci://ghcr.io/kagent-dev/substrate/helm"
+_kagent: "spiffe://cluster.local/ns/kagent/sa/kagent-controller"
+_cli:    "system:serviceaccount:ate-system:ate-client"
+_oci:    "oci://ghcr.io/kagent-dev/substrate/helm"
 _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 
 // Defaults and installers
@@ -49,10 +49,12 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 }
 
 "every chart waits for the bootstrap Job, through the CRDs chart": test.#AddonRender & _substrate & {
-	expect: application: spec: components: [{
-		name: =~"^substrate-crds$"
-		dependsOn: [=~"^agent-substrate-bootstrap-[0-9a-f]{10}$"]
-	}] @contains()
+	expect: application: spec: {
+		components: [{
+			name: =~"^substrate-crds$"
+			dependsOn: [=~"^agent-substrate-bootstrap-[0-9a-f]{10}$"]
+		}] @contains()
+	}
 }
 
 "sets atelet to the bundled RustFS, reading its keys from the Secret the bootstrap Job makes": test.#AddonRender & _substrate & {
@@ -77,8 +79,9 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 		preview: ["PerTemplateSnapshotLocation", "GoldenEgressPolicy"]
 		atelet: enabled: false
 		postgres: {
-			readWriteConnectionStringSecretRef: {name: "substrate-postgres-readwrite", key?: _|_}
-			ownerConnectionStringSecretRef: {name: "substrate-postgres-owner", key?: _|_}
+			// From the CloudNativePG cluster's role Secrets.
+			readWriteConnectionStringSecretRef: {name: "substrate-postgres-readwrite", key: "uri"}
+			ownerConnectionStringSecretRef: {name: "substrate-postgres-owner", key: "uri"}
 			readWriteRole:       "substrate_readwrite"
 			ownerRole:           "substrate_owner"
 			schema:              "substrate"
@@ -98,179 +101,233 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 }
 
 "runs the preflight ahead of the deploy, after the shared owners check, and the crate after both": test.#AddonRender & _substrate & {
-	expect: application: spec: workflow: steps: [{
-		name: "install-owners"
-		type: "agent-substrate-install-check"
-	}, {
-		name: "preflight"
-		type: "agent-substrate-preflight"
-		properties: {clusters: ["local"], image: =~"^alpine/k8s:1\\.35\\.10@sha256:"}
-	}, {
-		name: "deploy"
-		type: "deploy"
-		properties: policies: ["agent-substrate-components", "deploy-agent-substrate"]
-	}, {
-		// KubeVela's, for the crate, once the deploy has the CRDs up.
-		name: "crate-agent-substrate"
-	}] @exact()
-	expect: definitions: {WorkflowStepDefinition: {"agent-substrate-install-check": _, "agent-substrate-preflight": _}} @exact()
+	expect: application: spec: workflow: {
+		steps: [{
+			name: "install-owners"
+			type: "agent-substrate-install-check"
+		}, {
+			name: "preflight"
+			type: "agent-substrate-preflight"
+			properties: {clusters: ["local"], image: =~"^alpine/k8s:1\\.35\\.10@sha256:"}
+		}, {
+			name: "namespace"
+			type: "deploy"
+			properties: policies: ["agent-substrate-namespace", "deploy-agent-substrate"]
+		}, {
+			name: "database"
+			type: "deploy"
+			properties: policies: ["agent-substrate-database", "deploy-agent-substrate-database"]
+		}, {
+			name: "deploy"
+			type: "deploy"
+			properties: policies: ["agent-substrate-components", "deploy-agent-substrate"]
+		}, {
+			// KubeVela's, for the crate, once the deploy has the CRDs up.
+			name: "crate-agent-substrate"
+		}] @exact()
+	}
+	expect: {
+		definitions: {WorkflowStepDefinition: {"agent-substrate-install-check": _, "agent-substrate-preflight": _}} @exact()
+	}
 }
 
 "deploys to the hub alone unless clusters are named, and the preflight checks the same clusters": test.#AddonRender & _substrate & {
 	parameter: clusters: ["local", "edge-1"]
 	expect: application: spec: {
 		policies: [{type: "topology", name: "deploy-agent-substrate", properties: clusters: ["local", "edge-1"]}] @contains()
-		workflow: steps: [{name: "preflight", properties: clusters: ["local", "edge-1"]}] @contains()
+		workflow: {
+			steps: [{name: "preflight", properties: clusters: ["local", "edge-1"]}] @contains()
+		}
 	}
 }
 
-"keeps the CRDs, ate-system with the CA pools in it, and gvisor-default when the addon is disabled": test.#AddonRender & _substrate & {
-	expect: application: spec: policies: [{
-		name: "agent-substrate-keep-crds"
-		type: "garbage-collect"
-		properties: rules: [{
-			selector: {componentNames: ["substrate-crds", "substrate-podcert", "substrate-atelet", "substrate"], resourceTypes: ["CustomResourceDefinition"]}
-			strategy: "never"
-		}]
-	}, {
-		name: "agent-substrate-bootstrap-clean-up"
-		type: "garbage-collect"
-		properties: rules: [
-			{selector: resourceTypes: ["Job"], propagation: "cascading"},
-			{selector: {componentNames: ["agent-substrate-bootstrap-namespace"], resourceTypes: ["Namespace"]}, strategy: "never"},
-			{selector: {componentNames: ["substrate"], resourceTypes: ["SandboxConfig"]}, strategy: "never"},
-		]
-	}, {
-		name: "agent-substrate-bootstrap-adopt-kept"
-		type: "take-over"
-		properties: rules: [
-			{selector: {componentNames: ["agent-substrate-bootstrap-namespace"], resourceTypes: ["Namespace"]}},
-			{selector: {componentNames: ["substrate"], resourceTypes: ["SandboxConfig"]}},
-		]
-	}] @contains()
+"keeps the CRDs, ate-system with the CA pools in it, gvisor-default and the database when the addon is disabled": test.#AddonRender & _substrate & {
+	expect: application: spec: {
+		policies: [{
+			name: "agent-substrate-keep-crds"
+			type: "garbage-collect"
+			properties: rules: [{
+				selector: {componentNames: ["substrate-crds", "substrate-podcert", "substrate-atelet", "substrate"], resourceTypes: ["CustomResourceDefinition"]}
+				strategy: "never"
+			}]
+		}, {
+			name: "agent-substrate-bootstrap-clean-up"
+			type: "garbage-collect"
+			properties: rules: [
+				{selector: resourceTypes: ["Job"], propagation: "cascading"},
+				{selector: {componentNames: ["agent-substrate-bootstrap-namespace"], resourceTypes: ["Namespace"]}, strategy: "never"},
+				{selector: {componentNames: ["substrate"], resourceTypes: ["SandboxConfig"]}, strategy: "never"},
+				{selector: {componentNames: ["substrate-postgres"], resourceTypes: ["Cluster"]}, strategy: "never"},
+			]
+		}, {
+			name: "agent-substrate-bootstrap-adopt-kept"
+			type: "take-over"
+			properties: rules: [
+				{selector: {componentNames: ["agent-substrate-bootstrap-namespace"], resourceTypes: ["Namespace"]}},
+				{selector: {componentNames: ["substrate"], resourceTypes: ["SandboxConfig"]}},
+				{selector: {componentNames: ["substrate-postgres"], resourceTypes: ["Cluster"]}},
+			]
+		}] @contains()
+	}
 }
 
 "keepCRDs false drops the CRD keep rule": test.#AddonRender & _substrate & {
 	parameter: keepCRDs: false
-	expect: application: spec: policies: [{name: "agent-substrate-keep-crds"}] @contains() @not()
+	expect: application: spec: {
+		policies: [{name: "agent-substrate-keep-crds"}] @contains() @not()
+	}
 }
 
 "keepCRDs false still keeps ate-system": test.#AddonRender & _substrate & {
 	parameter: keepCRDs: false
-	expect: application: spec: policies: [{name: "agent-substrate-bootstrap-clean-up"}] @contains()
+	expect: application: spec: {
+		policies: [{name: "agent-substrate-bootstrap-clean-up"}] @contains()
+	}
 }
 
 "chartInstall false installs no chart": test.#AddonRender & _substrate & {
 	parameter: chartInstall: false
-	expect: application: spec: components: [{type: "helmchart"}] @contains() @not()
+	expect: application: spec: {
+		components: [{type: "helmchart"}] @contains() @not()
+	}
 	expect: components: "crate-agent-substrate": _
 }
 
 "chartInstall false runs no bootstrap Job": test.#AddonRender & _substrate & {
 	parameter: chartInstall: false
-	expect: application: spec: components: [{type: "task"}] @contains() @not()
+	expect: application: spec: {
+		components: [{type: "task"}] @contains() @not()
+	}
 }
 
 "chartInstall false gives no bootstrap access": test.#AddonRender & _substrate & {
 	parameter: chartInstall: false
-	expect: application: spec: components: [{name: "agent-substrate-bootstrap-access"}] @contains() @not()
+	expect: application: spec: {
+		components: [{name: "agent-substrate-bootstrap-access"}] @contains() @not()
+	}
 }
 
 "chartInstall false runs no preflight": test.#AddonRender & _substrate & {
 	parameter: chartInstall: false
-	expect: application: spec: workflow: steps: [{type: "agent-substrate-preflight"}] @contains() @not()
+	expect: application: spec: workflow: {
+		steps: [{type: "agent-substrate-preflight"}] @contains() @not()
+	}
 }
 
 // The bootstrap Job
 
 "the bootstrap Job runs kubectl ate 1.0.1, checked against pinned checksums, and carries no key": test.#AddonRender & _substrate & {
-	expect: application: spec: components: [_bootstrap & {
-		name: =~"^agent-substrate-bootstrap-[0-9a-f]{10}$"
-		properties: {
-			image:   =~"^alpine/k8s:1\\.35\\.10@sha256:[0-9a-f]{64}$"
-			restart: "OnFailure"
-			cmd: ["sh", "-c", =~"kubectl-ate admin make-ca-pool|\\$ate\" admin make-ca-pool"]
-			env: [
-				{name: "HOME", value: "/tmp"},
-				{name: "NAMESPACE", value: "ate-system"},
-				{name: "ATE_VERSION", value: "v1.0.1"},
-				{name: "ATE_URL", value: "https://github.com/kagent-dev/substrate/releases/download/v1.0.1"},
-				{name: "ATE_SHA256_AMD64", value: "455a3c465e9473575083cb54d5646eac0ba6f299f8e1b7e42077a3997c17afaa"},
-				{name: "ATE_SHA256_ARM64", value: "e3973b4fffd1a509beec322cae4bdfc63b9dc9057bcd9ce858565bb9436d5b32"},
-				{name: "OWNER_SECRET", value: "substrate-postgres-owner"},
-				{name: "READWRITE_SECRET", value: "substrate-postgres-readwrite"},
-				{name: "CHART_VERSION", value: "1.0.1"},
-				{name: "RUSTFS_CHART", value: "\(_oci)/substrate"},
-			]
-		}
-	}] @contains()
+	expect: application: spec: {
+		components: [_bootstrap & {
+			name: =~"^agent-substrate-bootstrap-[0-9a-f]{10}$"
+			properties: {
+				image:   =~"^alpine/k8s:1\\.35\\.10@sha256:[0-9a-f]{64}$"
+				restart: "OnFailure"
+				cmd: ["sh", "-c", =~"kubectl-ate admin make-ca-pool|\\$ate\" admin make-ca-pool"]
+				env: [
+					{name: "HOME", value: "/tmp"},
+					{name: "NAMESPACE", value: "ate-system"},
+					{name: "ATE_VERSION", value: "v1.0.1"},
+					{name: "ATE_URL", value: "https://github.com/kagent-dev/substrate/releases/download/v1.0.1"},
+					{name: "ATE_SHA256_AMD64", value: "455a3c465e9473575083cb54d5646eac0ba6f299f8e1b7e42077a3997c17afaa"},
+					{name: "ATE_SHA256_ARM64", value: "e3973b4fffd1a509beec322cae4bdfc63b9dc9057bcd9ce858565bb9436d5b32"},
+					{name: "OWNER_SECRET", value: "substrate-postgres-owner"},
+					{name: "OWNER_KEY", value: "uri"},
+					{name: "READWRITE_SECRET", value: "substrate-postgres-readwrite"},
+					{name: "READWRITE_KEY", value: "uri"},
+					{name: "CHART_VERSION", value: "1.0.1"},
+					{name: "RUSTFS_CHART", value: "\(_oci)/substrate"},
+				]
+			}
+		}] @contains()
+	}
 }
 
 "the bootstrap Job makes each pool only when missing, and waits for the database Secrets": test.#AddonRender & _substrate & {
-	expect: application: spec: components: [_bootstrap & {
-		properties: cmd: [_, _, =~"(?s)pool service-dns-ca-pool ED25519\\s+pool pod-identity-ca-pool ED25519\\s+pool postgres-ca-pool ED25519\\s+pool actor-id-ca-pool ECDSAP256\\s+pool egress-mitm-ca-pool ECDSAP256"]
-		properties: cmd: [_, _, =~"has secret \"\\$1\" && return 0"]
-		properties: cmd: [_, _, =~"admin make-jwt-pool --secret-namespace \"\\$NAMESPACE\" --name actor-id-jwt-pool"]
-		properties: cmd: [_, _, =~"create configmap ate-api-authentication"]
-		properties: cmd: [_, _, =~"\"\\$OWNER_SECRET=ownerConnectionString\" \"\\$READWRITE_SECRET=readWriteConnectionString\""]
-		// The RustFS keys come from the chart, at run time.
-		properties: cmd: [_, _, =~"helm show values \"\\$RUSTFS_CHART\" --version \"\\$CHART_VERSION\""]
-		properties: cmd: [_, _, !~"rustfsadmin"]
-	}] @contains()
+	expect: application: spec: {
+		components: [_bootstrap & {
+			properties: cmd: [_, _, =~"(?s)pool service-dns-ca-pool ED25519\\s+pool pod-identity-ca-pool ED25519\\s+pool postgres-ca-pool ED25519\\s+pool actor-id-ca-pool ECDSAP256\\s+pool egress-mitm-ca-pool ECDSAP256"]
+			properties: cmd: [_, _, =~"has secret \"\\$1\" && return 0"]
+			properties: cmd: [_, _, =~"admin make-jwt-pool --secret-namespace \"\\$NAMESPACE\" --name actor-id-jwt-pool"]
+			properties: cmd: [_, _, =~"create configmap ate-api-authentication"]
+			properties: cmd: [_, _, =~"\"\\$OWNER_SECRET=\\$OWNER_KEY\" \"\\$READWRITE_SECRET=\\$READWRITE_KEY\""]
+			// The RustFS keys come from the chart, at run time.
+			properties: cmd: [_, _, =~"helm show values \"\\$RUSTFS_CHART\" --version \"\\$CHART_VERSION\""]
+			properties: cmd: [_, _, !~"rustfsadmin"]
+		}] @contains()
+	}
 }
 
 "the bootstrap Job's access: ate-system first, then get on only the Secrets it makes or checks": test.#AddonRender & _substrate & {
-	expect: components: "agent-substrate-bootstrap-namespace": properties: objects: [{kind: "Namespace", metadata: name: "ate-system"}] @exact()
+	expect: components: "agent-substrate-bootstrap-namespace": properties: {
+		objects: [{kind: "Namespace", metadata: name: "ate-system"}] @exact()
+	}
 	expect: components: "agent-substrate-bootstrap-access": dependsOn: ["agent-substrate-bootstrap-namespace"]
-	expect: components: "agent-substrate-bootstrap-access": properties: objects: [{
-		kind: "ServiceAccount"
-		metadata: {name: "agent-substrate-bootstrap", namespace: "vela-system"}
-	}, {
-		kind: "Role"
-		metadata: {name: "agent-substrate-bootstrap", namespace: "ate-system"}
-		rules: [
-			{apiGroups: [""], resources: ["secrets", "configmaps"], verbs: ["create"]},
-			{apiGroups: [""], resources: ["secrets"], verbs: ["get"], resourceNames: [
-				"service-dns-ca-pool", "pod-identity-ca-pool", "postgres-ca-pool",
-				"actor-id-ca-pool", "egress-mitm-ca-pool", "actor-id-jwt-pool", "actor-id-ca-certs",
-				"substrate-postgres-owner", "substrate-postgres-readwrite", "rustfs-credentials",
-			]},
-			{apiGroups: [""], resources: ["configmaps"], verbs: ["get"], resourceNames: ["ate-api-authentication"]},
-		]
-	}, {
-		kind: "RoleBinding"
-	}, {
-		kind: "ClusterRole"
-		rules: [{nonResourceURLs: ["/.well-known/openid-configuration"], verbs: ["get"]}]
-	}, {
-		kind: "ClusterRoleBinding"
-	}] @exact()
+	expect: components: "agent-substrate-bootstrap-access": properties: {
+		objects: [{
+			kind: "ServiceAccount"
+			metadata: {name: "agent-substrate-bootstrap", namespace: "vela-system"}
+		}, {
+			kind: "Role"
+			metadata: {name: "agent-substrate-bootstrap", namespace: "ate-system"}
+			rules: [
+				{apiGroups: [""], resources: ["secrets", "configmaps"], verbs: ["create"]},
+				{apiGroups: [""], resources: ["secrets"], verbs: ["get"], resourceNames: [
+					"service-dns-ca-pool", "pod-identity-ca-pool", "postgres-ca-pool",
+					"actor-id-ca-pool", "egress-mitm-ca-pool", "actor-id-jwt-pool", "actor-id-ca-certs",
+					"substrate-postgres-owner", "substrate-postgres-readwrite", "rustfs-credentials",
+				]},
+				{apiGroups: [""], resources: ["configmaps"], verbs: ["get"], resourceNames: ["ate-api-authentication"]},
+			]
+		}, {
+			kind: "RoleBinding"
+		}, {
+			kind: "ClusterRole"
+			rules: [{nonResourceURLs: ["/.well-known/openid-configuration"], verbs: ["get"]}]
+		}, {
+			kind: "ClusterRoleBinding"
+		}] @exact()
+	}
 }
 
 "renders no Secret, and no key, anywhere": test.#AddonRender & _substrate & {
 	parameter: objectStore: "s3"
 	parameter: s3: {bucket: "agent-snapshots", region: "eu-west-1", credentialsSecret: "snapshots-aws"}
-	expect: application: spec: components: [{properties: objects: [{kind: "Secret"}] @contains()}] @contains() @not()
+	expect: application: spec: {
+		components: [{properties: {
+			objects: [{kind: "Secret"}] @contains()
+		}}] @contains() @not()
+	}
 	expect: components: substrate: properties: values: rustfs: {accessKey?: _|_, secretKey?: _|_}
 }
 
 "a mirror for kubectl ate and the Job's image": test.#AddonRender & _substrate & {
 	parameter: bootstrap: {image: "registry.example.com/alpine/k8s:1.35.10", kubectlAteURL: "https://mirror.example.com/substrate/v1.0.1/"}
-	expect: application: spec: components: [_bootstrap & {
-		properties: image: "registry.example.com/alpine/k8s:1.35.10"
-		properties: env: [{name: "ATE_URL", value: "https://mirror.example.com/substrate/v1.0.1"}] @contains()
-	}] @contains()
+	expect: application: spec: {
+		components: [_bootstrap & {
+			properties: image: "registry.example.com/alpine/k8s:1.35.10"
+			properties: {
+				env: [{name: "ATE_URL", value: "https://mirror.example.com/substrate/v1.0.1"}] @contains()
+			}
+		}] @contains()
+	}
 }
 
 "another database Secret is another bootstrap Job, waiting for that Secret": test.#AddonRender & _substrate & {
-	parameter: database: ownerSecret: "pg-owner"
-	expect: application: spec: components: [_bootstrap & {
-		properties: env: [{name: "OWNER_SECRET", value: "pg-owner"}] @contains()
-	}] @contains()
-	expect: components: "agent-substrate-bootstrap-access": properties: objects: [{
-		kind: "Role"
-		rules: [_, {resourceNames: ["pg-owner"] @contains()}, _]
-	}] @contains()
+	parameter: database: {provider: "external", ownerSecret: "pg-owner"}
+	expect: application: spec: {
+		components: [_bootstrap & {
+			properties: {
+				env: [{name: "OWNER_SECRET", value: "pg-owner"}, {name: "OWNER_KEY", value: "ownerConnectionString"}] @contains()
+			}
+		}] @contains()
+	}
+	expect: components: "agent-substrate-bootstrap-access": properties: {
+		objects: [{
+			kind: "Role"
+			rules: [_, {resourceNames: ["pg-owner"] @contains()}, _]
+		}] @contains()
+	}
 }
 
 // Installers and versions
@@ -279,46 +336,50 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 	parameter: installWith: "flux"
 	expect: components: "agent-substrate": {
 		dependsOn: [=~"^agent-substrate-bootstrap-[0-9a-f]{10}$"]
-		properties: objects: [{
-			kind: "HelmRepository"
-			spec: {url: _oci, type: "oci"}
-		}, {
-			kind: "HelmRelease"
-			metadata: name: "substrate-crds"
-			spec: {releaseName: "substrate-crds", targetNamespace: "ate-system", dependsOn?: _|_}
-		}, {
-			kind: "HelmRelease"
-			metadata: name: "substrate-podcert"
-			spec: dependsOn: [{name: "substrate-crds", namespace: "vela-system"}]
-		}, {
-			kind: "HelmRelease"
-			metadata: name: "substrate-atelet"
-			spec: dependsOn: [{name: "substrate-podcert", namespace: "vela-system"}]
-		}, {
-			kind: "HelmRelease"
-			metadata: name: "substrate"
-			spec: {
-				dependsOn: [{name: "substrate-atelet", namespace: "vela-system"}]
-				values: atelet: enabled: false
-			}
-		}] @exact()
+		properties: {
+			objects: [{
+				kind: "HelmRepository"
+				spec: {url: _oci, type: "oci"}
+			}, {
+				kind: "HelmRelease"
+				metadata: name: "substrate-crds"
+				spec: {releaseName: "substrate-crds", targetNamespace: "ate-system", dependsOn?: _|_}
+			}, {
+				kind: "HelmRelease"
+				metadata: name: "substrate-podcert"
+				spec: dependsOn: [{name: "substrate-crds", namespace: "vela-system"}]
+			}, {
+				kind: "HelmRelease"
+				metadata: name: "substrate-atelet"
+				spec: dependsOn: [{name: "substrate-podcert", namespace: "vela-system"}]
+			}, {
+				kind: "HelmRelease"
+				metadata: name: "substrate"
+				spec: {
+					dependsOn: [{name: "substrate-atelet", namespace: "vela-system"}]
+					values: atelet: enabled: false
+				}
+			}] @exact()
+		}
 	}
-	expect: plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}]
+	expect: plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cloudnative-pg", version: ">=1.0.0"}]
 }
 
 "with Argo CD: four Applications, each chart from its OCI path": test.#AddonRender & _substrate & {
 	parameter: installWith: "argo"
-	expect: components: "agent-substrate": properties: objects: [{
-		metadata: name: "substrate-crds"
-		spec: source: {repoURL: "\(_oci)/substrate-crds", path: ".", targetRevision: "1.0.1"}
-	}, {
-		metadata: name: "substrate-podcert"
-	}, {
-		metadata: name: "substrate-atelet"
-	}, {
-		metadata: name: "substrate"
-		spec: destination: namespace: "ate-system"
-	}] @exact()
+	expect: components: "agent-substrate": properties: {
+		objects: [{
+			metadata: name: "substrate-crds"
+			spec: source: {repoURL: "\(_oci)/substrate-crds", path: ".", targetRevision: "1.0.1"}
+		}, {
+			metadata: name: "substrate-podcert"
+		}, {
+			metadata: name: "substrate-atelet"
+		}, {
+			metadata: name: "substrate"
+			spec: destination: namespace: "ate-system"
+		}] @exact()
+	}
 }
 
 "takes another exact version": test.#AddonRender & _substrate & {
@@ -331,7 +392,9 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 
 "takes a range within 1.x with Flux": test.#AddonRender & _substrate & {
 	parameter: {version: "~1.0.1", installWith: "flux"}
-	expect: components: "agent-substrate": properties: objects: [{kind: "HelmRelease", spec: chart: spec: version: "~1.0.1"}] @contains()
+	expect: components: "agent-substrate": properties: {
+		objects: [{kind: "HelmRelease", spec: chart: spec: version: "~1.0.1"}] @contains()
+	}
 }
 
 "refuses a range on the vela installer, which pulls an OCI chart by exact version": test.#AddonRender & _substrate & {
@@ -433,11 +496,11 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 
 // Database and snapshots
 
-"the database's Secrets, roles and schema": test.#AddonRender & _substrate & {
-	parameter: database: {ownerSecret: "pg-owner", readWriteSecret: "pg-rw", ownerRole: "ate_owner", readWriteRole: "ate_rw", schema: "ate"}
+"an external database's Secrets, roles and schema": test.#AddonRender & _substrate & {
+	parameter: database: {provider: "external", ownerSecret: "pg-owner", readWriteSecret: "pg-rw", ownerRole: "ate_owner", readWriteRole: "ate_rw", schema: "ate"}
 	expect: components: substrate: properties: values: postgres: {
-		ownerConnectionStringSecretRef: name:     "pg-owner"
-		readWriteConnectionStringSecretRef: name: "pg-rw"
+		ownerConnectionStringSecretRef: {name: "pg-owner", key: "ownerConnectionString"}
+		readWriteConnectionStringSecretRef: {name: "pg-rw", key: "readWriteConnectionString"}
 		ownerRole:     "ate_owner"
 		readWriteRole: "ate_rw"
 		schema:        "ate"
@@ -445,7 +508,7 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 }
 
 "client certificates for the database": test.#AddonRender & _substrate & {
-	parameter: database: clientCertificates: true
+	parameter: database: {provider: "external", clientCertificates: true}
 	expect: components: substrate: properties: values: postgres: clientCertificates: enabled: true
 }
 
@@ -463,22 +526,28 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 		}
 		"substrate-atelet": properties: values: objectStore: {backend: "s3", region: "eu-west-1", pathStyle: false, endpoint?: _|_, credentialsSecret?: _|_}
 	}
-	expect: application: spec: components: [_bootstrap & {properties: env: [{name: "RUSTFS_CHART", value: ""}] @contains()}] @contains()
+	expect: application: spec: {
+		components: [_bootstrap & {properties: {
+			env: [{name: "RUSTFS_CHART", value: ""}] @contains()
+		}}] @contains()
+	}
 	expect: plan: scenarios: "bundled-storage": false
 }
 
 "snapshots in an S3-compatible store with a credentials Secret": test.#AddonRender & _substrate & {
 	parameter: {objectStore: "s3", s3: {bucket: "snaps", region: "us-east-1", endpoint: "https://minio.storage:9000", pathStyle: true, credentialsSecret: "snapshots-s3"}}
 	expect: components: "substrate-atelet": properties: values: objectStore: {endpoint: "https://minio.storage:9000", pathStyle: true, credentialsSecret: "snapshots-s3"}
-	expect: components: "agent-substrate-bootstrap-access": properties: objects: [{kind: "Role", rules: [_, {resourceNames: ["snapshots-s3"] @contains()}, _]}] @contains()
+	expect: components: "agent-substrate-bootstrap-access": properties: {
+		objects: [{kind: "Role", rules: [_, {resourceNames: ["snapshots-s3"] @contains()}, _]}] @contains()
+	}
 }
 
 "snapshots in a Google Cloud Storage bucket, moved by a Google service account": test.#AddonRender & _substrate & {
 	parameter: {objectStore: "gcs", gcs: {bucket: "agent-snapshots", transferServiceAccount: "snapshots@shop.iam.gserviceaccount.com"}}
 	expect: components: {
 		substrate: properties: values: {
-			rustfs: enabled: false
-			ateApi: snapshotLocation: "gs://agent-snapshots/"
+			rustfs: enabled:                           false
+			ateApi: snapshotLocation:                  "gs://agent-snapshots/"
 			objectStorePlugin: transferServiceAccount: "snapshots@shop.iam.gserviceaccount.com"
 		}
 		"substrate-atelet": properties: values: {
@@ -558,7 +627,11 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 		substrate: properties: values: global: {imageRegistry: "registry.example.com", imagePullSecrets: [{name: "mirror"}]}
 		"substrate-crds": properties: values: {}
 	}
-	expect: application: spec: components: [_bootstrap & {
-		traits: [_, {properties: operations: [{op: "add", path: "/spec/template/spec/imagePullSecrets", value: [{name: "mirror"}]}] @contains()}]
-	}] @contains()
+	expect: application: spec: {
+		components: [_bootstrap & {
+			traits: [_, {properties: {
+				operations: [{op: "add", path: "/spec/template/spec/imagePullSecrets", value: [{name: "mirror"}]}] @contains()
+			}}]
+		}] @contains()
+	}
 }
