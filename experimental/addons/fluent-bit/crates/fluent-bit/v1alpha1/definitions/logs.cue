@@ -35,6 +35,11 @@ template: {
 	parameter: {
 		// +usage=Parse each line with this parser, merging its fields into the record: json, logfmt, nginx or apache2 (their access logs), or syslog-rfc5424. A JSON line is parsed without one
 		// +ui:label=Parser
+		// +ui:optionLabel=json:JSON
+		// +ui:optionLabel=logfmt:logfmt
+		// +ui:optionLabel=nginx:NGINX
+		// +ui:optionLabel=apache2:Apache
+		// +ui:optionLabel=syslog-rfc5424:Syslog (RFC 5424)
 		parser?: "json" | "logfmt" | "nginx" | "apache2" | "syslog-rfc5424"
 		// +usage=Drop these lines before any output sees them, the platform's included
 		// +ui:label=Drop
