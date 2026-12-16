@@ -888,3 +888,77 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 	parameter: kubernetesClusters: [{name: "us", url: "https://a.example.com", secret: "a"}, {name: "us", url: "https://b.example.com", secret: "b"}]
 	expect: error: =~"kubernetesClusters names us twice"
 }
+
+// templates: the shipped template, or VelaUX's, one per component type.
+
+_velaux: catalog: {source: "velaux", velaux: url: "https://velaux.example.com"}
+
+"with defaults the config and catalog files are 2.1.0's, byte for byte": test.#AddonRender & _base & {
+	expect: components: backstage: properties: values: backstage: podAnnotations: "checksum/kubevela-config": _defaultChecksum
+}
+
+"templates.source velaux reads VelaUX's templates through the relay, in place of the shipped one": test.#AddonRender & _base & {
+	parameter: {_velaux, templates: source: "velaux"}
+	expect: components: backstage: properties: values: {
+		extraDeploy: [
+			{_configMap, data: "app-config.kubevela.yaml": =~"(?m)^      target: http://backstage-plugin-vela.vela-system:8080/templates.yaml\\?components=webservice,worker,task,cron-task,daemon,statefulset&traits=scaler,gateway,resource,env,labels,annotations,storage,hpa,backstage$" & !~"(?m)^      target: ./kubevela-catalog/template.yaml$"},
+			{_catalogMap, data: {"org.yaml": =~"kind: Group", "template.yaml"?: _|_, "skeleton-app.yaml"?: _|_}},
+		] @contains()
+		backstage: extraVolumeMounts: [{subPath: "org.yaml"}] @exact()
+	}
+}
+
+"the templates Location takes Templates and the portal's per-hub Locations": test.#AddonRender & _base & {
+	parameter: {_velaux, templates: source: "velaux"}
+	expect: components: backstage: properties: values: extraDeploy: [{
+		_configMap
+		data: "app-config.kubevela.yaml": =~"(?m)templates\\.yaml\\?components=[^\\n]*\\n      rules:\\n        - allow:\\n            - Template\\n            - Location\\n"
+	}] @contains()
+}
+
+"a Global Portal's per-hub template Locations are allowed Templates by a global rule": test.#AddonRender & _base & {
+	parameter: {_velaux, templates: source: "velaux"}
+	expect: components: backstage: properties: values: extraDeploy: [{
+		_configMap
+		data: "app-config.kubevela.yaml": =~"(?m)^    - allow:\\n        - Template\\n      locations:\\n        - type: url\\n          pattern: http://backstage-plugin-vela.vela-system:8080/hubs/\\*/templates.yaml\\*\\n"
+	}] @contains()
+}
+
+"templates.components and traits shape the templates read": test.#AddonRender & _base & {
+	parameter: {_velaux, templates: {source: "velaux", components: ["*"], traits: ["scaler", "backstage"]}}
+	expect: components: backstage: properties: values: extraDeploy: [
+		(#cfg & {#line: "      target: http://backstage-plugin-vela.vela-system:8080/templates.yaml\\?components=\\*&traits=scaler,backstage"}).out,
+	] @contains()
+}
+
+"templates.source shipped ignores components and traits": test.#AddonRender & _base & {
+	parameter: templates: components: ["webservice"]
+	expect: components: backstage: properties: values: backstage: podAnnotations: "checksum/kubevela-config": _defaultChecksum
+}
+
+"softwareTemplates false turns VelaUX's templates off too": test.#AddonRender & _base & {
+	parameter: {_velaux, softwareTemplates: false, templates: source: "velaux"}
+	expect: components: backstage: properties: values: extraDeploy: [
+		{_configMap, data: "app-config.kubevela.yaml": !~"templates\\.yaml" & !~"(?m)^ *- Template$"},
+	] @contains()
+}
+
+"refuses templates.source velaux without catalog.source velaux": test.#AddonRender & _base & {
+	parameter: templates: source: "velaux"
+	expect: error: =~"templates.source velaux needs catalog.source velaux"
+}
+
+"refuses templates.source velaux with connector false: the relay is the connector": test.#AddonRender & _base & {
+	parameter: {_velaux, connector: false, templates: source: "velaux"}
+	expect: error: =~"catalog.source velaux needs connector"
+}
+
+"refuses templates.source velaux with no components": test.#AddonRender & _base & {
+	parameter: {_velaux, templates: {source: "velaux", components: []}}
+	expect: error: =~"templates.components is empty"
+}
+
+"refuses a component that isn't a name": test.#AddonRender & _base & {
+	parameter: {_velaux, templates: {source: "velaux", components: ["Web Service"]}}
+	expect: error: =~"components"
+}

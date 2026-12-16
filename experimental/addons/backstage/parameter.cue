@@ -154,9 +154,24 @@ parameter: {
 		// +ui:label=Secret
 		secret: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
 	}]
-	// +usage=Ship the KubeVela Application software template, which writes a new Application from a form and publishes it to GitHub when given a repository
+	// +usage=Software templates in Backstage, which write a new Application from a form and publish it to GitHub when given a repository: the shipped one or VelaUX's, as templates.source says. Off, none
 	// +ui:label=Software Template
 	softwareTemplates: *true | bool
+	// +usage=Where Backstage's software templates come from. shipped: the one KubeVela Application template the addon ships. velaux: one per component type below, drawn from the definition's own parameters and form hints, and a set per hub on a Global Portal. velaux needs catalog.source velaux and a service key holding schema-reader
+	// +ui:label=Software Templates
+	templates: {
+		// +usage=shipped: the addon's own template. velaux: a template per component type, from VelaUX's definitions
+		// +ui:label=Source
+		// +ui:optionLabel=shipped:Shipped Template
+		// +ui:optionLabel=velaux:From VelaUX's Definitions
+		source: *"shipped" | "velaux"
+		// +usage=Component types that get a template, with source velaux; "*" for every one VelaUX offers
+		// +ui:label=Components
+		components: *["webservice", "worker", "task", "cron-task", "daemon", "statefulset"] | [...(=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | "*")]
+		// +usage=Traits offered on each template's Traits page, with source velaux; "*" for every one that applies
+		// +ui:label=Traits
+		traits: *["scaler", "gateway", "resource", "env", "labels", "annotations", "storage", "hpa", "backstage"] | [...(=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | "*")]
+	}
 	// +usage=Let anyone who reaches Backstage sign in as a guest, with the stock image's allow-all permissions. Fine behind a port-forward; turn it off once your own image signs people in through your identity provider
 	// +ui:label=Guest Sign In
 	guestSignIn: *true | bool

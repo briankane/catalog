@@ -124,15 +124,27 @@ _appConfig: {
 	catalog: {
 		// An Application's entities go when it does.
 		orphanStrategy: "delete"
-		rules: [{allow: ["Component", "System", "API", "Resource", "Location", "Group", "User", "Domain"]}]
+		rules: [
+			{allow: ["Component", "System", "API", "Resource", "Location", "Group", "User", "Domain"]},
+			// A Global Portal's templates index is Locations, one per hub, whose own reads only the global rules cover.
+			if _generated {
+				allow: ["Template"]
+				locations: [{type: "url", pattern: "http://\(_connectorHost)/hubs/*/templates.yaml*"}]
+			},
+		]
 		// These replace the image's example locations.
 		locations: [
 			if parameter.connector {type: "url", target: "http://\(_connectorHost)/catalog-info.yaml"},
 			{type: "file", target: "./kubevela-catalog/org.yaml"},
-			if parameter.softwareTemplates {
+			if _shipped {
 				type:   "file"
 				target: "./kubevela-catalog/template.yaml"
 				rules: [{allow: ["Template"]}]
+			},
+			if _generated {
+				type:   "url"
+				target: "http://\(_connectorHost)/templates.yaml?components=\(strings.Join(parameter.templates.components, ","))&traits=\(strings.Join(parameter.templates.traits, ","))"
+				rules: [{allow: ["Template", "Location"]}]
 			},
 		]
 	}
@@ -169,7 +181,7 @@ _configData: "app-config.kubevela.yaml": yaml.Marshal(_appConfig)
 
 _catalogData: {
 	"org.yaml": _orgYAML
-	if parameter.softwareTemplates {
+	if _shipped {
 		"template.yaml":      (#TplLiteral & {in: _templateYAML}).out
 		"skeleton-app.yaml":  (#TplLiteral & {in: (#AppYAML & {#v: "values"}).out}).out
 		"skeleton-README.md": (#TplLiteral & {in: _skeletonReadme}).out
@@ -225,7 +237,7 @@ _objects: [
 // The catalog files go in one directory, the skeleton beneath it, as fetch:template reads it relative to the template.
 _catalogItems: [
 	{key: "org.yaml", path: "org.yaml"},
-	if parameter.softwareTemplates for k in ["template.yaml", "skeleton-app.yaml", "skeleton-README.md"] {
+	if _shipped for k in ["template.yaml", "skeleton-app.yaml", "skeleton-README.md"] {
 		key: k
 		path: [if k == "template.yaml" {k}, strings.Replace(k, "skeleton-", "skeleton/", 1)][0]
 	},
@@ -352,6 +364,10 @@ _install: {
 // With catalog.source velaux the connector relays VelaUX's catalog, reading its service key from a Secret through
 // the API: the key never passes through a parameter or a rendered object, so it is never in a ResourceTracker.
 _relay: parameter.catalog.source == "velaux"
+// The shipped template, or one per component type that VelaUX makes from its definitions, read through the relay.
+_shipped:   parameter.softwareTemplates && parameter.templates.source == "shipped"
+_generated: parameter.softwareTemplates && parameter.templates.source == "velaux" && _relay && parameter.connector
+
 _keySecret: [if parameter.catalog.velaux != _|_ {parameter.catalog.velaux.keySecret}, "backstage-velaux-key"][0]
 
 _connectorComponent: {
@@ -413,6 +429,12 @@ _problems: [
 	if !parameter.kubernetes && len(parameter.kubernetesClusters) > 0 {"kubernetesClusters needs kubernetes: the clusters are for the Kubernetes tab"},
 	for i, c in parameter.kubernetesClusters if c.name == parameter.kubernetesLocalName || len([for j, d in parameter.kubernetesClusters if j < i && d.name == c.name {d}]) > 0 {
 		"kubernetesClusters names \(c.name) twice: each cluster, the local one among them, needs a name of its own"
+	},
+	if parameter.templates.source == "velaux" && !_relay {
+		"templates.source velaux needs catalog.source velaux: the templates are read from VelaUX through the connector's relay, with its service key"
+	},
+	if parameter.templates.source == "velaux" && len(parameter.templates.components) == 0 {
+		"templates.components is empty: name the component types that get a template, or \"*\" for every one"
 	},
 	if _relay && !parameter.connector {"catalog.source velaux needs connector: the connector is what relays VelaUX's catalog to Backstage"},
 	if parameter.gateway != _|_ && parameter.ingress != _|_ {"gateway and ingress both expose Backstage: set one"},
