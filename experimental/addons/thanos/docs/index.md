@@ -47,8 +47,8 @@ there. Going back to an older chart is refused.
 ## The cluster label
 
 Every Prometheus the prometheus addon runs carries the name of its cluster as the `cluster` external label: `local` on
-the hub, and the name each spoke was joined with. A small component writes the name into the `prometheus-cluster`
-ConfigMap on each cluster, and Prometheus reads it from there. Thanos needs it. In a bucket, two clusters' blocks with
+the hub, and the name each spoke was joined with. A workflow step writes the name into the `prometheus-cluster`
+ConfigMap on each cluster once Prometheus is deployed there, and Prometheus reads it from there. Thanos needs it. In a bucket, two clusters' blocks with
 the same labels look like one Prometheus overlapping itself, and the Compactor stops; in Receive, their series
 collide. With it, `count by (cluster) (up)` gives one row per cluster.
 
@@ -94,7 +94,8 @@ value for every cluster it runs on:
 
 Receive is the usual choice for a fleet: each cluster needs only Receive's address and a certificate, not the bucket
 or its key, and its data is on the hub at once. Don't set both: every sample would land in the bucket twice, which the
-prometheus addon refuses.
+prometheus addon refuses. To move from one to the other, disable the prometheus addon and enable it again with the
+new one: an upgrade keeps the parameters already set, so it would have both.
 
 ### Receive
 
@@ -224,3 +225,6 @@ Disabling uninstalls Query, Receive, the Store Gateway and the Compactor. It lea
   ```
 
 - The Secrets you made: the bucket's key and Receive's certificates, on each cluster.
+
+Disabling the prometheus addon leaves each cluster's `prometheus-cluster` ConfigMap, which holds only the cluster's
+name; a later enable writes it again.
