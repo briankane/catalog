@@ -9,33 +9,44 @@ _s3: {
 	secretRef: name: "metrics-s3"
 }
 
-"every Prometheus carries its cluster's name as the cluster external label": test.#AddonRender & {
+"every Prometheus carries its cluster's name as the cluster external label, written after the deploy": test.#AddonRender & {
 	addon: ".."
 	expect: {
-		components: "prometheus-cluster-name": {
-			type: "prometheus-cluster-name"
-			properties: {namespace: "monitoring"} @exact()
-		}
-		components: prometheus: {
-			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$", "prometheus-cluster-name"] @exact()
-			properties: values: prometheus: {
-				thanosService?:        _|_
-				thanosServiceMonitor?: _|_
-				prometheusSpec: {
-					externalLabels: {cluster: "${VELA_CLUSTER}"} @exact()
-					containers: [{name: "prometheus", env: [_clusterEnv] @exact()}] @exact()
-					thanos?:      _|_
-					remoteWrite?: _|_
-				}
+		components: prometheus: properties: values: prometheus: {
+			thanosService?:        _|_
+			thanosServiceMonitor?: _|_
+			prometheusSpec: {
+				externalLabels: {cluster: "${VELA_CLUSTER}"} @exact()
+				containers: [{name: "prometheus", env: [_clusterEnv] @exact()}] @exact()
+				thanos?:      _|_
+				remoteWrite?: _|_
 			}
 		}
+		application: spec: workflow: steps: [
+			{name: "install-owners"},
+			{name: "deploy-deploy-prometheus", type: "deploy"},
+			{name: "prometheus-cluster-name", type: "prometheus-cluster-name", properties: {namespace: "monitoring", policies: ["deploy-prometheus"]} @exact()},
+			{name: "crate-prometheus"},
+		] @exact()
 	}
 }
 
 "the cluster name follows the namespace": test.#AddonRender & {
 	addon: ".."
 	parameter: namespace: "observability"
-	expect: components: "prometheus-cluster-name": properties: namespace: "observability"
+	expect: application: spec: workflow: steps: [{name: "prometheus-cluster-name", properties: namespace: "observability"}] @contains()
+}
+
+"on flux the cluster name is written before the wait for Flux, which waits for Prometheus": test.#AddonRender & {
+	addon: ".."
+	parameter: installWith: "flux"
+	expect: application: spec: workflow: steps: [
+		{name: "install-owners"},
+		{name: "deploy-deploy-prometheus"},
+		{name: "prometheus-cluster-name"},
+		{name: "install-ready"},
+		{name: "crate-prometheus"},
+	] @exact()
 }
 
 "values can set the cluster label to something else": test.#AddonRender & {
@@ -47,7 +58,7 @@ _s3: {
 "chartInstall false writes no cluster name": test.#AddonRender & {
 	addon: ".."
 	parameter: chartInstall: false
-	expect: components: "prometheus-cluster-name"?: _|_
+	expect: application: spec: workflow: steps: [{name: "prometheus-cluster-name"}] @contains() @not()
 }
 
 "thanos alone runs the sidecar for Query to read, uploading nothing, and Prometheus scrapes it": test.#AddonRender & {
@@ -67,44 +78,38 @@ _s3: {
 "thanos.objectStorage.s3 uploads blocks, with the keys from the Secret into the sidecar's env and none in its config": test.#AddonRender & {
 	addon: ".."
 	parameter: thanos: objectStorage: s3: _s3
-	expect: components: prometheus: properties: values: prometheus: prometheusSpec: {
-		thanos: {
-			blockSize: "2h"
-			objectStorageConfig: secret: {
-				type: "S3"
-				config: {
-					bucket:             "metrics"
-					endpoint:           "shared-s3.storage:8333"
-					region:             "us-east-1"
-					insecure:           true
-					bucket_lookup_type: "path"
-					http_config: insecure_skip_verify: false
-				} @exact()
+	expect: components: {
+		prometheus: properties: values: prometheus: prometheusSpec: {
+			thanos: {
+				blockSize: "2h"
+				objectStorageConfig: {existingSecret: {name: "prometheus-thanos-objstore", key: "objstore.yml"} @exact()} @exact()
 			} @exact()
-		} @exact()
-		containers: [{name: "prometheus"}, {
-			name: "thanos-sidecar"
-			env: [
-				{name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "metrics-s3", key: "accessKey"}},
-				{name: "AWS_SECRET_ACCESS_KEY", valueFrom: secretKeyRef: {name: "metrics-s3", key: "secretKey"}},
-			] @exact()
-		}] @exact()
+			containers: [{name: "prometheus"}, {
+				name: "thanos-sidecar"
+				env: [
+					{name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: "metrics-s3", key: "accessKey"}},
+					{name: "AWS_SECRET_ACCESS_KEY", valueFrom: secretKeyRef: {name: "metrics-s3", key: "secretKey"}},
+				] @exact()
+			}] @exact()
+		}
+		// Not the chart's prometheus-prometheus, which the operator overwrites with Prometheus' own config.
+		"prometheus-thanos-objstore": {
+			type: "k8s-objects"
+			properties: objects: [{
+				kind: "Secret"
+				metadata: {name: "prometheus-thanos-objstore", namespace: "monitoring"}
+				stringData: {"objstore.yml": "type: S3\nconfig:\n  endpoint: shared-s3.storage:8333\n  region: us-east-1\n  bucket: metrics\n  insecure: true\n  bucket_lookup_type: path\n  http_config:\n    insecure_skip_verify: false\n"} @exact()
+			}] @exact()
+		}
 	}
 }
 
 "s3 without an endpoint is AWS, addressed by host, on the pod's own identity": test.#AddonRender & {
 	addon: ".."
 	parameter: thanos: objectStorage: s3: {bucket: "metrics", region: "eu-west-1"}
-	expect: components: prometheus: properties: values: prometheus: prometheusSpec: {
-		thanos: objectStorageConfig: secret: config: {
-			bucket:             "metrics"
-			endpoint:           "s3.eu-west-1.amazonaws.com"
-			region:             "eu-west-1"
-			insecure:           false
-			bucket_lookup_type: "virtual-hosted"
-			http_config: insecure_skip_verify: false
-		} @exact()
-		containers: [{name: "prometheus"}] @exact()
+	expect: components: {
+		prometheus: properties: values: prometheus: prometheusSpec: containers: [{name: "prometheus"}] @exact()
+		"prometheus-thanos-objstore": properties: objects: [{stringData: "objstore.yml": "type: S3\nconfig:\n  endpoint: s3.eu-west-1.amazonaws.com\n  region: eu-west-1\n  bucket: metrics\n  insecure: false\n  bucket_lookup_type: virtual-hosted\n  http_config:\n    insecure_skip_verify: false\n"}]
 	}
 }
 
@@ -118,15 +123,9 @@ _s3: {
 		insecure:  true
 		secretRef: {name: "store", accessKeyIdKey: "id", secretAccessKeyKey: "key"}
 	}
-	expect: components: prometheus: properties: values: prometheus: prometheusSpec: {
-		thanos: objectStorageConfig: secret: config: {
-			endpoint:           "s3.example.com"
-			region:             "eu-1"
-			insecure:           false
-			bucket_lookup_type: "virtual-hosted"
-			http_config: insecure_skip_verify: true
-		}
-		containers: [_, {env: [{valueFrom: secretKeyRef: {name: "store", key: "id"}}, {valueFrom: secretKeyRef: {name: "store", key: "key"}}]}]
+	expect: components: {
+		prometheus: properties: values: prometheus: prometheusSpec: containers: [_, {env: [{valueFrom: secretKeyRef: {name: "store", key: "id"}}, {valueFrom: secretKeyRef: {name: "store", key: "key"}}]}]
+		"prometheus-thanos-objstore": properties: objects: [{stringData: "objstore.yml": "type: S3\nconfig:\n  endpoint: s3.example.com\n  region: eu-1\n  bucket: metrics\n  insecure: false\n  bucket_lookup_type: virtual-hosted\n  http_config:\n    insecure_skip_verify: true\n"}]
 	}
 }
 
@@ -140,6 +139,7 @@ _s3: {
 		} @exact()
 		containers: [{name: "prometheus"}] @exact()
 	}
+	expect: components: "prometheus-thanos-objstore"?: _|_
 }
 
 "refuses s3 and a Secret at once": test.#AddonRender & {

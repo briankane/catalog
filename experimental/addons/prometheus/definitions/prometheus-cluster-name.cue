@@ -1,21 +1,38 @@
-// Writes the name of the cluster it is deployed to into a ConfigMap, which Prometheus reads into its cluster external
-// label. A component's context.cluster is its placement's, so one Application names every cluster without listing them.
+// Writes the name of each cluster the topology places Prometheus on into a ConfigMap there, which Prometheus reads
+// into its cluster external label. A step, as the one kind an addon's own Application can use from its definitions,
+// and the placements name every cluster whether the topology lists them or selects them all.
+import (
+	"vela/kube"
+	"vela/multicluster"
+)
+
 "prometheus-cluster-name": {
-	type: "component"
+	type: "workflow-step"
 	labels: "custom.definition.oam.dev/ui-hidden": "true"
-	description: "Writes the name of the cluster it runs on into the prometheus-cluster ConfigMap, for the prometheus addon's cluster label."
-	attributes: workload: definition: {apiVersion: "v1", kind: "ConfigMap"}
+	description: "Writes the name of each cluster the prometheus addon runs on into its prometheus-cluster ConfigMap, for the cluster label."
 }
 template: {
 	parameter: {
 		// +usage=Namespace Prometheus runs in
 		namespace: string
+		// +usage=The topology policies placing Prometheus
+		policies: [...string]
 	}
-	output: {
-		apiVersion: "v1"
-		kind:       "ConfigMap"
-		metadata: {name: "prometheus-cluster", namespace: parameter.namespace}
-		// KubeVela names the hub local.
-		data: name: [if context.cluster != _|_ if context.cluster != "" {context.cluster}, "local"][0]
+
+	_placements: multicluster.#GetPlacementsFromTopologyPolicies & {$params: policies: parameter.policies}
+	_clusters: [if _placements.$returns != _|_ for p in _placements.$returns.placements {p.cluster}]
+
+	apply: {
+		for c in _clusters {
+			(c): kube.#Apply & {$params: {
+				cluster: c
+				value: {
+					apiVersion: "v1"
+					kind:       "ConfigMap"
+					metadata: {name: "prometheus-cluster", namespace: parameter.namespace}
+					data: name: c
+				}
+			}}
+		}
 	}
 }

@@ -2,25 +2,33 @@ import "vela/test"
 
 _clusterName: {
 	definition: "../definitions/prometheus-cluster-name"
-	parameter: namespace: "monitoring"
+	context: appName: "addon-prometheus"
+	parameter: {namespace: "monitoring", policies: ["deploy-prometheus"]}
 }
 
-"writes the name of the cluster it is deployed to": test.#ComponentRender & _clusterName & {
-	context: {name: "prometheus-cluster-name", namespace: "vela-system", appName: "addon-prometheus", cluster: "eu-west"}
-	expect: output: {
-		apiVersion: "v1"
-		kind:       "ConfigMap"
-		metadata: {name: "prometheus-cluster", namespace: "monitoring"}
-		data: {name: "eu-west"} @exact()
+_cm: {
+	_c: string
+	$params: {
+		cluster: _c
+		value: {
+			apiVersion: "v1"
+			kind:       "ConfigMap"
+			metadata: {name: "prometheus-cluster", namespace: "monitoring"}
+			data: {name: _c} @exact()
+		}
 	}
 }
 
-"the hub is local": test.#ComponentRender & _clusterName & {
-	context: {name: "prometheus-cluster-name", namespace: "vela-system", appName: "addon-prometheus", cluster: "local"}
-	expect: output: data: name: "local"
-}
-
-"a render with no cluster is the hub's": test.#ComponentRender & _clusterName & {
-	context: {name: "prometheus-cluster-name", namespace: "vela-system", appName: "addon-prometheus"}
-	expect: output: data: name: "local"
+"writes each cluster's own name on that cluster, the hub as local": test.#WorkflowStepExec & _clusterName & {
+	mocks: {
+		"vela/multicluster": "#GetPlacementsFromTopologyPolicies": {
+			$params: policies: ["deploy-prometheus"]
+			$returns: placements: [{cluster: "local", namespace: ""}, {cluster: "eu-west", namespace: ""}]
+		}
+		"vela/kube": "#Apply": [{$returns: value: {}}]
+	}
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": "#Apply": [_cm & {_c: "local"}, _cm & {_c: "eu-west"}] @exact()
+	}
 }

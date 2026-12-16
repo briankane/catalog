@@ -61,7 +61,7 @@ _selectorsOpen: {
 	expect: {
 		components: prometheus: {
 			type: "helmchart"
-			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$", "prometheus-cluster-name"] @exact()
+			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$"] @exact()
 			properties: {
 				chart: {source: "kube-prometheus-stack", repoURL: "https://prometheus-community.github.io/helm-charts", version: "96.0.0"}
 				release: {name: "prometheus", namespace: "monitoring"}
@@ -349,7 +349,7 @@ _selectorsOpen: {
 	expect: {
 		components: prometheus: {
 			type: "k8s-objects"
-			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$", "prometheus-cluster-name"] @exact()
+			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$"] @exact()
 			properties: {
 				objects: [{
 					kind: "HelmRepository"
@@ -377,7 +377,7 @@ _selectorsOpen: {
 	parameter: installWith: "argo"
 	expect: {
 		components: prometheus: {
-			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$", "prometheus-cluster-name"] @exact()
+			dependsOn: [=~"^prometheus-crds-[0-9a-f]{10}$"] @exact()
 			properties: {
 				objects: [{
 					kind: "Application"

@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"encoding/yaml"
+	"strings"
+)
 
 // The Prometheus operator's CRDs, as the chart ships them in its crds subchart, the same ten from 60.0.0 on.
 _crdFiles: ["alertmanagerconfigs", "alertmanagers", "podmonitors", "probes", "prometheusagents", "prometheuses", "prometheusrules", "scrapeconfigs", "servicemonitors", "thanosrulers"]
@@ -23,30 +26,43 @@ if _thanos.receive != _|_ if _thanos.objectStorage != _|_ {
 	_refuseThanos: "thanos.receive and thanos.objectStorage both put every sample in the bucket: Receive uploads what it is sent, so leave objectStorage out": true & false
 }
 
-// The bucket in Thanos' objstore config, without keys: the sidecar reads them from its env.
+// The bucket in Thanos' objstore config, without keys: the sidecar reads them from its env. It goes in a Secret of the
+// addon's own, as the chart names its Secret prometheus-prometheus, which the operator overwrites with Prometheus' config.
 _s3: [if _thanos.objectStorage != _|_ if _thanos.objectStorage.s3 != _|_ {_thanos.objectStorage.s3}, {}][0]
+_objstoreSecret: "prometheus-thanos-objstore"
+_objstoreConfig: {
+	let O = _s3
+	let PathStyle = [if O.pathStyle != _|_ {O.pathStyle}, O.endpoint != _|_][0]
+	type: "S3"
+	config: {
+		bucket: O.bucket
+		if O.endpoint != _|_ {endpoint: strings.TrimPrefix(strings.TrimPrefix(O.endpoint, "https://"), "http://")}
+		if O.endpoint == _|_ {endpoint: [if O.region != _|_ {"s3.\(O.region).amazonaws.com"}, "s3.amazonaws.com"][0]}
+		if O.region != _|_ {region: O.region}
+		if O.region == _|_ if O.endpoint != _|_ {region: "us-east-1"}
+		// Thanos' insecure is plain HTTP; the parameter's is a certificate left unchecked.
+		insecure: [if O.endpoint != _|_ if strings.HasPrefix(O.endpoint, "http://") {true}, false][0]
+		bucket_lookup_type: [if PathStyle {"path"}, "virtual-hosted"][0]
+		http_config: insecure_skip_verify: O.insecure
+	}
+}
 _objstore: {
 	if _thanos.objectStorage != _|_ if _thanos.objectStorage.s3 != _|_ {
-		let O = _s3
-		let PathStyle = [if O.pathStyle != _|_ {O.pathStyle}, O.endpoint != _|_][0]
-		secret: {
-			type: "S3"
-			config: {
-				bucket: O.bucket
-				if O.endpoint != _|_ {endpoint: strings.TrimPrefix(strings.TrimPrefix(O.endpoint, "https://"), "http://")}
-				if O.endpoint == _|_ {endpoint: [if O.region != _|_ {"s3.\(O.region).amazonaws.com"}, "s3.amazonaws.com"][0]}
-				if O.region != _|_ {region: O.region}
-				if O.region == _|_ if O.endpoint != _|_ {region: "us-east-1"}
-				// Thanos' insecure is plain HTTP; the parameter's is a certificate left unchecked.
-				insecure: [if O.endpoint != _|_ if strings.HasPrefix(O.endpoint, "http://") {true}, false][0]
-				bucket_lookup_type: [if PathStyle {"path"}, "virtual-hosted"][0]
-				http_config: insecure_skip_verify: O.insecure
-			}
-		}
+		existingSecret: {name: _objstoreSecret, key: "objstore.yml"}
 	}
 	if _thanos.objectStorage != _|_ if _thanos.objectStorage.secret != _|_ {
 		existingSecret: {name: _thanos.objectStorage.secret.name, key: _thanos.objectStorage.secret.key}
 	}
+}
+_objstoreComponent: {
+	name: _objstoreSecret
+	type: "k8s-objects"
+	properties: objects: [{
+		apiVersion: "v1"
+		kind:       "Secret"
+		metadata: {name: _objstoreSecret, namespace: parameter.namespace}
+		stringData: "objstore.yml": yaml.Marshal(_objstoreConfig)
+	}]
 }
 _s3Env: [
 	if _s3.secretRef != _|_ {name: "AWS_ACCESS_KEY_ID", valueFrom: secretKeyRef: {name: _s3.secretRef.name, key: _s3.secretRef.accessKeyIdKey}},
@@ -83,8 +99,16 @@ _install: {
 	}
 	// The chart's crds/ never install: the CRDs Job applies them on every installer.
 	keepCRDs: true
-	// The cluster's name is written before Prometheus starts, which reads it.
-	chartsAfter: [if parameter.chartInstall {"prometheus-cluster-name"}]
+	// Each cluster's name goes into a ConfigMap there once the deploy has made the namespace, which Prometheus waits for,
+	// and ahead of the wait for Flux or Argo CD, which wait for Prometheus.
+	ready: {
+		wait: false
+		after: [{
+			name: "prometheus-cluster-name"
+			type: "prometheus-cluster-name"
+			properties: {namespace: parameter.namespace, policies: ["deploy-prometheus"]}
+		}, for s in (_install.ready.waitOn & {policies: _install.topologies}).steps {s}]
+	}
 	crdJob: urls: [for f in _crdFiles {"\(strings.TrimSuffix(parameter.crdsURL, "/"))/kube-prometheus-stack-\(parameter.version)/charts/kube-prometheus-stack/charts/crds/crds/crd-\(f).yaml"}]
 	// Each parameter becomes a default, so the same key in parameter.values wins.
 	values: {
@@ -189,11 +213,7 @@ output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
-		components: [for c in _install.components {c}, if parameter.chartInstall {
-			name: "prometheus-cluster-name"
-			type: "prometheus-cluster-name"
-			properties: namespace: parameter.namespace
-		}]
+		components: [for c in _install.components {c}, if parameter.chartInstall if _sidecar if _s3.bucket != _|_ {_objstoreComponent}]
 		policies: [for p in _install.policies {p}, {
 			type: "topology"
 			name: "deploy-prometheus"
