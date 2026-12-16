@@ -58,7 +58,6 @@ parameter: {
 	}
 	// +usage=Have cert-manager issue the webhook's and the daemon's certificates, renewing them, instead of the chart making new ones on every upgrade. Installs the cert-manager addon first
 	// +ui:label=Certificates from cert-manager
-	// +ui:requiresAddon=cert-manager
 	certManager: *false | bool
 	// +usage=PodMonitors for the controller manager, daemon and dashboard metrics. Needs the Prometheus operator's CRDs, from the prometheus addon
 	// +ui:label=Monitoring
