@@ -128,7 +128,7 @@ _tenancy: [{
 			reason:            "Forbidden"
 		}, {
 			expression:        "size(variables.outputValues) == 0"
-			messageExpression: "variables.outputValues.join(', ') + ' has a value Fluent Bit may refuse at load, which stops the agent on every node: a host name, a path from /, a lower-case index, header names of letters and digits and values with no $, which Fluent Bit would read from the agents' environment, tls verify only, Loki labels as name=value or name=$record[\\'key\\']'"
+			messageExpression: "variables.outputValues.join(', ') + ' has a value Fluent Bit may refuse at load, which stops the agent on every node: a host name, a path from /, a lower-case index, header names of letters and digits and values with no $, which Fluent Bit reads from the agent environment, tls verify only, Loki labels as name=value or name=$record[\\'key\\']'"
 			reason:            "Invalid"
 		}, {
 			expression:        "variables.kind != 'Filter' || (object.spec.all(k, k in ['match', 'filters']) && (!has(object.spec.match) || object.spec.match.matches(r'^[-A-Za-z0-9_.*]+$')))"
