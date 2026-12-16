@@ -15,7 +15,7 @@ schedule: {
 			customStatus: #"""
 				_s: context.outputs.schedule
 				_paused: *(_s.metadata.annotations["experiment.chaos-mesh.org/pause"] == "true") | false
-				_last: *_s.status.time | ""
+				_last: [if _s.status.time != _|_ if _s.status.time != null {_s.status.time}, ""][0]
 				_active: len(*_s.status.active | [])
 				message: [
 					if _paused {"Paused"},
@@ -27,7 +27,7 @@ schedule: {
 				_s: context.outputs.schedule
 				schedule: _s.spec.schedule
 				paused: *(_s.metadata.annotations["experiment.chaos-mesh.org/pause"] == "true") | false
-				lastRun: *_s.status.time | ""
+				lastRun: [if _s.status.time != _|_ if _s.status.time != null {_s.status.time}, ""][0]
 				running: len(*_s.status.active | [])
 				"""#
 		}
