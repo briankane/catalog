@@ -5,7 +5,8 @@ title: Backstage
 The backstage addon puts your KubeVela Applications in [Backstage](https://backstage.io), the CNCF developer portal.
 It installs Backstage from the project's chart, and a small connector beside KubeVela that lists your Applications as
 Backstage entities: each Application a System, each of its components a Component, with the workloads it runs in the
-Component's Kubernetes tab and a link back to it in VelaUX. A software template writes new Applications from a form.
+Component's Kubernetes tab and a link back to it in VelaUX. Software templates write new Applications from a form: the
+shipped one, or one per component type drawn from VelaUX's definitions.
 
 ```
 Application ──> connector (vela-system) ── catalog YAML ──> Backstage (backstage)
@@ -389,7 +390,54 @@ runs, it shows up in the catalog by itself.
 
 With **Publish to GitHub** ticked and a repository picked, it also pushes the Application to a new GitHub repository,
 for Flux or Argo CD to deploy from. That needs `GITHUB_TOKEN` in the [credentials](#credentials).
-`softwareTemplates=false` leaves the template out.
+`softwareTemplates=false` leaves every template out, VelaUX's too.
+
+## Software templates from VelaUX's definitions
+
+With `templates.source=velaux`, the shipped template makes way for one per component type, drawn by VelaUX from the
+definition's own parameters and form hints. It needs `catalog.source=velaux`: the templates come through the same relay
+and key as the catalog.
+
+```shell
+vela addon enable backstage catalog.source=velaux \
+  catalog.velaux.url=https://velaux-portal-server.vela-system.svc:8443 \
+  templates.source=velaux
+```
+
+Each template has four pages:
+
+| Page | What it asks |
+| --- | --- |
+| Application | The name, the namespace (only those of VelaUX environments the key may read, each labelled with its env and project), an owner from the catalog, a description |
+| The definition's own | Its parameters, in VelaUX's order, split into pages by `+ui:section`, with `+ui:advanced` fields on an **Advanced** page of their own |
+| Traits | A row per trait, each a choice from `templates.traits` that applies to the component's workload, with that trait's own fields |
+| Repository | **Publish to GitHub**, and the repository, as the shipped template had it |
+
+The run writes the Application as `app.yaml` and shows its YAML to apply with `vela up -f app.yaml`, or to commit where
+Flux or Argo CD deploys from; once it runs, it shows up in the catalog by itself. A name already taken in that namespace
+ends the run with **Not written**, and nothing else. On a Global Portal each hub has a set of its own, titled
+**Web Service (eu)** and named `eu.kubevela-webservice`, offering that hub's namespaces.
+
+`templates.components` names the component types that get a template, and `templates.traits` the traits each offers;
+`"*"` is every one. A type is left out when it is abstract, retired, hidden, needs an addon that isn't enabled, or can't
+be used in any namespace the key may read. So is one with a required field the form can't ask for, such as a secret or
+free-form YAML: VelaUX logs which and why, once.
+
+VelaUX's hints carry over:
+
+| VelaUX | Backstage |
+| --- | --- |
+| `+ui:label`, `+usage`, `+ui:placeholder` | The field's title, help and placeholder |
+| A default | Ticked or chosen for a boolean or a choice; a placeholder (`Default: 80`) for anything else, so an untouched field stays out of the YAML and the definition's own default applies |
+| `+ui:optionLabel`, `+ui:optionsFrom` clusters or envs | A labelled choice |
+| `+ui:type=CPU` or `Memory` | A text field with an example (`500m`, `512Mi`) |
+| `+ui:showWhen` on a sibling | The field appears when the condition holds |
+| `+ui:oneOf` | A choice between the shapes |
+| `+ui:hidden`, secrets, free-form YAML | Left out when optional; the template is left out when required |
+
+The key needs `schema-reader` beside `catalog-reader`: without it the templates read answers 403, Backstage keeps what
+it last read, and the catalog carries on. On a Global Portal each hub's install grants the portal's account both.
+A hub whose VelaUX is too old to serve templates is left out of the index, its catalog still read.
 
 ## A Backstage that runs elsewhere
 
