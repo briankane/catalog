@@ -1,0 +1,13 @@
+name: thanos
+version: 1.0.0
+description: Thanos gives the Prometheus on every cluster one query view on the hub, takes their samples live through Receive, and keeps their metrics for months in object storage.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/thanos/icon/color/thanos-icon-color.svg
+url: https://thanos.io/
+
+tags:
+  - Incubating
+  - Observability
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
