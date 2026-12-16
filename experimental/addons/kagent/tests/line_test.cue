@@ -80,6 +80,7 @@ _crate2: {
 						_crate2 & {kind: "ComponentDefinition", _name: "agent"},
 						_crate2 & {kind: "TraitDefinition", _name: "egress"},
 						_crate2 & {kind: "ComponentDefinition", _name: "harness"},
+						_crate2 & {kind: "TraitDefinition", _name: "mcp-endpoint"},
 						_crate2 & {kind: "ComponentDefinition", _name: "model"},
 						_crate2 & {kind: "ComponentDefinition", _name: "remote-mcp-server"},
 						_crate2 & {kind: "ComponentDefinition", _name: "sandbox-template"},
