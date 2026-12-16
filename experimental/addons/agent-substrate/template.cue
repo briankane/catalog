@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"list"
+	"strings"
+)
 
 // Every chart installs in ate-system: kagent's controller reaches the API server, router and IdP there by name.
 _namespace: "ate-system"
@@ -40,6 +43,9 @@ _problems: [
 	},
 	for c in _clients if !c.owner && !c.ingress && len(*c.databaseUsers | []) == 0 {
 		"clients: \(c.namespace)/\(c.serviceAccount) is given nothing: set owner, ingress or databaseUsers, or leave it out"
+	},
+	if parameter.database.provider == "cloudnative-pg" for k in ["ownerSecret", "readWriteSecret", "clientCertificates"] if parameter.database[k] != _|_ {
+		"database.\(k) is for an external database: with provider cloudnative-pg, the addon makes the database and its Secrets; set provider external to bring your own"
 	},
 	for i, c in _clients for j, d in _clients if j > i if c.namespace == d.namespace && c.serviceAccount == d.serviceAccount {
 		"clients: \(c.namespace)/\(c.serviceAccount) is listed twice"
@@ -90,15 +96,16 @@ _ateletValues: {
 
 _substrateValues: {
 	_common
+
 	// The addon installs atelet as a release of its own, which upgrades ahead of the API server.
 	atelet: enabled: *false | _
 	postgres: {
-		readWriteConnectionStringSecretRef: name: *parameter.database.readWriteSecret | _
-		ownerConnectionStringSecretRef: name:     *parameter.database.ownerSecret | _
+		readWriteConnectionStringSecretRef: {name: *_database.readWrite.secret | _, key: *_database.readWrite.key | _}
+		ownerConnectionStringSecretRef: {name: *_database.owner.secret | _, key: *_database.owner.key | _}
 		readWriteRole: *parameter.database.readWriteRole | _
 		ownerRole:     *parameter.database.ownerRole | _
 		schema:        *parameter.database.schema | _
-		if parameter.database.clientCertificates {clientCertificates: enabled: *true | _}
+		if parameter.database.clientCertificates != _|_ if parameter.database.clientCertificates {clientCertificates: enabled: *true | _}
 	}
 	if parameter.objectStore == "bundled" {
 		rustfs: storageSize: *parameter.bundledStorage | _
@@ -123,6 +130,8 @@ _images: {
 	if parameter.imageRegistry != _|_ {global: imageRegistry: *strings.TrimSuffix(parameter.imageRegistry, "/") | _}
 	if parameter.imagePullSecrets != _|_ {global: imagePullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 }
+
+_databaseNames: [for c in *_database.components | [] {c.name}]
 
 _install: {
 	name:      "agent-substrate"
@@ -171,6 +180,17 @@ _install: {
 				image: _toolsImage
 			}
 		},
+		// The database comes up ahead of the charts, in ate-system, which it needs made first.
+		if _database.components != _|_ {
+			name: "namespace"
+			type: "deploy"
+			properties: policies: ["agent-substrate-namespace", "deploy-agent-substrate"]
+		},
+		if _database.components != _|_ {
+			name: "database"
+			type: "deploy"
+			properties: policies: ["agent-substrate-database", "deploy-agent-substrate-database"]
+		},
 		{name: "deploy", type: "deploy", properties: policies: ["agent-substrate-components", "deploy-agent-substrate"]},
 	]
 
@@ -188,6 +208,7 @@ output: {
 			if parameter.chartInstall {_bootstrap.namespace},
 			if parameter.chartInstall {_bootstrap.access},
 			if parameter.chartInstall {_bootstrap.job},
+			for c in *_database.components | [] {c},
 		]
 		policies: [
 			for p in _install.policies {p},
@@ -201,8 +222,14 @@ output: {
 			if parameter.chartInstall {
 				type: "override"
 				name: "agent-substrate-components"
-				properties: selector: [for c in output.spec.components {c.name}]
+				properties: selector: [for c in output.spec.components if !list.Contains(_databaseNames, c.name) {c.name}]
 			},
+			if _database.components != _|_ {
+				type: "override"
+				name: "agent-substrate-namespace"
+				properties: selector: [_bootstrap.namespace.name]
+			},
+			for p in *_database.policies | [] {p},
 		]
 	}
 }

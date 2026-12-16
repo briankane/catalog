@@ -53,33 +53,53 @@ parameter: {
 		// +ui:label=Namespaces
 		namespaces: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]
 	}]
-	// +usage=The PostgreSQL database Agent Substrate keeps atespaces, actors and policies in, which you prepare: an owner role that runs the migrations and a read/write role for every query, each assumed by a login user, and the schema the owner role owns. Its connection strings are read from two Secrets in ate-system, under the keys ownerConnectionString and readWriteConnectionString, and never pass through the addon. The addon's docs give the setup
+	// +usage=The PostgreSQL database Agent Substrate keeps atespaces, actors and policies in: an owner role that runs the migrations and a read/write role for every query, each taken by a login user, and the schema the owner role owns. Connection strings and passwords never pass through the addon
 	// +ui:label=Database
 	database: {
-		// +usage=Secret in ate-system holding the owner login's connection string, under the key ownerConnectionString. Default: substrate-postgres-owner
-		// +ui:label=Owner Secret
-		// +ui:placeholder=substrate-postgres-owner
-		ownerSecret: *"substrate-postgres-owner" | =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
-		// +usage=Secret in ate-system holding the read/write login's connection string, under the key readWriteConnectionString. Default: substrate-postgres-readwrite
-		// +ui:label=Read/Write Secret
-		// +ui:placeholder=substrate-postgres-readwrite
-		readWriteSecret: *"substrate-postgres-readwrite" | =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
-		// +usage=Role the owner login assumes on each connection. Default: substrate_owner
+		// +usage=cloudnative-pg, a PostgreSQL cluster in ate-system from the cloudnative-pg addon, which is then enabled with this one, set up and kept by it; or external, one you prepare, whose connection strings the addon reads from two Secrets in ate-system. Default: cloudnative-pg
+		// +ui:label=Provider
+		// +ui:optionLabel=cloudnative-pg:CloudNativePG
+		// +ui:optionLabel=external:External
+		provider: *"cloudnative-pg" | "external"
+		if provider == "cloudnative-pg" {
+			// +usage=PostgreSQL instances: one primary, the rest streaming replicas that take over if it fails. Default: 1
+			// +ui:label=Instances
+			instances: *1 | int & >=1
+			// +usage=Size of each instance's volume. Default: 10Gi
+			// +ui:label=Storage Size
+			// +ui:type=Memory
+			storageSize: *"10Gi" | =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+			// +usage=StorageClass for the volumes. Default: the cluster's default class
+			// +ui:advanced
+			// +ui:label=Storage Class
+			storageClass?: string
+		}
+		if provider == "external" {
+			// +usage=Secret in ate-system holding the owner login's connection string, under the key ownerConnectionString. Default: substrate-postgres-owner
+			// +ui:label=Owner Secret
+			// +ui:placeholder=substrate-postgres-owner
+			ownerSecret: *"substrate-postgres-owner" | =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+			// +usage=Secret in ate-system holding the read/write login's connection string, under the key readWriteConnectionString. Default: substrate-postgres-readwrite
+			// +ui:label=Read/Write Secret
+			// +ui:placeholder=substrate-postgres-readwrite
+			readWriteSecret: *"substrate-postgres-readwrite" | =~"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+			// +usage=Sign in with pod certificates for substrate_owner_user and substrate_readwrite_user from the pod-certificate signer, in place of passwords. The database must trust the signer's postgres CA, and the connection strings name the certificate files under /run/postgres.podcert.ate.dev
+			// +ui:advanced
+			// +ui:label=Client Certificates
+			clientCertificates: *false | bool
+		}
+		// +usage=Role the owner login takes on each connection. Default: substrate_owner
 		// +ui:advanced
 		// +ui:label=Owner Role
-		ownerRole: *"substrate_owner" | =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-		// +usage=Role the read/write login assumes on each connection. Default: substrate_readwrite
+		ownerRole: *"substrate_owner" | =~"^[a-z_][a-z0-9_]{0,57}$"
+		// +usage=Role the read/write login takes on each connection. Default: substrate_readwrite
 		// +ui:advanced
 		// +ui:label=Read/Write Role
-		readWriteRole: *"substrate_readwrite" | =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
+		readWriteRole: *"substrate_readwrite" | =~"^[a-z_][a-z0-9_]{0,57}$"
 		// +usage=Schema Agent Substrate's tables live in, owned by the owner role. Default: substrate
 		// +ui:advanced
 		// +ui:label=Schema
-		schema: *"substrate" | =~"^[a-zA-Z_][a-zA-Z0-9_]*$"
-		// +usage=Sign in with pod certificates for substrate_owner_user and substrate_readwrite_user from the pod-certificate signer, in place of passwords. The database must trust the signer's postgres CA, and the connection strings name the certificate files under /run/postgres.podcert.ate.dev
-		// +ui:advanced
-		// +ui:label=Client Certificates
-		clientCertificates: *false | bool
+		schema: *"substrate" | =~"^[a-z_][a-z0-9_]{0,62}$"
 	}
 	// +usage=Where idle agents' snapshots are kept: bundled, a RustFS in ate-system with the chart's fixed development keys, for trying it; s3, an S3 bucket; gcs, a Google Cloud Storage bucket
 	// +ui:label=Object Store
