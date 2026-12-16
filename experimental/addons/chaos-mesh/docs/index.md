@@ -221,6 +221,9 @@ Disabling uninstalls Chaos Mesh, the dashboard's volume claim with it. KubeVela 
 Application still uses the experiment step or the schedule trait. It leaves, on every installer and every cluster:
 
 - Chaos Mesh's CRDs, which the CRDs Job applied and nothing uninstalls;
-- the `chaos-mesh` namespace, empty;
+- the `chaos-mesh` namespace, empty, unless `certManager` was on: then it keeps the four certificate Secrets
+  cert-manager wrote (`chaos-mesh-ca`, `chaos-mesh-webhook-certs`, `chaos-mesh-daemon-certs`,
+  `chaos-mesh-daemon-client-certs`). Delete them before enabling again with `certManager` off, or the chart can't
+  take them over;
 - any fault or Schedule still in a namespace: delete those first, as nothing recovers a running fault once the
   controller has gone. `kubectl get podchaos,networkchaos,stresschaos,httpchaos,schedules -A` lists them.
