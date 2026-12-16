@@ -127,8 +127,8 @@ _gone: {
 		fault: pod: action: "pod-failure"
 		component: "web"
 		labels: tier: "edge"
-		mode:  "fixed-percent"
-		value: 50
+		mode:     "fixed-percent"
+		value:    50
 		duration: "2m"
 	}
 	resources: [for p in _web {p & {metadata: labels: tier: "edge"}}]
@@ -229,7 +229,9 @@ _gone: {
 	resources: _web
 	expect: {
 		message: "Starting network loss 25% on one pod of shop for 1m"
-		resources: [{apiVersion: "chaos-mesh.org/v1alpha1", kind: "NetworkChaos", metadata: name: _name, spec: loss: {loss: "25", correlation: "50"} @exact()}]
+		resources: [{apiVersion: "chaos-mesh.org/v1alpha1", kind: "NetworkChaos", metadata: name: _name, spec: {
+			loss: {loss: "25", correlation: "50"} @exact()
+		}}]
 	}
 }
 
@@ -278,7 +280,9 @@ _gone: {
 	resources: _web
 	expect: {
 		message: "Starting CPU stress 80% and memory stress 256MB on one pod of shop for 1m"
-		resources: [{apiVersion: "chaos-mesh.org/v1alpha1", kind: "StressChaos", metadata: name: _name, spec: stressors: {cpu: {workers: 1, load: 80}, memory: {workers: 1, size: "256MB"}} @exact()}]
+		resources: [{apiVersion: "chaos-mesh.org/v1alpha1", kind: "StressChaos", metadata: name: _name, spec: {
+			stressors: {cpu: {workers: 1, load: 80}, memory: {workers: 1, size: "256MB"}} @exact()
+		}}]
 	}
 }
 
@@ -426,8 +430,8 @@ _gone: {
 "waits while the fault runs, counting its pods": test.#WorkflowStepExec & _exp & {
 	parameter: {fault: network: {action: "delay", delay: latency: "200ms"}, mode: "fixed", value: 2, duration: "2m"}
 	resources: [for p in _web {p}, (_fault & {
-		_kind:       "NetworkChaos"
-		_spec:       {action: "delay", mode: "fixed", value: "2", selector: namespaces: ["shop"], delay: latency: "200ms"}
+		_kind: "NetworkChaos"
+		_spec: {action: "delay", mode: "fixed", value: "2", selector: namespaces: ["shop"], delay: latency: "200ms"}
 		_conditions: _running
 		_records: [(_injectedRecord & {_n: "web-a"}).out, (_injectedRecord & {_n: "web-b"}).out]
 	}).out]
@@ -528,4 +532,16 @@ _withCheck: {
 	parameter: {fault: pod: {}, duration: "two minutes"}
 	resources: _web
 	expect: {phase: "failed", message: "duration is not a duration Chaos Mesh reads, such as 30s, 2m or 1h"}
+}
+
+"refuses a grace period on any pod action but pod-kill": test.#WorkflowStepExec & _exp & {
+	parameter: fault: pod: {action: "pod-failure", gracePeriod: 5}
+	resources: _web
+	expect: {phase: "failed", message: "gracePeriod is read only with pod action pod-kill"}
+}
+
+"refuses two faults at once": test.#WorkflowStepExec & _exp & {
+	parameter: fault: {pod: {}, stress: cpu: load: 50}
+	resources: _web
+	expect: {phase: "failed", message: =~"fault is not one Chaos Mesh fault: give exactly one of pod, network, stress, http or custom"}
 }

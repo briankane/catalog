@@ -32,7 +32,9 @@ _mine: {namespaces: ["shop"], labelSelectors: {"app.oam.dev/name": "shop", "app.
 
 "pod failure lasts its duration": test.#TraitRender & _sched & {
 	parameter: {schedule: "@every 2m", fault: pod: action: "pod-failure", duration: "30s", mode: "fixed", value: 1}
-	expect: outputs: schedule: spec: podChaos: {action: "pod-failure", selector: _mine, mode: "fixed", value: "1", duration: "30s"} @exact()
+	expect: outputs: schedule: spec: {
+		podChaos: {action: "pod-failure", selector: _mine, mode: "fixed", value: "1", duration: "30s"} @exact()
+	}
 }
 
 "network delay to the component, with labels narrowing it": test.#TraitRender & _sched & {
@@ -141,4 +143,34 @@ _live: {
 		message: "Paused"
 		details: paused: "true"
 	}
+}
+
+"refuses a value with mode one": test.#TraitRender & _sched & {
+	parameter: {schedule: "@daily", fault: pod: {}, value: 2}
+	expect: error: =~"value is read only with mode fixed, fixed-percent or random-max-percent"
+}
+
+"refuses a percentage over 100": test.#TraitRender & _sched & {
+	parameter: {schedule: "@daily", fault: pod: {}, mode: "fixed-percent", value: 101}
+	expect: error: =~"value 101 is a percentage, at most 100"
+}
+
+"refuses container-kill without its containers": test.#TraitRender & _sched & {
+	parameter: {schedule: "@daily", fault: pod: action: "container-kill"}
+	expect: error: =~"pod action container-kill needs containerNames"
+}
+
+"refuses a grace period on any pod action but pod-kill": test.#TraitRender & _sched & {
+	parameter: {schedule: "@daily", fault: pod: {action: "pod-failure", gracePeriod: 5}}
+	expect: error: =~"gracePeriod is read only with pod action pod-kill"
+}
+
+"refuses a partition from nothing": test.#TraitRender & _sched & {
+	parameter: {schedule: "@daily", fault: network: action: "partition"}
+	expect: error: =~"network partition needs target or externalTargets"
+}
+
+"refuses stress with nothing to load": test.#TraitRender & _sched & {
+	parameter: {schedule: "@daily", fault: stress: {}}
+	expect: error: =~"stress needs cpu, memory or both"
 }

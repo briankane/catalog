@@ -106,8 +106,8 @@ template: {
 			let H = _f.http
 			kind: "HTTPChaos"
 			desc: "HTTP \(H.action)" + {
-				abort:   ""
-				delay:   " \(H.delay)"
+				abort: ""
+				delay: " \(H.delay)"
 				replace: [if H.replace.code != _|_ {" with \(H.replace.code)"}, ""][0]
 			}[H.action]
 			spec: {
@@ -139,8 +139,8 @@ template: {
 
 	// One fault per run of the step: its name carries the step's session, so a restart starts afresh.
 	_prefix: strings.SliceRunes("\(_app)-\(context.stepName)", 0, list.Min([len("\(_app)-\(context.stepName)"), 52]))
-	_name:   strings.TrimSuffix(_prefix, "-") + "-" + strings.SliceRunes(hex.Encode(sha256.Sum256("\(_ns)/\(_app)/\(context.stepName)/\(context.stepSessionID)")), 0, 10)
-	_api:    "chaos-mesh.org/v1alpha1"
+	_name: strings.TrimSuffix(_prefix, "-") + "-" + strings.SliceRunes(hex.Encode(sha256.Sum256("\(_ns)/\(_app)/\(context.stepName)/\(context.stepSessionID)")), 0, 10)
+	_api:  "chaos-mesh.org/v1alpha1"
 	_meta: {
 		name:      _name
 		namespace: _ns
@@ -205,7 +205,7 @@ template: {
 	_injected: len([for r in _records if (*r.injectedCount | 0) > 0 {r}])
 	_failures: [for r in _records for e in *r.events | [] if e.type == "Failed" if e.message != _|_ {e.message}]
 	_lastFailure: [if len(_failures) > 0 {_failures[len(_failures)-1]}, ""][0]
-	_stopped: *(_st.experiment.desiredPhase == "Stop") | false
+	_stopped:   *(_st.experiment.desiredPhase == "Stop") | false
 	_recovered: _found && _stopped && (*_cond.AllRecovered.status | "") == "True"
 
 	// Read whether or not the step has a check: a task inside a condition can run again after the clean-up.
@@ -214,17 +214,17 @@ template: {
 	}
 	_cs: [if parameter.statusCheck != _|_ if check.$returns.value.status != _|_ {check.$returns.value.status}, {}][0]
 	_ccond: {for c in *_cs.conditions | [] {(c.type): c.status}}
-	_probes:   *_cs.count | 0
-	_passed:   len([for r in *_cs.records | [] if r.outcome == "Success" {r}])
-	_tripped:  (*_ccond.FailureThresholdExceed | "") == "True"
-	_held:     "health check held (\(_passed)/\(_probes))"
+	_probes: *_cs.count | 0
+	_passed: len([for r in *_cs.records | [] if r.outcome == "Success" {r}])
+	_tripped: (*_ccond.FailureThresholdExceed | "") == "True"
+	_held:    "health check held (\(_passed)/\(_probes))"
 	_checkMsg: [
 		if parameter.statusCheck == _|_ {""},
 		if _tripped {", health check failed (\(_passed)/\(_probes) passed)"},
 		", \(_held)",
 	][0]
 
-	_of:   [if _total > 0 {" of \(_total)"}, ""][0]
+	_of: [if _total > 0 {" of \(_total)"}, ""][0]
 	_what: "\(_who): \(_fault.desc) on \(_injected)\(_of) pods for \(parameter.duration)"
 	_hint: [
 		if !_annotated {". Chaos Mesh injects only into namespaces annotated chaos-mesh.org/inject=enabled while the addon's filterNamespaces is on: kubectl annotate namespace \(_ns) chaos-mesh.org/inject=enabled"},
@@ -287,7 +287,7 @@ template: {
 			fail: "\(_who): \(_fault.desc) reached no pods\([if _lastFailure != "" {": \(_lastFailure)"}, "\(_hint)"][0])"
 		},
 		if _recovered {
-			done:  "\(_what)\(_checkMsg)"
+			done: "\(_what)\(_checkMsg)"
 			check: [if parameter.statusCheck == _|_ {"none"}, if _tripped {"failed"}, "held"][0]
 		},
 		if (*_cond.AllInjected.status | "") != "True" {
@@ -421,6 +421,7 @@ template: {
 						buffer: *10000 | int & >0
 					}
 				}
+
 				// +usage=Limit the fault to traffic between the pods and other pods of this Application, rather than all their traffic. A partition needs this or externalTargets
 				// +ui:label=Target
 				target?: {
