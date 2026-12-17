@@ -1,7 +1,7 @@
 "golden-image": {
 	type:        "component"
 	alias:       "Golden Image"
-	description: "A CDI DataImportCron that keeps a golden image current: it imports a registry image on a schedule and points a DataSource of the component's name at the newest import, for VMs to clone. Removing the component deletes the imports and the DataSource."
+	description: "A CDI DataImportCron that keeps a golden image current: it imports a registry image on a schedule and points a DataSource of the component's name at the newest import, for VMs to clone. Removing the component stops the imports and leaves the newest one."
 	attributes: {
 		workload: {
 			definition: {
