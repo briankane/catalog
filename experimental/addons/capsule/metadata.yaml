@@ -1,0 +1,12 @@
+name: capsule
+version: 1.0.0
+description: Capsule groups namespaces into tenants and holds each tenant to its owners, quotas, classes and registries, so teams can make their own namespaces without cluster-admin.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/capsule/icon/color/capsule-icon-color.svg
+url: https://projectcapsule.dev/
+
+tags:
+  - Sandbox
+  - Scheduling & Orchestration
+
+system:
+  vela: ">=1.12.0"
