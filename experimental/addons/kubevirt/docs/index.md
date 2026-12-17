@@ -317,9 +317,19 @@ restart. `live-migrate-or-evict` restarts those that can't migrate; `none` leave
 ## Disabling
 
 Disabling the addon deletes the `KubeVirt` and `CDI` resources first, while their operators still run to remove what
-they made, then the operators. By default KubeVirt and CDI refuse to go while VMs, VM instances or DataVolumes exist,
-so nothing you run is lost by a disable: the addon sits deleting, with KubeVirt's refusal in its status, until you
-remove them. Their CRDs go with them.
+they made, then the operators. `vela addon disable` refuses while an Application uses the addon's definitions. Past
+that, KubeVirt refuses to go while VMs exist, so a disable never takes a VM: the addon sits deleting, with "Rejecting
+the uninstall request, since there are still Virtual Machines present" in its status, until you remove them.
+
+CDI holds back for DataVolumes you made, but not for a golden image's imports: those go with CDI. Copy one you want to
+keep into a `data-volume` of its own first.
+
+The operators remove the CRDs they made. The `kubevirts` and `cdis` CRDs, which the addon's Jobs applied, stay behind,
+empty; delete them on each cluster if you're done with KubeVirt:
+
+```shell
+kubectl delete crd kubevirts.kubevirt.io cdis.cdi.kubevirt.io
+```
 
 `removeWorkloadsOnDisable=true` deletes every VM, VM instance and DataVolume, with their disks, instead. Set it and
 apply before disabling, only when you mean it.

@@ -24,7 +24,7 @@ VMs run at full speed only on nodes with `/dev/kvm`; `emulation=true` runs them,
 | `kubevirt/v1alpha1/expose` | Trait | A Service in front of a VM: SSH, RDP or the guest's own ports |
 
 Needs KubeVela 1.12 or later and Kubernetes 1.34 or later (1.33 for the definitions alone). `version` is 1.10.0 or
-1.9.1, upgraded one minor at a time. Disabling waits until every VM and DataVolume is gone, unless
+1.9.1, upgraded one minor at a time. Disabling waits until every VM is gone, unless
 `removeWorkloadsOnDisable` is on.
 
 The guide is `docs/index.md`, published at https://kubevela.io/addons/catalog/kubevirt/guide.
