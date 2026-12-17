@@ -47,7 +47,7 @@ parameter: {
 		// +ui:advanced
 		// +ui:label=KubeVela ServiceAccount
 		kubevelaServiceAccount: *"kubevela-vela-core" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-		// +usage=This hub's name on the clusters. Every identity KubeVela acts as there is kubevela:hub:<name>:<tenant>, so two hubs sharing a cluster stay apart. Default: hub
+		// +usage=This hub's name on the clusters. Every identity KubeVela acts as there starts kubevela:hub:, then this name, so two hubs sharing a cluster stay apart. Default: hub
 		// +ui:label=Hub Name
 		hubName: *"hub" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,40}$"
 		// +usage=How long each cluster's token lasts. OCM mints a new one when a fifth of it is left. From 10m to 24h. Default: 1h
@@ -58,10 +58,10 @@ parameter: {
 		// +ui:optionLabel=ClusterProxy:Through cluster-proxy's tunnel
 		// +ui:optionLabel=Direct:The cluster's API address
 		endpoint: *"ClusterProxy" | "Direct"
-		// +usage=Who on this hub may act on the clusters, and as what. Each tenant becomes the user kubevela:hub:<hubName>:<name> on every cluster, bound to its role in its namespaces there. A request matching no tenant can do nothing on a cluster
+		// +usage=Who on this hub may act on the clusters, and as what. Each tenant becomes a user on every cluster, kubevela:hub:, the hub name, a colon and the tenant name (kubevela:hub:hub:team-a), bound to its role in its namespaces there. A request matching no tenant can do nothing on a cluster
 		// +ui:label=Tenants
 		// +ui:rowKey=name
-		tenants: *[] | [...{
+		tenants?: [...{
 			// +usage=The tenant's name, in the identity it acts as on the clusters
 			// +ui:label=Name
 			name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,40}$"

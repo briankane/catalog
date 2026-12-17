@@ -54,7 +54,7 @@ _push: {
 		}
 		id: {group: "rbac.authorization.k8s.io", resource: "clusterroles", name: "kubevela-bridge:kubevela"}
 	}]
-	for t in parameter.bridge.tenants {
+	for t in _tenants {
 		"tenant/\(t.name)": [{
 			manifest: {
 				apiVersion: "rbac.authorization.k8s.io/v1"
@@ -117,7 +117,7 @@ _proxyConfig: {
 			source: user: "system:serviceaccount:vela-system:\(parameter.bridge.kubevelaServiceAccount)"
 			target: user: "\(_prefix)kubevela"
 		},
-		for t in parameter.bridge.tenants for r in [
+		for t in _tenants for r in [
 			if t.users != _|_ for i, u in t.users {name: "\(t.name)-user-\(i)", source: user: u},
 			if t.groups != _|_ for i, g in t.groups {name: "\(t.name)-group-\(i)", source: group: g},
 			if t.serviceAccountNamespaces != _|_ for i, n in t.serviceAccountNamespaces {
