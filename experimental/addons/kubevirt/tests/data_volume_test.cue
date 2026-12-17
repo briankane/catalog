@@ -104,3 +104,12 @@ _p: {source: blank: {}, size: "1Gi"}
 	observed: output: {}
 	expect: {healthy: false, message: "Pending"}
 }
+
+"not healthy while CDI can't make the claim, saying why": test.#ComponentStatus & _dv & {
+	parameter: _p
+	observed: output: status: conditions: [
+		{type: "Bound", status: "False", reason: "ErrClaimNotValid", message: "no accessMode specified in StorageProfile local-path"},
+		{type: "Running", status: "False"},
+	]
+	expect: {healthy: false, message: "Pending: no accessMode specified in StorageProfile local-path"}
+}

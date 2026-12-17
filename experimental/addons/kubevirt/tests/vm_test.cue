@@ -283,3 +283,15 @@ _cond: {ready: {type: "Ready", status: "True"}, notReady: {type: "Ready", status
 	observed: output: status: {printableStatus: "Running", conditions: [_cond.ready, {type: "RestartRequired", status: "True", message: "a non-live-updatable field was changed"}]}
 	expect: {healthy: true, message: "Running: restart it to apply the last change", details: restartRequired: "true"}
 }
+
+"says why KubeVirt can't make the VM's disks": test.#ComponentStatus & _vm & {
+	parameter: _small & {boot: dataSource: {name: "fedora", namespace: "images", size: "20Gi"}}
+	observed: output: status: {
+		printableStatus: "Stopped"
+		conditions: [
+			{type: "Ready", status: "False", message: "VMI does not exist"},
+			{type: "Failure", status: "True", reason: "FailedCreate", message: "Error encountered while creating DataVolumes: not authorized to create DataVolume"},
+		]
+	}
+	expect: {healthy: false, message: "Stopped: Error encountered while creating DataVolumes: not authorized to create DataVolume"}
+}
