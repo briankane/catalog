@@ -38,7 +38,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:label=Feature Gates
 	// +ui:type=SwitchMap
-	featureGates: *{} | {[string]: bool}
+	featureGates?: [string]: bool
 	// +usage=Give Kubernetes' own admin, edit and view roles KubeVirt's and CDI's permissions, so anyone who may edit a namespace may run VMs in it and open their consoles. Off, nobody but cluster admins can use VMs until you bind KubeVirt's roles yourself
 	// +ui:advanced
 	// +ui:label=Role Aggregation
@@ -57,13 +57,13 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Install
 	// +ui:label=Manifests URL
-	manifestsURL: {
-		// +usage=KubeVirt's releases, then /v and the version, then /kubevirt-operator.yaml
+	manifestsURL?: {
+		// +usage=KubeVirt's releases, then /v and the version, then /kubevirt-operator.yaml. Default: https://github.com/kubevirt/kubevirt/releases/download
 		// +ui:label=KubeVirt
-		kubevirt: *"https://github.com/kubevirt/kubevirt/releases/download" | string
-		// +usage=CDI's releases, then /v and the version, then /cdi-operator.yaml
+		kubevirt?: =~"^https?://"
+		// +usage=CDI's releases, then /v and the version, then /cdi-operator.yaml. Default: https://github.com/kubevirt/containerized-data-importer/releases/download
 		// +ui:label=CDI
-		cdi: *"https://github.com/kubevirt/containerized-data-importer/releases/download" | string
+		cdi?: =~"^https?://"
 	}
 	// +usage=Run the operators and KubeVirt's and CDI's control planes only on nodes with these labels. Default: the operators' own, Linux nodes
 	// +ui:advanced

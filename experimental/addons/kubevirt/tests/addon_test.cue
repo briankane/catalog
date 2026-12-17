@@ -99,11 +99,13 @@ _cdiCR: {
 			components: [
 				{name: "kubevirt-crds-access"},
 				(#CRDJob & {project: "kubevirt", version: "1.10.0", base: "https://github.com/kubevirt/kubevirt/releases/download", crd: "kubevirts.kubevirt.io"}).out,
-				{name: "kubevirt-operator", type: "k8s-objects", dependsOn: [=~"^kubevirt-crds-[0-9a-f]{10}$"] @exact(), properties: kstatus: enabled: true},
+				{name: "kubevirt-namespace", type: "k8s-objects", dependsOn?: _|_, properties: objects: [{kind: "Namespace", metadata: {name: "kubevirt", labels: "pod-security.kubernetes.io/enforce": "privileged"}}] @exact()},
+				{name: "kubevirt-operator", type: "k8s-objects", dependsOn: [=~"^kubevirt-crds-[0-9a-f]{10}$", "kubevirt-namespace"] @exact(), properties: kstatus: enabled: true},
 				{name: "kubevirt", type: "k8s-objects", dependsOn: ["kubevirt-operator"] @exact(), properties: objects: [_kubevirtCR] @exact()},
 				{name: "cdi-crds-access"},
 				(#CRDJob & {project: "cdi", version: "1.67.0", base: "https://github.com/kubevirt/containerized-data-importer/releases/download", crd: "cdis.cdi.kubevirt.io"}).out,
-				{name: "cdi-operator", type: "k8s-objects", dependsOn: [=~"^cdi-crds-[0-9a-f]{10}$"] @exact(), properties: kstatus: enabled: true},
+				{name: "cdi-namespace", properties: objects: [{kind: "Namespace", metadata: name: "cdi"}] @exact()},
+				{name: "cdi-operator", type: "k8s-objects", dependsOn: [=~"^cdi-crds-[0-9a-f]{10}$", "cdi-namespace"] @exact(), properties: kstatus: enabled: true},
 				{name: "cdi", type: "k8s-objects", dependsOn: ["cdi-operator"] @exact(), properties: objects: [_cdiCR] @exact()},
 				{name: "kubevirt-migrations"},
 				{name: "kubevirt-guard-access"},
@@ -114,7 +116,7 @@ _cdiCR: {
 			] @exact()
 			policies: [
 				{type: "topology", name: "deploy-kubevirt", properties: clusters: ["local"] @exact()},
-				{type: "override", name: "kubevirt-components", properties: selector: ["kubevirt-crds-access", =~"^kubevirt-crds-", "kubevirt-operator", "kubevirt", "cdi-crds-access", =~"^cdi-crds-", "cdi-operator", "cdi"] @exact()},
+				{type: "override", name: "kubevirt-components", properties: selector: ["kubevirt-crds-access", =~"^kubevirt-crds-", "kubevirt-namespace", "kubevirt-operator", "kubevirt", "cdi-crds-access", =~"^cdi-crds-", "cdi-namespace", "cdi-operator", "cdi"] @exact()},
 				{type: "garbage-collect", name: "kubevirt-gc-order", properties: order: "dependency"},
 				{type: "garbage-collect", name: "kubevirt-crds-clean-up", properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]},
 				{type: "garbage-collect", name: "cdi-crds-clean-up"},
@@ -134,11 +136,10 @@ _cdiCR: {
 	}
 }
 
-"the operators are upstream's objects, all but the CRD, with the privileged namespace kept": test.#AddonRender & {
+"the operators are upstream's objects, all but the CRD and the namespace, which come first": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: "kubevirt-operator": properties: objects: [
-			{kind: "Namespace", metadata: {name: "kubevirt", labels: "pod-security.kubernetes.io/enforce": "privileged"}},
 			{kind: "PriorityClass", metadata: name: "kubevirt-cluster-critical"},
 			{kind: "ClusterRole", metadata: name: "kubevirt.io:operator"},
 			{kind: "ServiceAccount", metadata: name: "kubevirt-operator"},
@@ -161,7 +162,6 @@ _cdiCR: {
 			}},
 		] @exact()
 		components: "cdi-operator": properties: objects: [
-			{kind: "Namespace", metadata: name: "cdi"},
 			{kind: "ClusterRole", metadata: name: "cdi-operator-cluster"},
 			{kind: "ClusterRoleBinding"},
 			{kind: "ServiceAccount"},
@@ -220,6 +220,7 @@ _cdiCR: {
 		components: "cdi-operator"?:    _|_
 		components: "cdi"?:             _|_
 		components: "cdi-crds-access"?: _|_
+		components: "cdi-namespace"?:   _|_
 		components: "kubevirt":         _
 		application: spec: policies: [{name: "cdi-crds-clean-up"}] @contains() @not()
 	}
@@ -409,4 +410,10 @@ _affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSel
 		components: "cdi-operator": properties: objects: [{kind: "Deployment", spec: template: spec: containers: [{image: "quay.io/kubevirt/cdi-operator:v1.67.0"}]}] @contains()
 		application: spec: workflow: steps: [{name: "guard"}, {name: "guard-clean-up"}, {name: "deploy"}, {name: "verify"}, {name: "verify-clean-up"}, {name: "crate-kubevirt"}] @exact()
 	}
+}
+
+"refuses a manifests mirror that isn't a URL": test.#AddonRender & {
+	addon: ".."
+	parameter: manifestsURL: kubevirt: "mirror.example.com/kubevirt"
+	expect: error: _
 }
