@@ -73,23 +73,25 @@ _from030: {
 	parameter: {namespace: "o11y-system", image: "quay.io/prometheus/node-exporter", imagePullPolicy: "IfNotPresent", cpu: 0.1, memory: "250Mi"}
 }
 
-"an upgrade from 0.3.0 clears 0.3.0's exporter around the chart, without being asked": _from030 & test.#AddonRender & {
+"an upgrade from 0.3.0 checks the port, then clears 0.3.0's exporter around the chart, without being asked": _from030 & test.#AddonRender & {
 	expect: {
 		components: "node-exporter": type: "helmchart"
 		application: spec: workflow: steps: [
+			{name: "guard", properties: policies: ["deploy-node-exporter", "node-exporter-guard"]},
+			{name: "guard-clean-up", properties: check: "remove"},
 			{name: "migrate-record", type: "node-exporter-install-check", properties: check: "record"},
 			{name: "migrate-pre", properties: policies: ["deploy-node-exporter", "node-exporter-migrate-pre"]},
 			{name: "deploy", properties: policies: ["deploy-node-exporter", "node-exporter-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-node-exporter", "node-exporter-migrate-post"]},
 		] @exact()
-		application: spec: components: [{name: =~"^node-exporter-migrate-pre-", properties: cmd: [=~#""enabled":true"#] @contains()}] @contains()
-		application: spec: components: [{name: =~"^node-exporter-migrate-pre-", properties: cmd: [=~#""clear-0x":true"#] @contains()}] @contains()
+		application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""enabled":true"#] @contains()}] @contains()
+		application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""clear-0x":true"#] @contains()}] @contains()
 	}
 }
 
 "clearing 0.3.0's exporter can be switched off": _from030 & test.#AddonRender & {
 	parameter: migration: "clear-0x": false
-	expect: application: spec: components: [{name: =~"^node-exporter-migrate-pre-", properties: cmd: [=~#""clear-0x":false"#] @contains()}] @contains()
+	expect: application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""clear-0x":false"#] @contains()}] @contains()
 }
 
 "0.3.0's namespace is orphaned, never deleted, whichever version runs": _from030 & test.#AddonRender & {
@@ -105,9 +107,9 @@ _from030: {
 	previousVersion: "1.0.0"
 	previousParameters: version: "6.0.0"
 	expect: {
-		components: "node-exporter-migrations"?: _|_
+		components: "node-exporter-migrate-access"?: _|_
 		components: "node-exporter": properties: chart: version: "6.0.1"
-		application: spec: workflow: steps: [{name: "port-check"}, {name: "deploy"}] @exact()
+		application: spec: workflow: steps: [{name: "guard"}, {name: "guard-clean-up"}, {name: "deploy"}] @exact()
 	}
 }
 

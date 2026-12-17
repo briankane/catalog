@@ -22,8 +22,8 @@ vela addon enable node-exporter monitoring=true
 vela addon enable node-exporter --clusters=spoke-eu
 ```
 
-No component or trait types of its own. Its two workflow steps check the install before it starts: that nothing else
-manages the release, and that port 9100 is free. Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. It runs in
+No component or trait types of its own. It checks the install before it starts: a workflow step that nothing else
+manages the release, and a short-lived Job on each cluster, removed once it passes, that port 9100 is free. Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. It runs in
 `o11y-system` under 0.3.0's names, so `node-exporter.o11y-system:9100` still answers, and `vela addon upgrade
 node-exporter` takes 0.3.0 to 1.0.0 in place. The chart has no CRDs. Disabling uninstalls the exporter everywhere and
 leaves the namespace.

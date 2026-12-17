@@ -20,7 +20,7 @@ each cluster. No figures are collected for the few seconds that takes. It first 
 
 | 0.3.0 | In 1.0.0 |
 | --- | --- |
-| The pod network | The node's own network, as upstream runs it, so the network figures are the node's interfaces. Port 9100 is now taken on every node: the [port check](/addons/catalog/node-exporter/guide#with-the-prometheus-addon) doesn't run on this upgrade, nor on a parameter change before the next one, so turn off any other node exporter on the host network first, such as the prometheus addon's `nodeExporter` |
+| The pod network | The node's own network, as upstream runs it, so the network figures are the node's interfaces. Port 9100 is now taken on every node, so the upgrade [checks it is free](/addons/catalog/node-exporter#with-the-prometheus-addon) first, as an install does |
 | `quay.io/prometheus/node-exporter` with no tag, so `latest` | The chart's pinned node_exporter, 1.13.1, distroless. A mirror in `image` keeps its registry and repository; its tag is ignored. Set `imageRegistry` from now on |
 | `cpu` (0.1) and `memory` (250Mi) as request and limit | Requests of 10m and 32Mi and a 64Mi limit, unless the upgrade carries 0.3.0's `cpu` and `memory`, which still set both. Set `resources` instead; giving both is refused |
 | No tolerations | Every taint, so control-plane nodes are measured too |

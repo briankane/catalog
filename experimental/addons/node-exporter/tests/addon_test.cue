@@ -2,15 +2,17 @@ import "vela/test"
 
 _repo: "https://prometheus-community.github.io/helm-charts"
 
-// The check that the host port is free, ahead of the deploy, on every cluster the topology places node-exporter.
-_portCheck: {
-	_port: *9100 | int
-	out: {
-		name: "port-check"
-		type: "node-exporter-port-check"
-		properties: {policies: ["deploy-node-exporter"], namespace: "o11y-system", port: _port} @exact()
-	}
-}
+// The guard that the host port is free, then its clean-up, ahead of the deploy, on every cluster the topology places
+// node-exporter.
+_guard: [{
+	name: "guard"
+	type: "deploy"
+	properties: policies: ["deploy-node-exporter", "node-exporter-guard"] @exact()
+}, {
+	name: "guard-clean-up"
+	type: "node-exporter-install-check"
+	properties: {check: "remove", policies: ["deploy-node-exporter"]}
+}]
 _deploy: {
 	name: "deploy"
 	type: "deploy"
@@ -51,18 +53,15 @@ _deploy: {
 		}
 		// No ServiceMonitor, so no CRDs needed anywhere.
 		components: "node-exporter-crds"?: _|_
-		components: "node-exporter-migrations"?: _|_
 		application: spec: {
 			policies: [
+				{type: "override", name: "node-exporter-guard", properties: selector: ["node-exporter-guard-access", "node-exporter-migrations", =~"^guard-[0-9a-f]{10}$"]},
+				{type: "apply-once", name: "node-exporter-guard-once"},
 				{type: "topology", name: "deploy-node-exporter", properties: {clusterLabelSelector: {}} @exact()},
 				{type: "override", name: "node-exporter-components", properties: selector: ["node-exporter"]},
 				{type: "garbage-collect", name: "node-exporter-keep-0x", properties: rules: [{selector: componentNames: ["addon-node-exporter-ns"], propagation: "orphan"}]},
 			] @exact()
-			workflow: steps: [
-				{name: "install-owners"},
-				(_portCheck & {}).out,
-				_deploy,
-			] @exact()
+			workflow: steps: [{name: "install-owners"}, _guard[0], _guard[1], _deploy] @exact()
 		}
 	}
 }
@@ -98,7 +97,8 @@ _deploy: {
 		}
 		application: spec: workflow: steps: [
 			{name: "install-owners"},
-			(_portCheck & {}).out,
+			_guard[0],
+			_guard[1],
 			_deploy,
 			{name: "install-ready", type: "node-exporter-install-check", properties: {check: "ready", installWith: "flux", policies: ["deploy-node-exporter"]}},
 		] @exact()
@@ -158,7 +158,7 @@ _deploy: {
 	parameter: namespace: "monitoring"
 	expect: {
 		components: "node-exporter": properties: release: namespace: "monitoring"
-		application: spec: workflow: steps: [{name: "port-check", properties: namespace: "monitoring"}] @contains()
+		application: spec: components: [{name: =~"^guard-", properties: cmd: [=~#""namespace":"monitoring""#] @contains()}] @contains()
 	}
 }
 
@@ -188,7 +188,7 @@ _deploy: {
 			targetPort: 9101
 			annotations: {"prometheus.io/port": "9101", "prometheus.io/path": "/metrics"} @exact()
 		}
-		application: spec: workflow: steps: [{name: "install-owners"}, (_portCheck & {_port: 9101}).out, _deploy] @exact()
+		application: spec: components: [{name: =~"^guard-", properties: cmd: [=~#""port":9101"#] @contains()}] @contains()
 	}
 }
 
@@ -203,6 +203,8 @@ _deploy: {
 	parameter: hostNetwork: false
 	expect: {
 		components: "node-exporter": properties: values: hostNetwork: false
+		components: "node-exporter-guard-access"?: _|_
+		components: "node-exporter-migrations"?: _|_
 		application: spec: workflow: steps: [{name: "install-owners"}, _deploy] @exact()
 	}
 }
