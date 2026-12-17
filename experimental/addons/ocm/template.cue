@@ -17,7 +17,8 @@ _hubValues: {
 	images: registry: *_registry | _
 	createBootstrapToken: *false | _
 	createBootstrapSA:    *false | _
-	clusterManager: placementConfiguration: *{} | _
+	// Helm merges maps, so the chart's PlacementDebugServer gate is switched off by name rather than left out.
+	clusterManager: placementConfiguration: featureGates: *[{feature: "PlacementDebugServer", mode: "Disable"}] | _
 }
 
 _msaValues: {
@@ -129,6 +130,10 @@ _install: {
 	topologies: ["ocm-hub"]
 	deploySteps: [
 		{name: "hub-check", type: "ocm-hub-check", properties: {hubInstall: parameter.hubInstall, namespace: parameter.namespace}},
+		// An installed hub goes first, alone: the charts' ClusterManagementAddOns convert through its webhook, so they
+		// render and apply only once it has rolled out.
+		if parameter.hubInstall {name: "hub", type: "deploy", properties: policies: ["ocm-hub-components", "ocm-hub"]},
+		if parameter.hubInstall {name: "hub-ready", type: "ocm-hub-ready"},
 		{name: "deploy", type: "deploy", properties: policies: ["ocm-components", "ocm-hub"]},
 	]
 }
@@ -232,6 +237,11 @@ output: {
 			for p in _install.policies {p},
 			{type: "topology", name: "ocm-hub", properties: clusters: ["local"]},
 			{type: "override", name: "ocm-components", properties: selector: [for c in output.spec.components {c.name}]},
+			if parameter.hubInstall {
+				type: "override"
+				name: "ocm-hub-components"
+				properties: selector: [for c in _install.components if strings.HasPrefix(c.name, "ocm-crds-") || c.name == "cluster-manager" {c.name}]
+			},
 			for p in [{type: "take-over", name: "ocm-namespace-take-over"}, {type: "shared-resource", name: "ocm-namespace-shared"}] if parameter.chartInstall {
 				p
 				properties: rules: [{selector: componentNames: ["ocm-namespace"]}]
