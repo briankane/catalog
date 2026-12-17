@@ -1,0 +1,3 @@
+kind: guard
+description: Refuses while an object under the chart's names in node-exporter's namespace (the DaemonSet or Service node-exporter) is neither the 0.3.0 addon's nor this addon's chart's, naming each, since clearing it would delete someone else's
+from: {major: 0}

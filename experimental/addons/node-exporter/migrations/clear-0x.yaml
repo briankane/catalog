@@ -1,0 +1,3 @@
+kind: migration
+description: Deletes 0.3.0's node exporter (its DaemonSet and Service node-exporter), whose names the chart takes, so the chart installs in its place under the same names. No series are collected for the seconds until the chart's exporter starts
+from: {major: 0}
