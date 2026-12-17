@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install KubeVirt or CDI where an operator this addon didn't install already runs them, as two would fight over the same objects. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

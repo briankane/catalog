@@ -1,0 +1,13 @@
+name: kubevirt
+version: 1.0.0
+description: KubeVirt runs virtual machines on Kubernetes beside your containers, with CDI to import and keep their disks.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubevirt/icon/color/kubevirt-icon-color.svg
+url: https://kubevirt.io/
+
+tags:
+  - Graduated
+  - Application Definition & Image Build
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
