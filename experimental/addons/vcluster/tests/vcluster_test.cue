@@ -3,28 +3,18 @@ import (
 	"vela/test"
 )
 
-// Installing the chart reaches a cluster, so vela/helm is mocked, and so are the reads of the namespace and of the
-// running virtual cluster.
+// Installing the chart reaches a cluster, so vela/helm is mocked.
 _vc: {
 	definition: "vcluster/v1alpha1/vcluster"
-	context: {name: "pr-123", appName: "shop-pr-123", namespace: *"previews" | string, appNamespace: "previews"}
-	_ns:     *"vcluster-pr-123" | string
-	_nsLive: *true | bool
-	// The StatefulSets the read of the running virtual cluster finds.
-	_live: *[] | [...]
+	context: {name: "pr-123", appName: "shop-pr-123", namespace: *"vela-system" | string, appNamespace: *"vela-system" | string}
+	_ns: *"vcluster-pr-123" | string
 	_resources: *[
 		{apiVersion: "apps/v1", kind: "StatefulSet", metadata: {name: "pr-123", namespace: _ns}},
 		{apiVersion: "v1", kind: "Service", metadata: {name: "pr-123", namespace: _ns}},
 		{apiVersion: "v1", kind: "Secret", metadata: {name: "vc-config-pr-123", namespace: _ns}},
 		{apiVersion: "rbac.authorization.k8s.io/v1", kind: "ClusterRole", metadata: name: "vc-pr-123-v-vcluster-pr-123"},
 	] | [...]
-	mocks: {
-		"vela/helm": "#Render": $returns: resources: _resources
-		"vela/kube": "#List": [
-			{$params: resource: kind: "Namespace", $returns: items: [if _nsLive {{metadata: name: _ns}}]},
-			{$params: resource: kind: "StatefulSet", $returns: items: _live},
-		]
-	}
+	mocks: "vela/helm": "#Render": $returns: resources: _resources
 }
 
 // The same virtual cluster, rendered for the spoke eu-1.
@@ -35,24 +25,19 @@ _spoke: _vc & {
 
 _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 
-"installs vCluster 0.38.1 from charts.loft.sh as the component, in a namespace of its own": test.#ComponentRender & _vc & {
+"installs vCluster 0.38.1 from charts.loft.sh as the component, making its namespace": test.#ComponentRender & _vc & {
 	expect: calls: "vela/helm": "#Render": [{$params: {
 		chart: {source: "vcluster", repoURL: "https://charts.loft.sh", version: "0.38.1"}
 		release: {name: "pr-123", namespace: "vcluster-pr-123"}
-		options: {createNamespace: false, cache: key: "shop-pr-123-pr-123"}
-		context: {appName: "shop-pr-123", appNamespace: "previews", name: "pr-123", cluster: "local"}
+		options: {createNamespace: true, cache: key: "shop-pr-123-pr-123"}
+		context: {appName: "shop-pr-123", appNamespace: "vela-system", name: "pr-123", cluster: "local"}
 	}}]
 }
 
-"owns the namespace, and renders the chart's objects keyed by kind and name": test.#ComponentRender & _vc & {
+"the control plane is the workload; the chart's other objects are keyed by kind and name": test.#ComponentRender & _vc & {
 	expect: {
-		output: {
-			apiVersion: "v1"
-			kind:       "Namespace"
-			metadata: name: "vcluster-pr-123"
-		}
+		output: {kind: "StatefulSet", metadata: name: "pr-123"}
 		outputs: {
-			"statefulset-pr-123":                 {kind: "StatefulSet", metadata: name: "pr-123"}
 			"service-pr-123":                     {kind: "Service"}
 			"secret-vc-config-pr-123":            {kind: "Secret"}
 			"clusterrole-vc-pr-123-v-vcluster-pr-123": {kind: "ClusterRole"}
@@ -171,7 +156,6 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 	_ns: "team-a-vc"
 	parameter: namespace: "team-a-vc"
 	expect: {
-		output: metadata: name: "team-a-vc"
 		calls: "vela/helm": "#Render": [{$params: {
 			release: namespace: "team-a-vc"
 			values: exportKubeConfig: additionalSecrets: [{server: "https://pr-123.team-a-vc.svc:443"}]
@@ -179,31 +163,9 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 	}
 }
 
-// Helm would make the namespace itself, which KubeVela then refuses to take over, so the first pass makes the
-// namespace and the next installs into it.
-"waits for its own namespace before installing": test.#ComponentRender & _vc & {
-	_nsLive: false
-	expect: {
-		output: kind: "Namespace"
-		outputs: {
-			"statefulset-pr-123"?: _|_
-			"cluster-secret":      _
-		}
-		calls: "vela/helm"?: _|_
-	}
-}
-
-"an existing namespace is used, not owned": test.#ComponentRender & _vc & {
-	_nsLive: false
+"an existing namespace is used as it is": test.#ComponentRender & _vc & {
 	parameter: createNamespace: false
-	expect: {
-		output: {kind: "StatefulSet", metadata: name: "pr-123"}
-		outputs: {
-			"namespace"?:          _|_
-			"statefulset-pr-123"?: _|_
-		}
-		calls: "vela/helm": "#Render": [{$params: options: createNamespace: false}]
-	}
+	expect: calls: "vela/helm": "#Render": [{$params: options: createNamespace: false}]
 }
 
 "persistence off runs the control plane as a Deployment on emptyDir": test.#ComponentRender & _vc & {
@@ -371,21 +333,6 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 	expect: error: _
 }
 
-"refuses going back to an older Kubernetes version than the virtual cluster runs": test.#ComponentRender & _vc & {
-	parameter: kubernetesVersion: "v1.35.12"
-	_live: [{spec: template: spec: initContainers: [
-		{name: "vcluster", image: "ghcr.io/loft-sh/vcluster-pro:0.38.1"},
-		{name: "kubernetes", image: "ghcr.io/loft-sh/kubernetes:v1.36.8"},
-	]}]
-	expect: error: =~"kubernetesVersion v1.35.12 is older than v1.36.8, which the virtual cluster runs"
-}
-
-"allows the same or a newer Kubernetes version than the virtual cluster runs": test.#ComponentRender & _vc & {
-	parameter: kubernetesVersion: "v1.36.9"
-	_live: [{spec: template: spec: initContainers: [{name: "kubernetes", image: "ghcr.io/loft-sh/kubernetes:v1.36.8-full"}]}]
-	expect: calls: "vela/helm": "#Render": [{$params: values: controlPlane: distro: k8s: version: "v1.36.9"}]
-}
-
 "refuses exportKubeConfig in values, which registration owns": test.#ComponentRender & _vc & {
 	parameter: values: exportKubeConfig: additionalSecrets: [{name: "x", namespace: "vela-system"}]
 	expect: error: =~"values.exportKubeConfig is the addon's"
@@ -539,9 +486,7 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 
 // --- status ---
 
-_ready: {
-	"statefulset-pr-123": {spec: replicas: 1, metadata: generation: 2, status: {replicas: 1, readyReplicas: 1, updatedReplicas: 1, observedGeneration: 2}}
-}
+_ready: {spec: replicas: 1, metadata: generation: 2, status: {replicas: 1, readyReplicas: 1, updatedReplicas: 1, observedGeneration: 2}}
 _registered: "cluster-secret": metadata: {
 	labels: "cluster.core.oam.dev/cluster-credential-type": "ServiceAccountToken"
 	annotations: "vcluster.oam.dev/registered-at": "2026-12-17T10:00:00Z"
@@ -549,12 +494,12 @@ _registered: "cluster-secret": metadata: {
 _token: "eyJhbGciOiJSUzI1NiJ9.fake-token-for-the-test"
 
 "starting while the control plane isn't ready": test.#ComponentStatus & _vc & {
-	observed: outputs: "statefulset-pr-123": status: {replicas: 1, readyReplicas: 0}
+	observed: output: status: {replicas: 1, readyReplicas: 0}
 	expect: {healthy: false, message: "Starting"}
 }
 
 "ready, waiting for registration, and says where to look": test.#ComponentStatus & _vc & {
-	observed: outputs: _ready
+	observed: output: _ready
 	expect: {
 		healthy: false
 		message: "Waiting for registration (kubectl logs -n vcluster-pr-123 -l app=vcluster,release=pr-123 -c kubevela-register)"
@@ -562,7 +507,7 @@ _token: "eyJhbGciOiJSUzI1NiJ9.fake-token-for-the-test"
 }
 
 "ready and registered": test.#ComponentStatus & _vc & {
-	observed: outputs: _ready & _registered
+	observed: {output: _ready, outputs: _registered}
 	expect: {
 		healthy: true
 		message: "Ready"
@@ -578,19 +523,19 @@ _token: "eyJhbGciOiJSUzI1NiJ9.fake-token-for-the-test"
 
 "ready, not registered when register is off": test.#ComponentStatus & _vc & {
 	parameter: register: false
-	observed: outputs: _ready
+	observed: output: _ready
 	expect: {healthy: true, message: "Ready, not registered", details: cluster?: _|_}
 }
 
 "a Deployment control plane is ready by its own counts": test.#ComponentStatus & _vc & {
 	parameter: {register: false, persistence: enabled: false}
 	_resources: [{apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "pr-123", namespace: "vcluster-pr-123"}}]
-	observed: outputs: "deployment-pr-123": {spec: replicas: 1, metadata: generation: 1, status: {replicas: 1, readyReplicas: 1, updatedReplicas: 1, observedGeneration: 1}}
+	observed: output: {spec: replicas: 1, metadata: generation: 1, status: {replicas: 1, readyReplicas: 1, updatedReplicas: 1, observedGeneration: 1}}
 	expect: {healthy: true, message: "Ready, not registered"}
 }
 
 "never shows a credential from the cluster Secret": test.#ComponentStatus & _vc & {
-	observed: outputs: _ready & _registered & {"cluster-secret": data: {token: base64.Encode(null, _token), "ca.crt": base64.Encode(null, "-----BEGIN CERTIFICATE-----")}}
+	observed: {output: _ready, outputs: _registered & {"cluster-secret": data: {token: base64.Encode(null, _token), "ca.crt": base64.Encode(null, "-----BEGIN CERTIFICATE-----")}}}
 	expect: {
 		healthy: true
 		message: !~"fake-token|ZmFrZS10b2tlb|CERTIFICATE"
@@ -603,16 +548,15 @@ _token: "eyJhbGciOiJSUzI1NiJ9.fake-token-for-the-test"
 	}
 }
 
-"a spoke's discovered endpoint shows once the mover has written it": test.#ComponentStatus & _spoke & {
+// A spoke's status reads the component's objects from the spoke, where the hub's cluster Secret isn't.
+"a spoke's virtual cluster is healthy once ready, and points at the mover on the hub": test.#ComponentStatus & _spoke & {
 	parameter: expose: type: "LoadBalancer"
-	observed: outputs: _ready & _registered & {"cluster-secret": metadata: annotations: "vcluster.oam.dev/endpoint": "https://172.18.0.9"}
-	expect: {healthy: true, details: endpoint: "https://172.18.0.9"}
-}
-
-"a spoke's registration wait points at the mover on the hub": test.#ComponentStatus & _spoke & {
-	parameter: expose: type: "LoadBalancer"
-	observed: outputs: _ready
-	expect: {healthy: false, message: "Waiting for registration (kubectl logs -n vela-system deploy/vc-pr-123-register)"}
+	observed: output: _ready
+	expect: {
+		healthy: true
+		message: "Ready; the hub registers it once it answers at its exposed address (kubectl logs -n vela-system deploy/vc-pr-123-register)"
+		details: endpoint: "waiting for the exposed address"
+	}
 }
 
 "a spoke's virtual cluster behind an Ingress is registered at the Ingress's host": test.#ComponentRender & _spoke & {
@@ -631,4 +575,26 @@ _token: "eyJhbGciOiJSUzI1NiJ9.fake-token-for-the-test"
 "a spoke's NodePort that Kubernetes picks is read by the mover": test.#ComponentRender & _spoke & {
 	parameter: expose: {type: "NodePort", host: "172.18.0.5"}
 	expect: outputs: "cluster-secret": data?: _|_
+}
+
+// KubeVela 1.12 refuses a read of the cluster from a component template.
+"calls nothing but the install": test.#ComponentRender & _vc & {
+	parameter: kubernetesVersion: "v1.35.12"
+	expect: calls: {"vela/helm": "#Render": [_], "vela/kube"?: _|_}
+}
+
+"namespaces are made inside the virtual cluster as it starts": test.#ComponentRender & _vc & {
+	parameter: namespaces: ["shop", "payments"]
+	expect: calls: "vela/helm": "#Render": [{$params: values: experimental: deploy: vcluster: manifests: "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: shop\n---\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: payments\n"}]
+}
+
+"refuses registering from an Application outside vela-system, which can't write the cluster Secret": test.#ComponentRender & _vc & {
+	context: {namespace: "previews", appNamespace: "previews"}
+	expect: error: =~"only an Application in vela-system may write"
+}
+
+"outside vela-system an unregistered virtual cluster is fine": test.#ComponentRender & _vc & {
+	context: {namespace: "previews", appNamespace: "previews"}
+	parameter: register: false
+	expect: calls: "vela/helm": "#Render": [{$params: context: appNamespace: "previews"}]
 }
