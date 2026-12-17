@@ -249,6 +249,8 @@ _install: {
 			{name: "CRD_PLURALS", value: strings.Join(_crdPlurals, " ")},
 		]
 	}
+	// The chart installs twice: the operator, then the agents' FluentBit and their config. Disabling deletes the agents
+	// first, while the operator still runs to remove the FluentBit's finalizer, then the operator.
 	charts: [{
 		name: "fluent-operator"
 		health: [{resource: {kind: "Deployment", name: "fluent-operator"}, condition: type: "Available"}]
@@ -263,8 +265,20 @@ _install: {
 				if parameter.imagePullSecrets != _|_ {imagePullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 				if parameter.monitoring {serviceMonitor: enable: *true | _}
 			}
-			fluentd: enable: *false | _
+			fluentd: enable:   *false | _
+			fluentbit: enable: false
+		}
+	}, {
+		name:   "fluent-bit"
+		source: "fluent-operator"
+		after: ["fluent-operator"]
+		values: {
+			containerRuntime: *"containerd" | _
+			Kubernetes:       *true | _
+			operator: enable: false
+			fluentd: enable:  *false | _
 			fluentbit: {
+				enable:   true
 				logLevel: *parameter.logLevel | _
 				// The agents' own logs are never collected, so what they log about sending can't loop back.
 				annotations: "fluentbit.io/exclude": *"true" | _
@@ -344,12 +358,30 @@ _install: {
 	}
 }
 
+// Flux and Argo CD get the agents' release as a component of its own, after the operator's, so disabling deletes it
+// first on every installer.
+_split:  parameter.chartInstall && parameter.installWith != "vela"
+_agents: "fluent-bit"
+_installComponents: [
+	for c in _install.components if !_split || c.name != _install.name {c},
+	if _split for c in _install.components if c.name == _install.name {
+		{for k, v in c if k != "properties" {(k): v}}
+		properties: objects: [for o in c.properties.objects if o.metadata.name != _agents {o}]
+	},
+	if _split for c in _install.components if c.name == _install.name {
+		name: _agents
+		type: "k8s-objects"
+		dependsOn: [c.name]
+		properties: objects: [for o in c.properties.objects if o.metadata.name == _agents {o}]
+	},
+]
+
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
 		components: [
-			for c in _install.components {c},
+			for c in _installComponents {c},
 			if parameter.chartInstall {_platform},
 			if parameter.chartInstall if len(_credentialed) > 0 {_withCredentials},
 			{
@@ -360,6 +392,11 @@ output: {
 		]
 		policies: [
 			for p in _install.policies {p},
+			if _split {
+				name: "fluent-bit-agents-first"
+				type: "garbage-collect"
+				properties: order: "dependency"
+			},
 			if parameter.chartInstall {_install._ownComponents},
 			if parameter.chartInstall if len(_credentialed) > 0 {
 				name: "fluent-bit-components-first"

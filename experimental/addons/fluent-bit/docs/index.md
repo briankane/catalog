@@ -60,8 +60,19 @@ Each log carries its pod's namespace, name, container and labels, KubeVela's `ap
 
 `resources`, `nodeSelector`, `tolerations`, `affinity` and `priorityClassName` set the agents' pods, `operatorResources`
 the operator's, and `imageRegistry` and `imagePullSecrets` pull both images from a mirror. Anything else the chart
-takes goes in `values`, keyed by chart (`values: {fluent-operator: {...}}`), which wins over a parameter setting the
-same key.
+takes goes in `values`, keyed by release, which wins over a parameter setting the same key. The chart installs twice:
+`fluent-operator` is the operator alone, and `fluent-bit` the agents and their inputs and filters, so the agents' keys
+go under `fluent-bit`:
+
+```yaml
+values:
+  fluent-operator:
+    operator: {logLevel: debug}
+  fluent-bit:
+    fluentbit: {hostNetwork: true}
+```
+
+The agents are installed after the operator and removed before it, so the operator is there to finish them.
 
 ### Chart version
 
@@ -71,8 +82,8 @@ upgrades a chart's CRDs. Where clusters can't reach GitHub, `crdsURL` points the
 
 ### Installing with Flux or Argo CD
 
-`installWith=flux` installs the chart as a Flux HelmRelease, and `installWith=argo` as an Argo CD Application, either
-of which needs its addon enabled first. The CRDs come from the same Job either way.
+`installWith=flux` installs the two releases as Flux HelmReleases, and `installWith=argo` as Argo CD Applications,
+either of which needs its addon enabled first. The CRDs come from the same Job either way.
 
 ### Beside the vector and alloy addons
 
@@ -299,8 +310,6 @@ holds up neither the platform's outputs nor another team's.
 - The `fluent-bit-credentials` step reads the credentials Secret on the hub only.
 - The operator reports nothing on a team's objects. A sink with a missing Secret is skipped, and named in the
   operator's log.
-- Disabling the addon leaves the agents running until the `FluentBit`'s finalizer is released by hand
-  ([Uninstall](#uninstall)).
 - Adding a namespace to an output's `namespaces` follows the container log's file name, so it covers pods'
   logs, not the nodes'.
 
@@ -310,13 +319,12 @@ holds up neither the platform's outputs nor another team's.
 vela addon disable fluent-bit
 ```
 
-Delete the Applications using the `pipeline` component and the `logs` trait first. Disabling removes the operator
-and the platform's outputs and filters, but the chart deletes its `FluentBit` and the operator together, so the
-`FluentBit` keeps a finalizer nothing is left to remove, and the agents keep running. Release it, and the agents and
-the addon's Application go:
+Delete the Applications using the `pipeline` component and the `logs` trait first. Disabling removes the agents,
+then the operator, the platform's outputs and filters, and the admission policy. The Fluent Bit CRDs stay.
+
+The operator removes a finalizer from the agents' `FluentBit` as it goes. Should the operator be gone first, as when
+its release is uninstalled by hand, the `FluentBit` and the agents stay until the finalizer is released:
 
 ```shell
 kubectl -n fluent patch fluentbit fluent-bit --type merge -p '{"metadata":{"finalizers":null}}'
 ```
-
-The Fluent Bit CRDs stay.
