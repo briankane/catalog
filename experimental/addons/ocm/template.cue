@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+_with: parameter.installWith
+
 _registry: [if parameter.imageRegistry != _|_ {strings.TrimSuffix(parameter.imageRegistry, "/")}, "quay.io/open-cluster-management"][0]
 
 // _hubValues install a hub with what OCM's own clusteradm init installs, less the placement debug server.
@@ -69,6 +71,7 @@ _problems: [
 	if !(_atLeast & {_v: parameter.hubVersion, _min: [1, 4, 0]}).out {"hubVersion \(parameter.hubVersion) is older than 1.4.0, the first OCM this addon supports"},
 	if !(_atLeast & {_v: parameter.managedServiceAccountVersion, _min: [0, 12, 0]}).out {"managedServiceAccountVersion \(parameter.managedServiceAccountVersion) is older than 0.12.0, the first with the v1beta1 API the bridge uses"},
 	for i, n in _tenantNames if list.Contains(list.Slice(_tenantNames, 0, i), n) {"bridge.tenants: \(n) is listed twice"},
+	if list.Contains(_tenantNames, "kubevela") {"bridge.tenants: kubevela is the name KubeVela's own identity takes on the clusters: name the tenant something else"},
 	for t in parameter.bridge.tenants for ns in t.namespaces if ns =~ _protected {
 		"bridge.tenants: \(t.name) can't be given \(ns), a namespace a cluster keeps for itself or OCM"
 	},
@@ -129,12 +132,21 @@ _install: {
 	]
 }
 
+// The namespace the bridge's Placement and the proxy locks go in, ahead of the charts. It may be there already, made by
+// another install of OCM's addons, so it is taken over or shared, and never deleted with the addon.
+_namespace: {
+	name: "ocm-namespace"
+	type: "k8s-objects"
+	properties: objects: [{apiVersion: "v1", kind: "Namespace", metadata: name: parameter.namespace}]
+}
+
 // The bridge's Placement chooses the clusters KubeVela registers; cluster-proxy's agents go to the same ones.
 _placement: {
 	name: "ocm-bridge-placement"
 	type: "k8s-objects"
-	if parameter.hubInstall {dependsOn: ["cluster-manager"]}
+	dependsOn: ["ocm-namespace", if parameter.hubInstall {"cluster-manager"}]
 	properties: objects: [
+		for o in _decisionReader {o},
 		for s in parameter.placement.clusterSets {
 			apiVersion: "cluster.open-cluster-management.io/v1beta2"
 			kind:       "ManagedClusterSetBinding"
@@ -160,6 +172,7 @@ _placement: {
 _proxyLocks: {
 	name: "ocm-proxy-locks"
 	type: "k8s-objects"
+	dependsOn: ["ocm-namespace"]
 	properties: objects: [{
 		apiVersion: "networking.k8s.io/v1"
 		kind:       "NetworkPolicy"
@@ -207,7 +220,7 @@ _bridge: {
 	properties: objects: _bridgeObjects
 }
 
-_own: [if parameter.chartInstall for c in [_placement, _proxyLocks, _bridge] {c}]
+_own: [if parameter.chartInstall for c in [_namespace, _placement, _proxyLocks, _bridge] {c}]
 
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
@@ -218,6 +231,22 @@ output: {
 			for p in _install.policies {p},
 			{type: "topology", name: "ocm-hub", properties: clusters: ["local"]},
 			{type: "override", name: "ocm-components", properties: selector: [for c in output.spec.components {c.name}]},
+			for p in [{type: "take-over", name: "ocm-namespace-take-over"}, {type: "shared-resource", name: "ocm-namespace-shared"}] if parameter.chartInstall {
+				p
+				properties: rules: [{selector: componentNames: ["ocm-namespace"]}]
+			},
+			// cluster-proxy's controller makes a ServiceAccount for the proxy server under the name of the chart's own, in
+			// the same namespace, and rewrites it without KubeVela's labels: KubeVela takes it back on each deploy.
+			if parameter.chartInstall && _with == "vela" {
+				type: "take-over"
+				name: "ocm-proxy-serviceaccount"
+				properties: rules: [{selector: {componentNames: ["cluster-proxy"], resourceTypes: ["ServiceAccount"], resourceNames: ["cluster-proxy"]}}]
+			},
+			if parameter.chartInstall {
+				type: "garbage-collect"
+				name: "ocm-namespace-keep"
+				properties: rules: [{selector: componentNames: ["ocm-namespace"], strategy: "never"}]
+			},
 		]
 	}
 }

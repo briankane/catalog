@@ -43,6 +43,10 @@ parameter: {
 		// +usage=Confirms KubeVela runs with authentication.enabled=true, which the bridge needs: without it every request reaches a cluster as KubeVela's own, and the tenants below map nothing
 		// +ui:label=KubeVela Runs With Authentication
 		kubevelaAuthentication: *false | bool
+		// +usage=KubeVela's controller ServiceAccount in vela-system, which reaches each cluster for discovery alone. Default: kubevela-vela-core, for the release named kubevela
+		// +ui:advanced
+		// +ui:label=KubeVela ServiceAccount
+		kubevelaServiceAccount: *"kubevela-vela-core" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		// +usage=This hub's name on the clusters. Every identity KubeVela acts as there is kubevela:hub:<name>:<tenant>, so two hubs sharing a cluster stay apart. Default: hub
 		// +ui:label=Hub Name
 		hubName: *"hub" | =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & =~"^.{1,40}$"

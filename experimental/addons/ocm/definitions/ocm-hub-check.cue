@@ -61,6 +61,6 @@ template: {
 
 	parameter: {
 		// +usage=The addon's hubInstall
-		hubInstall: bool
+		hubInstall: *false | bool
 	}
 }

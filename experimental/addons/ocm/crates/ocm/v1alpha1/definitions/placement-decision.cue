@@ -22,19 +22,16 @@ template: {
 	}
 
 	parameter: {
-		// +usage=The Placement: an ocm/v1alpha1/placement component's name, or any Placement's
+		// +usage=The Placement, in the Application's namespace: an ocm/v1alpha1/placement component's name, or any Placement's there
 		// +ui:label=Placement
 		placement: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
-		// +usage=Its namespace. Default: the Application's
-		// +ui:advanced
-		// +ui:label=Namespace
-		namespace?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 	}
 
 	_list: kube.#List & {$params: {
 		resource: {apiVersion: "cluster.open-cluster-management.io/v1beta1", kind: "PlacementDecision"}
 		filter: {
-			namespace: *parameter.namespace | context.namespace
+			// The Application's own namespace only: KubeVela reads it, not the Application's user.
+			namespace: context.namespace
 			matchingLabels: "cluster.open-cluster-management.io/placement": parameter.placement
 		}
 	}}

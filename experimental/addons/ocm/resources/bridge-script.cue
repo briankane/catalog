@@ -19,7 +19,8 @@ _bridgeScript: #"""
 	MANAGER=ocm-bridge
 
 	cfg() { jq -r "$1" "$CONFIG"; }
-	log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+	# log writes to stderr: functions hand their results back on stdout.
+	log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >&2; }
 	# k runs kubectl, keeping its stderr for the log.
 	k() { kubectl "$@" 2>&1; }
 
@@ -118,7 +119,7 @@ _bridgeScript: #"""
 				spec: {
 					deleteOption: {propagationPolicy: "Orphan"},
 					workload: {manifests: [$m[].manifest]},
-					manifestConfigs: [$m[] | {resourceIdentifier: .id, updateStrategy: {type: "ServerSideApply", serverSideApply: {fieldManager: "kubevela-bridge", force: false}}}]
+					manifestConfigs: [$m[] | {resourceIdentifier: .id, updateStrategy: {type: "ServerSideApply", serverSideApply: {fieldManager: "work-agent-kubevela-bridge", force: false}}}]
 				}
 			}' | kubectl create -f - -o name 2>&1) && log "$c: pushing spoke RBAC: $(jq -r 'join(", ")' <<<"$missing")" || log "$c: can't push spoke RBAC: $out"
 		fi
@@ -126,15 +127,24 @@ _bridgeScript: #"""
 	}
 
 	register() {
-		local c=$1 uid=$2 url=$3 rec out msa secret token ca
+		local c=$1 uid=$2 url=$3 rec out msa
 		rec=$(record_get "$c")
 		# A cluster that left OCM and joined again is a new cluster: what the old one refused doesn't carry over.
 		if [ "$(jq -r '.uid // ""' <<<"$rec")" != "$uid" ]; then
 			rec=$(jq -cn --arg u "$uid" '{uid: $u, pushed: [], registered: false}')
 		fi
 
-		# The cluster Secret first: a name another credential already holds is refused here, before anything else.
-		if ! out=$(apply_secret "$(cluster_secret "$c")"); then
+		# The token OCM minted, once it has. The cluster Secret is applied whole on every pass, so it comes back if deleted
+		# and a write that changes nothing changes nothing; a name another credential holds is refused here, first.
+		local secret token="" ca="" ep="" hash
+		secret=$(kubectl get secret kubevela-bridge -n "$c" -o json 2>/dev/null) || secret=""
+		if [ -n "$secret" ]; then
+			token=$(jq -r '.data.token // ""' <<<"$secret")
+			ca=$(jq -r '.data["ca.crt"] // ""' <<<"$secret")
+		fi
+		[ "$(cfg .endpointType)" = "Const" ] && ep=$(b64 "$url")
+		[ -z "$token" ] && ca="" && ep=""
+		if ! out=$(apply_secret "$(cluster_secret "$c" "$token" "$ca" "$ep")"); then
 			if [ "$(jq -r '.clash // false' <<<"$rec")" != "true" ]; then
 				log "$c: not registered: vela-system/$c is a cluster Secret the bridge didn't make ($out)"
 			fi
@@ -160,20 +170,11 @@ _bridgeScript: #"""
 
 		rec=$(push_rbac "$c" "$rec")
 
-		secret=$(kubectl get secret kubevela-bridge -n "$c" -o json 2>/dev/null) || secret=""
-		if [ -n "$secret" ]; then
-			token=$(jq -r '.data.token // ""' <<<"$secret")
-			ca=$(jq -r '.data["ca.crt"] // ""' <<<"$secret")
-			local hash ep=""
-			[ "$(cfg .endpointType)" = "Const" ] && ep=$(b64 "$url")
-			hash=$(printf '%s%s%s%s' "$token" "$ca" "$ep" "$(cfg .proxyConfig)" | sha256sum | cut -c1-16)
-			if [ -n "$token" ] && [ "$hash" != "$(jq -r '.copied // ""' <<<"$rec")" ]; then
-				if out=$(apply_secret "$(cluster_secret "$c" "$token" "$ca" "$ep")"); then
-					rec=$(jq -c --arg h "$hash" '.copied = $h' <<<"$rec")
-					log "$c: token copied"
-				else
-					log "$c: can't copy the token: $out"
-				fi
+		if [ -n "$token" ]; then
+			hash=$(printf '%s%s' "$token" "$ca" | sha256sum | cut -c1-16)
+			if [ "$hash" != "$(jq -r '.copied // ""' <<<"$rec")" ]; then
+				rec=$(jq -c --arg h "$hash" '.copied = $h' <<<"$rec")
+				log "$c: token copied"
 			fi
 		fi
 		record_set "$c" "$rec"
