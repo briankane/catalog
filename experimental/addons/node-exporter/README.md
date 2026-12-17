@@ -12,14 +12,20 @@ no Prometheus of their own, such as spokes shipping to a hub with an agent.
 It's in the catalog's experimental registry, which the first line adds.
 
 ```shell
-vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
-vela addon enable node-exporter                            # every cluster, scraped through annotations
-vela addon enable node-exporter monitoring=true            # a ServiceMonitor instead; needs the operator's CRDs
-vela addon enable node-exporter --clusters=spoke-eu        # only where prometheus doesn't run
+vela addon registry add experimental --type helm \
+  --endpoint=https://kubevela.github.io/catalog/experimental/
+# Every cluster, scraped through annotations
+vela addon enable node-exporter
+# A ServiceMonitor instead; needs the operator's CRDs
+vela addon enable node-exporter monitoring=true
+# Only where prometheus doesn't run
+vela addon enable node-exporter --clusters=spoke-eu
 ```
 
-No definitions of its own. Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. It runs in `o11y-system` under
-0.3.0's names, so `node-exporter.o11y-system:9100` still answers, and `vela addon upgrade node-exporter` takes 0.3.0
-to 1.0.0 in place. The chart has no CRDs. Disabling uninstalls the exporter everywhere and leaves the namespace.
+No component or trait types of its own. Its two workflow steps check the install before it starts: that nothing else
+manages the release, and that port 9100 is free. Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. It runs in
+`o11y-system` under 0.3.0's names, so `node-exporter.o11y-system:9100` still answers, and `vela addon upgrade
+node-exporter` takes 0.3.0 to 1.0.0 in place. The chart has no CRDs. Disabling uninstalls the exporter everywhere and
+leaves the namespace.
 
 The guide is `docs/index.md`, published at https://kubevela.io/addons/catalog/node-exporter/guide.
