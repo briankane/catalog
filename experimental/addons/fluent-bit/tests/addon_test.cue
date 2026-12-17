@@ -23,7 +23,24 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 					Kubernetes:       true
 					operator: disableComponentControllers: "fluentd"
 					fluentd: enable:                       false
+					fluentbit: enable:                     false
+				} @exact()
+			}
+		}
+		"fluent-bit": {
+			type: "helmchart"
+			dependsOn: [=~"^fluent-operator-crds-[0-9a-f]{10}$", "fluent-operator"] @exact()
+			properties: {
+				chart: {source: "fluent-operator", repoURL: "https://fluent.github.io/helm-charts", version: "4.5.0"}
+				release: {name: "fluent-bit", namespace: "fluent"}
+				options: includeCRDs: false
+				values: {
+					containerRuntime: "containerd"
+					Kubernetes:       true
+					operator: enable: false
+					fluentd: enable:  false
 					fluentbit: {
+						enable:   true
 						logLevel: "info"
 						// The agents' own logs are never collected, so what they log about sending can't loop back.
 						annotations: "fluentbit.io/exclude": "true"
@@ -47,6 +64,15 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 		}
 		"fluent-operator-crds-access": type: "k8s-objects"
 	}
+}
+
+"disabling deletes the agents' FluentBit before the operator, which removes its finalizer": test.#AddonRender & {
+	addon: ".."
+	expect: components: "fluent-bit": dependsOn: ["fluent-operator"] @contains()
+	expect: application: spec: policies: [{
+		type: "garbage-collect"
+		properties: order: "dependency"
+	}] @contains()
 }
 
 "applies the CRDs of the operator release the chart version names, read from the chart index": test.#AddonRender & {
@@ -119,32 +145,64 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 	}
 }
 
-"installs through a Flux HelmRelease, without the chart's CRDs": test.#AddonRender & {
+"installs through Flux HelmReleases, without the chart's CRDs, the agents' release a component after the operator's": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
-	expect: components: "fluent-operator": {
-		type: "k8s-objects"
-		properties: objects: [{kind: "HelmRepository"}, {
-			kind: "HelmRelease"
-			spec: {
-				chart: spec: {chart: "fluent-operator", version: "4.5.0"}
-				install: crds: "Skip"
-				values: fluentd: enable: false
-			}
-		}]
+	expect: components: {
+		"fluent-operator": {
+			type: "k8s-objects"
+			properties: objects: [{kind: "HelmRepository"}, {
+				kind: "HelmRelease"
+				metadata: name: "fluent-operator"
+				spec: {
+					chart: spec: {chart: "fluent-operator", version: "4.5.0"}
+					install: crds: "Skip"
+					values: fluentbit: enable: false
+				}
+			}] @exact()
+		}
+		"fluent-bit": {
+			type: "k8s-objects"
+			dependsOn: ["fluent-operator"] @exact()
+			properties: objects: [{
+				kind: "HelmRelease"
+				metadata: name: "fluent-bit"
+				spec: {
+					releaseName: "fluent-bit"
+					chart: spec: {chart: "fluent-operator", version: "4.5.0"}
+					dependsOn: [{name: "fluent-operator", namespace: "vela-system"}]
+					install: crds: "Skip"
+					values: operator: enable: false
+				}
+			}] @exact()
+		}
 	}
+	expect: application: spec: policies: [{type: "garbage-collect", properties: order: "dependency"}] @contains()
 }
 
-"installs through an Argo CD Application, without the chart's CRDs": test.#AddonRender & {
+"installs through Argo CD Applications, without the chart's CRDs, the agents' release a component after the operator's": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
-	expect: components: "fluent-operator": {
-		type: "k8s-objects"
-		properties: objects: [{
-			kind: "Application"
-			spec: source: {chart: "fluent-operator", targetRevision: "4.5.0", helm: skipCrds: true}
-		}]
+	expect: components: {
+		"fluent-operator": {
+			type: "k8s-objects"
+			properties: objects: [{
+				kind: "Application"
+				metadata: name: "fluent-operator"
+				spec: source: {chart: "fluent-operator", targetRevision: "4.5.0", helm: skipCrds: true}
+			}] @exact()
+		}
+		"fluent-bit": {
+			type: "k8s-objects"
+			dependsOn: ["fluent-operator"] @exact()
+			properties: objects: [{
+				kind: "Application"
+				metadata: name: "fluent-bit"
+				spec: source: {chart: "fluent-operator", targetRevision: "4.5.0", helm: {releaseName: "fluent-bit", skipCrds: true}}
+			}] @exact()
+		}
 	}
+	expect: application: spec: policies: [{type: "garbage-collect", properties: order: "dependency"}] @contains()
 }
 
 "refuses a version range, since the CRDs Job applies one release's CRDs": test.#AddonRender & {
@@ -168,25 +226,25 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 "fluentBitImage picks the agents' Fluent Bit": test.#AddonRender & {
 	addon: ".."
 	parameter: fluentBitImage: "5.2.2"
-	expect: components: "fluent-operator": properties: values: fluentbit: image: tag: "5.2.2"
+	expect: components: "fluent-bit": properties: values: fluentbit: image: tag: "5.2.2"
 }
 
 "podMetadata: annotations kept on the records, labels off": test.#AddonRender & {
 	addon: ".."
 	parameter: podMetadata: {labels: false, annotations: true}
-	expect: components: "fluent-operator": properties: values: fluentbit: filter: kubernetes: {labels: false, annotations: true}
+	expect: components: "fluent-bit": properties: values: fluentbit: filter: kubernetes: {labels: false, annotations: true}
 }
 
 "podDirectives false: no pod picks a parser or opts out": test.#AddonRender & {
 	addon: ".."
 	parameter: podDirectives: false
-	expect: components: "fluent-operator": properties: values: fluentbit: filter: kubernetes: {k8sLoggingParser: false, k8sLoggingExclude: false}
+	expect: components: "fluent-bit": properties: values: fluentbit: filter: kubernetes: {k8sLoggingParser: false, k8sLoggingExclude: false}
 }
 
 "nodeLogs reads the journal": test.#AddonRender & {
 	addon: ".."
 	parameter: nodeLogs: true
-	expect: components: "fluent-operator": properties: values: fluentbit: {
+	expect: components: "fluent-bit": properties: values: fluentbit: {
 		input: systemd: enable:  true
 		filter: systemd: enable: true
 	}
@@ -195,7 +253,7 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 "memory buffering: no storage on the nodes": test.#AddonRender & {
 	addon: ".."
 	parameter: buffer: type: "memory"
-	expect: components: "fluent-operator": properties: values: fluentbit: {
+	expect: components: "fluent-bit": properties: values: fluentbit: {
 		input: tail: storageType: "memory"
 		service?: _|_
 	}
@@ -204,21 +262,21 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 "multiline joins stack traces": test.#AddonRender & {
 	addon: ".."
 	parameter: multiline: true
-	expect: components: "fluent-operator": properties: values: fluentbit: filter: multiline: enable: true
+	expect: components: "fluent-bit": properties: values: fluentbit: filter: multiline: enable: true
 }
 
 "logLevel reaches the agents, in the operator's words": test.#AddonRender & {
 	addon: ".."
 	parameter: logLevel: "warning"
-	expect: components: "fluent-operator": properties: values: fluentbit: logLevel: "warning"
+	expect: components: "fluent-bit": properties: values: fluentbit: logLevel: "warning"
 }
 
 "monitoring turns on both ServiceMonitors": test.#AddonRender & {
 	addon: ".."
 	parameter: monitoring: true
-	expect: components: "fluent-operator": properties: values: {
-		operator: serviceMonitor: enable:  true
-		fluentbit: serviceMonitor: enable: true
+	expect: components: {
+		"fluent-operator": properties: values: operator: serviceMonitor: enable: true
+		"fluent-bit": properties: values: fluentbit: serviceMonitor: enable:     true
 	}
 }
 
@@ -231,7 +289,7 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 		affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{matchExpressions: [{key: "kubernetes.io/os", operator: "In", values: ["linux"]}]}]
 		priorityClassName: "system-node-critical"
 	}
-	expect: components: "fluent-operator": properties: values: fluentbit: {
+	expect: components: "fluent-bit": properties: values: fluentbit: {
 		resources: {requests: {cpu: "50m", memory: "64Mi"}, limits: memory: "512Mi"}
 		nodeSelector: pool: "general"
 		tolerations: [{key: "dedicated", operator: "Equal", value: "logs", effect: "NoSchedule"}] @exact()
@@ -249,16 +307,16 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 "a registry mirror and pull secrets for both images": test.#AddonRender & {
 	addon: ".."
 	parameter: {imageRegistry: "registry.example.com", imagePullSecrets: ["mirror-pull"]}
-	expect: components: "fluent-operator": properties: values: {
-		operator: {image: registry: "registry.example.com", imagePullSecrets: [{name: "mirror-pull"}]}
-		fluentbit: {image: registry: "registry.example.com", imagePullSecrets: [{name: "mirror-pull"}]}
+	expect: components: {
+		"fluent-operator": properties: values: operator: {image: registry: "registry.example.com", imagePullSecrets: [{name: "mirror-pull"}]}
+		"fluent-bit": properties: values: fluentbit: {image: registry: "registry.example.com", imagePullSecrets: [{name: "mirror-pull"}]}
 	}
 }
 
 "teamPipelines false: the agents read no team's FluentBitConfig": test.#AddonRender & {
 	addon: ".."
 	parameter: teamPipelines: false
-	expect: components: "fluent-operator": properties: values: fluentbit: {
+	expect: components: "fluent-bit": properties: values: fluentbit: {
 		namespaceFluentBitCfgSelector: {
 			matchExpressions: [
 				{key: "fluent-bit.addons.oam.dev/pipeline", operator: "In", values: ["true"]},
@@ -272,15 +330,27 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 	addon: ".."
 	parameter: {
 		logLevel: "warning"
-		values: "fluent-operator": {
-			fluentbit: logLevel: "debug"
-			fluentd: enable:     true
+		values: {
+			"fluent-operator": fluentd: enable: true
+			"fluent-bit": fluentbit: logLevel:  "debug"
 		}
 	}
-	expect: components: "fluent-operator": properties: values: {
-		fluentbit: logLevel: "debug"
-		fluentd: enable:     true
+	expect: components: {
+		"fluent-operator": properties: values: fluentd: enable: true
+		"fluent-bit": properties: values: fluentbit: logLevel:  "debug"
 	}
+}
+
+"values can't put the agents in the operator's release": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "fluent-operator": fluentbit: enable: true
+	expect: error: =~"conflicting values (true and false|false and true)"
+}
+
+"values can't put the operator in the agents' release": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "fluent-bit": operator: enable: true
+	expect: error: =~"conflicting values (true and false|false and true)"
 }
 
 "the platform component: the drop filter, the logfmt parser, and nothing else with no outputs": test.#AddonRender & {
@@ -620,4 +690,10 @@ _ref: {
 	addon: ".."
 	parameter: logLevel: "warn"
 	expect: error: =~"logLevel"
+}
+
+"values can't turn the agents off": test.#AddonRender & {
+	addon: ".."
+	parameter: values: "fluent-bit": fluentbit: enable: false
+	expect: error: =~"conflicting values (true and false|false and true)"
 }
