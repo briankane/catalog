@@ -64,7 +64,7 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 		sidecarContainers: [{
 			name:  "kubevela-register"
 			image: =~"^alpine/k8s:[0-9.]+@sha256:[0-9a-f]{64}$"
-			command: ["sh", "-c", =~"impersonate=true"]
+			command: ["sh", "-c", =~"clustergateways/\\$VIA/proxy" & !~"impersonate"]
 			env: [
 				{name: "HOME", value: "/tmp"},
 				{name: "CLUSTER", value: "pr-123"},
@@ -426,7 +426,7 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 	}
 }
 
-"a spoke's virtual cluster is registered by a mover on the hub, reading through cluster-gateway as itself": test.#ComponentRender & _spoke & {
+"a spoke's virtual cluster is registered by a mover on the hub, reading through cluster-gateway with the join credential": test.#ComponentRender & _spoke & {
 	parameter: expose: {type: "NodePort", host: "172.18.0.5"}
 	expect: outputs: {
 		"register-serviceaccount": {
@@ -452,19 +452,9 @@ _b64: base64.Encode(null, "https://pr-123.vcluster-pr-123.svc:443")
 			roleRef: {kind: "ClusterRole", name: "vcluster-register-pr-123"}
 			subjects: [{kind: "ServiceAccount", name: "vc-pr-123-register", namespace: "vela-system"}] @exact()
 		}
-		// On the spoke, what the mover reads as itself.
-		"register-reader-role": {
-			kind: "Role"
-			metadata: {name: "vc-pr-123-register", namespace: "vcluster-pr-123", labels: "app.oam.dev/cluster"?: _|_}
-			rules: [
-				{apiGroups: [""], resources: ["secrets"], resourceNames: ["vc-pr-123-kubevela"], verbs: ["get"]},
-				{apiGroups: [""], resources: ["services"], resourceNames: ["pr-123"], verbs: ["get"]},
-			] @exact()
-		}
-		"register-reader-rolebinding": {
-			metadata: namespace: "vcluster-pr-123"
-			subjects: [{kind: "ServiceAccount", name: "vc-pr-123-register", namespace: "vela-system"}] @exact()
-		}
+		// The spoke's join credential reads for it: nothing is rendered on the spoke for the mover.
+		"register-reader-role"?:        _|_
+		"register-reader-rolebinding"?: _|_
 		"register-deployment": {
 			kind: "Deployment"
 			metadata: {name: "vc-pr-123-register", namespace: "vela-system", labels: "app.oam.dev/cluster": "local"}
