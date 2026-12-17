@@ -19,7 +19,7 @@ _images: {
 }
 
 _capsule: {
-	// The chart's hook applies the CRDs, server-side, on every install and upgrade; the charts install without crds/.
+	// The chart's hook applies the CRDs, server-side, on every install and upgrade.
 	crds: install: true
 	// The addon's parameters are the CapsuleConfiguration the chart renders.
 	manager: options: createConfiguration: true
@@ -102,9 +102,10 @@ _install: {
 		// write them.
 		minVersion: "0.16.0"
 	}
-	// One chart, listed so that every installer leaves out its crds/: the chart's hook applies them, which upgrades
-	// them as crds/ never does. So values is keyed by the chart's name.
-	charts: [{name: "capsule", skipCRDs: true, values: _capsule}]
+	// Helm creates the chart's crds/ on the first install, ahead of the CapsuleConfiguration it renders: it maps every
+	// object before any hook runs. The chart's pre-upgrade hook then applies them on every upgrade, which crds/ alone
+	// never does.
+	values: _capsule
 }
 
 output: {

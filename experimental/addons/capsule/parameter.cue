@@ -19,7 +19,7 @@ parameter: {
 	// +ui:optionLabel=capsule:Capsule
 	// +ui:optionLabel=cert-manager:cert-manager
 	certificates: *"capsule" | "cert-manager"
-	// +usage=Who Capsule counts as its users: the users, groups and ServiceAccounts whose namespaces it puts in a tenant they own. KubeVela applying as the Application's author with --authentication-with-user passes only the groups its --authentication-group-pattern matches, kubevela:* by default, so widen the pattern to keep projectcapsule.dev, or list users by a kubevela: group. See the guide's section on KubeVela and Capsule
+	// +usage=Who Capsule counts as its users: the users, groups and ServiceAccounts whose namespaces it puts in a tenant they own. KubeVela applying as the Application's author with --authentication-with-user passes only the groups its --authentication-group-pattern matches, kubevela:* by default, so widen the pattern to keep projectcapsule.dev, or list users by a kubevela: group, and let them read namespaces. See the guide's section on KubeVela and Capsule
 	// +ui:label=Users
 	// +ui:rowKey=name
 	// +ui:itemLabel=name
