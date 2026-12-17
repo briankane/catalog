@@ -127,7 +127,7 @@ _install: {
 	]
 	topologies: ["ocm-hub"]
 	deploySteps: [
-		{name: "hub-check", type: "ocm-hub-check", properties: hubInstall: parameter.hubInstall},
+		{name: "hub-check", type: "ocm-hub-check", properties: {hubInstall: parameter.hubInstall, namespace: parameter.namespace}},
 		{name: "deploy", type: "deploy", properties: policies: ["ocm-components", "ocm-hub"]},
 	]
 }

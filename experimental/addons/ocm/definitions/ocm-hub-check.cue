@@ -33,10 +33,15 @@ template: {
 	let OldHub = State & {_r: oldHub}
 	let OldGw = State & {_r: oldGateway}
 	let Api = State & {_r: apiService}
-	// The addon's own hub: applied by its Application, or by Helm as its cluster-manager release on Flux or Argo CD.
+	// The addon's own hub: applied by its Application, or by Helm as its cluster-manager release in the addon's
+	// namespace on Flux or Argo CD.
 	let M = [if Mgr.found {manager.$returns.value.metadata}, {}][0]
+	let Annotation = {
+		_k: string
+		out: [if M.annotations != _|_ if M.annotations[_k] != _|_ {M.annotations[_k]}, ""][0]
+	}
 	let Ours = Mgr.found && ([if M.labels != _|_ if M.labels["app.oam.dev/name"] != _|_ {M.labels["app.oam.dev/name"] == "addon-ocm"}, false][0] ||
-		[if M.annotations != _|_ if M.annotations["meta.helm.sh/release-name"] != _|_ {M.annotations["meta.helm.sh/release-name"] == "cluster-manager"}, false][0])
+		((Annotation & {_k: "meta.helm.sh/release-name"}).out == "cluster-manager" && (Annotation & {_k: "meta.helm.sh/release-namespace"}).out == parameter.namespace))
 	let ApiSvc = [if Api.found if apiService.$returns.value.spec.service != _|_ {apiService.$returns.value.spec.service}, {namespace: "", name: ""}][0]
 
 	let Problem = [
@@ -62,5 +67,7 @@ template: {
 	parameter: {
 		// +usage=The addon's hubInstall
 		hubInstall: *false | bool
+		// +usage=The addon's namespace
+		namespace: *"open-cluster-management-addon" | string
 	}
 }

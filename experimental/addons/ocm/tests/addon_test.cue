@@ -42,7 +42,7 @@ _objects: {
 			}
 			"cluster-manager"?: _|_
 		}
-		application: spec: workflow: steps: [{name: "install-owners"}, {name: "hub-check", type: "ocm-hub-check", properties: {hubInstall: false} @exact()}, {name: "deploy", type: "deploy", properties: policies: ["ocm-components", "ocm-hub"]}, ...]
+		application: spec: workflow: steps: [{name: "install-owners"}, {name: "hub-check", type: "ocm-hub-check", properties: {hubInstall: false, namespace: "open-cluster-management-addon"} @exact()}, {name: "deploy", type: "deploy", properties: policies: ["ocm-components", "ocm-hub"]}, ...]
 		application: spec: policies: [{name: "ocm-hub", type: "topology", properties: {clusters: ["local"]} @exact()}] @contains()
 	}
 }

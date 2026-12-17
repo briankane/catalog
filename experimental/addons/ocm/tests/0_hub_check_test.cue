@@ -2,13 +2,16 @@ import "vela/test"
 
 _check: {
 	definition: "../definitions/ocm-hub-check"
-	parameter: hubInstall: *false | bool
+	parameter: {
+		hubInstall: *false | bool
+		namespace:  *"open-cluster-management-addon" | string
+	}
 }
 
 // _world answers the check's reads: what's on the hub.
 _world: {
 	_cma:     *true | bool
-	_manager: *"other" | "none" | "ours" | "helm" | "other"
+	_manager: *"other" | "none" | "ours" | "helm" | "helm-elsewhere" | "other"
 	_oldHub:  *false | bool
 	_oldGw:   *false | bool
 	_apiNS:   *"vela-system" | string
@@ -19,7 +22,8 @@ _world: {
 		{$params: value: kind: "ClusterManager", $returns: [
 			if _manager == "none" {err: "no matches for kind \"ClusterManager\" in version \"operator.open-cluster-management.io/v1\""},
 			if _manager == "ours" {value: metadata: {name: "cluster-manager", labels: "app.oam.dev/name": "addon-ocm"}},
-			if _manager == "helm" {value: metadata: {name: "cluster-manager", annotations: "meta.helm.sh/release-name": "cluster-manager"}},
+			if _manager == "helm" {value: metadata: {name: "cluster-manager", annotations: {"meta.helm.sh/release-name": "cluster-manager", "meta.helm.sh/release-namespace": "open-cluster-management-addon"}}},
+			if _manager == "helm-elsewhere" {value: metadata: {name: "cluster-manager", annotations: {"meta.helm.sh/release-name": "cluster-manager", "meta.helm.sh/release-namespace": "open-cluster-management"}}},
 			{value: metadata: {name: "cluster-manager", labels: "app.kubernetes.io/managed-by": "clusteradm"}},
 		][0]},
 		{$params: value: metadata: name: "addon-ocm-hub-control-plane", $returns: [if _oldHub {value: {kind: "Application"}}, NF][0]},
@@ -86,4 +90,10 @@ _world: {
 "fails on a read it can't make, naming why": test.#WorkflowStepExec & _check & {
 	mocks: (_world & {_fail: "forbidden: User cannot get resource"}).out
 	expect: {phase: "failed", message: "can't check the hub: forbidden: User cannot get resource"}
+}
+
+"refuses hubInstall beside a hub someone installed with Helm themselves, under the same release name": test.#WorkflowStepExec & _check & {
+	parameter: hubInstall: true
+	mocks: (_world & {_manager: "helm-elsewhere"}).out
+	expect: {phase: "failed", message: =~"an OCM hub already runs"}
 }
