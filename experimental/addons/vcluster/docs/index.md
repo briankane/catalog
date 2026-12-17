@@ -215,9 +215,18 @@ kubectl annotate namespace previews \
   app.oam.dev/allowed-cluster-scoped-types=ClusterRole.v1.rbac.authorization.k8s.io,ClusterRoleBinding.v1.rbac.authorization.k8s.io
 ```
 
-Inside a registered virtual cluster, KubeVela acts as the `kubevela` ServiceAccount, `cluster-admin` there. With
-KubeVela's `authentication.enabled`, cluster-gateway acts as each Application's user instead, who has no access inside a
-new virtual cluster until someone grants it, with a RoleBinding made through the virtual cluster's own API.
+Inside a registered virtual cluster, KubeVela acts as the `kubevela` ServiceAccount, `cluster-admin` there.
+
+With KubeVela's `authentication.enabled`, KubeVela deploys as each Application's user instead, and a new virtual
+cluster knows no one. The user needs two grants: `get` on `clustergateways/proxy` for the cluster's name on the hub,
+as for any managed cluster, and a role inside the virtual cluster, made through its own API:
+
+```shell
+vcluster connect payments -n vcluster-payments -- \
+  kubectl create rolebinding payments-team --clusterrole=admin --group=payments-team -n payments
+```
+
+Until then the deploy fails with the user named, `cannot get resource "deployments" ... in the namespace "payments"`.
 
 ## Disabling the addon
 

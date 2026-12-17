@@ -101,7 +101,7 @@ template: {
 			name?: string & =~"^[a-z0-9]([-a-z0-9]{0,51}[a-z0-9])?$"
 			// +usage=Labels on the cluster, so Applications can pick it with a topology policy's clusterLabelSelector
 			// +ui:label=Labels
-			labels: *{} | {[string]: string}
+			labels?: [string]: string
 			// +usage=Name shown for the cluster in vela cluster list and VelaUX
 			// +ui:label=Alias
 			alias?: string
@@ -435,7 +435,7 @@ template: {
 		// +ui:section=Overrides
 		// +ui:label=Chart Values
 		// +ui:type=YAML
-		values: *{} | {...}
+		values?: {...}
 	}
 
 	_name:    context.name
@@ -486,7 +486,7 @@ template: {
 	}
 
 	_values: {
-		let V = parameter.values
+		let V = *parameter.values | {}
 		let DataSource = [
 			if V.controlPlane != _|_ if V.controlPlane.backingStore != _|_ if V.controlPlane.backingStore.database != _|_ if V.controlPlane.backingStore.database.external != _|_ if V.controlPlane.backingStore.database.external.dataSource != _|_ {V.controlPlane.backingStore.database.external.dataSource},
 			"",
@@ -631,7 +631,7 @@ template: {
 	_sidecar: parameter.register && _onHub
 
 	// Lists the addon fills are added to, not replaced by, what values gives.
-	let V = parameter.values
+	let V = *parameter.values | {}
 	let CP = *V.controlPlane | {}
 	let SS = *CP.statefulSet | {}
 	_extra: {
@@ -787,7 +787,7 @@ template: {
 				metadata: {
 					name:      _cluster
 					namespace: "vela-system"
-					labels: parameter.cluster.labels
+					if parameter.cluster.labels != _|_ {labels: parameter.cluster.labels}
 					annotations: {
 						"vcluster.oam.dev/owner": _owner
 						if parameter.cluster.alias != _|_ {"cluster.core.oam.dev/cluster-alias": parameter.cluster.alias}
