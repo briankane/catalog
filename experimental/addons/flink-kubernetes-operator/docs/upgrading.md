@@ -46,7 +46,7 @@ in `vela status addon-flink-kubernetes-operator -n vela-system` as a `migrate-pr
 log says why:
 
 ```shell
-kubectl -n vela-system get jobs -o name | grep flink-migrate-pre | xargs -I{} kubectl -n vela-system logs {} --tail 20
+kubectl -n vela-system get jobs -o name | grep addon-flink-kubernetes-operator-migrate-pre | xargs -I{} kubectl -n vela-system logs {} --tail 20
 ```
 
 ### Taking it over yourself

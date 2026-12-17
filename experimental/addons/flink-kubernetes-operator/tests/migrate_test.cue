@@ -138,7 +138,7 @@ _from1x: {
 	previousParameters: namespace: "streaming"
 	parameter: namespace: "streaming"
 	expect: application: spec: components: [{
-		name: =~"^flink-migrate-pre-"
+		name: =~"^migrate-pre-"
 		properties: cmd: [_, _, _, _, _, _, "1.16.1", _, _, _, _, _, _, "-context", =~#""namespace":"streaming""#, _, _]
 	}] @contains()
 }
@@ -146,7 +146,7 @@ _from1x: {
 "a migration switched off is passed to the Jobs as off": _from1x & test.#AddonRender & {
 	parameter: migration: "takeover-1x": false
 	expect: application: spec: components: [{
-		name: =~"^flink-migrate-pre-"
+		name: =~"^migrate-pre-"
 		properties: cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", =~#""takeover-1x":false"#, _, _, _, _]
 	}] @contains()
 }
