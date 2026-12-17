@@ -139,17 +139,50 @@ spec:
 The API server's certificate is signed for `host`, and vCluster adds a load balancer's own address itself.
 
 A spoke never writes to the hub, so the script runs on the hub instead, as a Deployment `vc-<cluster>-register` in
-`vela-system`. It reads `vc-<name>-kubevela` through cluster-gateway, asking cluster-gateway to act as the Deployment's
-own ServiceAccount on the spoke, where a Role lets that account read the one Secret and the Service and nothing else.
-On the hub, its ClusterRole allows only reads through cluster-gateway, and only to that one cluster.
+`vela-system`. It reads `vc-<name>-kubevela` and the Service through cluster-gateway, which reaches the spoke with the
+spoke's join credential, the one `vela cluster join` stored. Nothing is made on the spoke for it.
+
+What bounds the script is who can use cluster-gateway's proxy on the hub. Its ServiceAccount gets a ClusterRole
+allowing `get` on `clustergateways/proxy` for that one spoke and nothing else: no writes, no other cluster. A `get`
+through the proxy is any read on the spoke, though, with the join credential's rights, so the account can read
+anything there, Secrets included. Treat a ServiceAccount token in `vela-system` accordingly; whoever can use one
+can already do more than that.
 
 Two things to know:
 
-- **What the hub account can read.** With cluster-gateway's `ClientIdentityPenetration` on (KubeVela's
-  `authentication.enabled`), cluster-gateway always acts as the caller, so the Role on the spoke is the limit. With it
-  off, the default, acting as the caller is the script's choice, and the hub account's ClusterRole lets it read anything
-  on that spoke through cluster-gateway. Whoever can use a ServiceAccount token in `vela-system` can already do more
-  than that.
+- **With `authentication.enabled`.** KubeVela's `authentication.enabled` turns on cluster-gateway's
+  `ClientIdentityPenetration`, which makes cluster-gateway act as the caller on every request. The script then reads
+  as its own ServiceAccount, which has no rights on the spoke, and waits with `forbidden` in its log. Grant it the one
+  Secret and the Service there:
+
+  ```yaml
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: Role
+  metadata:
+    name: vc-eu-dev-register
+    namespace: vcluster-eu-dev
+  rules:
+    - apiGroups: [""]
+      resources: [secrets]
+      resourceNames: [vc-eu-dev-kubevela]
+      verbs: [get]
+    - apiGroups: [""]
+      resources: [services]
+      resourceNames: [eu-dev]
+      verbs: [get]
+  ---
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: RoleBinding
+  metadata:
+    name: vc-eu-dev-register
+    namespace: vcluster-eu-dev
+  roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: vc-eu-dev-register}
+  subjects:
+    - {kind: ServiceAccount, name: vc-eu-dev-register, namespace: vela-system}
+  ```
+
+  Apply it on the spoke, or deploy it there from an Application with a topology policy. The script picks it up within
+  30 seconds.
 - **Health on a spoke.** KubeVela reads a component's objects from the cluster it runs on, so the component can't see
   the cluster Secret on the hub, and reports healthy once the virtual cluster is ready. The cluster appears in
   `vela cluster list` a few seconds later. `kubectl logs -n vela-system deploy/vc-<cluster>-register` says what it

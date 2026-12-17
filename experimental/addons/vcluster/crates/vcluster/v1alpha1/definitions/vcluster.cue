@@ -514,8 +514,9 @@ template: {
 	_install: len(_problems) == 0
 
 	// The register script moves the token vCluster writes into vc-<name>-kubevela onto the cluster Secret, so it never
-	// passes through KubeVela. It reads the source directly on the hub, or through cluster-gateway's proxy, as itself,
-	// from a spoke; checks the token reaches the API server; and patches only a cluster Secret this component owns.
+	// passes through KubeVela. It reads the source directly on the hub, or from a spoke through cluster-gateway's
+	// proxy with the spoke's join credential; checks the token reaches the API server; and patches only a cluster
+	// Secret this component owns.
 	let Kubectl = "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
 	let Script = #"""
 		set -u
@@ -525,13 +526,12 @@ template: {
 			[ "$1" = "$last" ] || echo "$1"
 			last=$1
 		}
-		prefix= query=
+		prefix=
 		if [ -n "$VIA" ]; then
 			prefix="/apis/cluster.core.oam.dev/v1alpha1/clustergateways/$VIA/proxy"
-			query="?impersonate=true"
 		fi
 		read_source() {
-			kubectl get --raw "$prefix/api/v1/namespaces/$NAMESPACE/$1$query" 2>/tmp/read.err
+			kubectl get --raw "$prefix/api/v1/namespaces/$NAMESPACE/$1" 2>/tmp/read.err
 		}
 		step() {
 			if ! owner=$(kubectl get secret "$CLUSTER" -n vela-system -o jsonpath='{.metadata.annotations.vcluster\.oam\.dev/owner}' 2>/dev/null); then
@@ -816,9 +816,8 @@ template: {
 			}
 		}
 
-		// A spoke can't write to the hub, so a mover on the hub reads the spoke's Secret through cluster-gateway, asking
-		// it to act as the mover's own account on the spoke, where a Role lets that account read the one Secret and
-		// the Service.
+		// A spoke can't write to the hub, so a mover on the hub reads the spoke's Secret through cluster-gateway, with
+		// the spoke's join credential; its ClusterRole lets it use the proxy to that one cluster, and only to read.
 		if parameter.register && !_onHub {
 			"register-serviceaccount": Hub & {
 				apiVersion: "v1"
@@ -858,22 +857,6 @@ template: {
 						}
 					}
 				}
-			}
-			"register-reader-role": {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "Role"
-				metadata: {name: Mover, namespace: _ns}
-				rules: [
-					{apiGroups: [""], resources: ["secrets"], resourceNames: [_source], verbs: ["get"]},
-					{apiGroups: [""], resources: ["services"], resourceNames: [_name], verbs: ["get"]},
-				]
-			}
-			"register-reader-rolebinding": {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "RoleBinding"
-				metadata: {name: Mover, namespace: _ns}
-				roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: Mover}
-				subjects: [{kind: "ServiceAccount", name: Mover, namespace: "vela-system"}]
 			}
 		}
 	}
