@@ -60,7 +60,8 @@ _validity: {
 	out: [if M[2] != "" {strconv.Atoi(M[2]) * 60}, 0][0] + [if M[4] != "" {strconv.Atoi(M[4])}, 0][0]
 }
 
-_tenantNames: [for t in parameter.bridge.tenants {t.name}]
+_tenants: [if parameter.bridge.tenants != _|_ for t in parameter.bridge.tenants {t}]
+_tenantNames: [for t in _tenants {t.name}]
 _problems: [
 	if parameter.chartInstall && !parameter.bridge.kubevelaAuthentication {
 		"bridge.kubevelaAuthentication: the bridge needs KubeVela running with authentication.enabled=true, so each request reaches a cluster as its tenant: set it once KubeVela runs so"
@@ -72,10 +73,10 @@ _problems: [
 	if !(_atLeast & {_v: parameter.managedServiceAccountVersion, _min: [0, 12, 0]}).out {"managedServiceAccountVersion \(parameter.managedServiceAccountVersion) is older than 0.12.0, the first with the v1beta1 API the bridge uses"},
 	for i, n in _tenantNames if list.Contains(list.Slice(_tenantNames, 0, i), n) {"bridge.tenants: \(n) is listed twice"},
 	if list.Contains(_tenantNames, "kubevela") {"bridge.tenants: kubevela is the name KubeVela's own identity takes on the clusters: name the tenant something else"},
-	for t in parameter.bridge.tenants for ns in t.namespaces if ns =~ _protected {
+	for t in _tenants for ns in t.namespaces if ns =~ _protected {
 		"bridge.tenants: \(t.name) can't be given \(ns), a namespace a cluster keeps for itself or OCM"
 	},
-	for t in parameter.bridge.tenants if t.users == _|_ && t.groups == _|_ && t.serviceAccountNamespaces == _|_ {
+	for t in _tenants if t.users == _|_ && t.groups == _|_ && t.serviceAccountNamespaces == _|_ {
 		"bridge.tenants: \(t.name) names no users, groups or serviceAccountNamespaces, so nobody acts as it"
 	},
 ]

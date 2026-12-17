@@ -256,6 +256,31 @@ _objects: {
 	}, {kind: "ValidatingAdmissionPolicyBinding"}] @exact()
 }
 
+"the addon namespace is taken over or shared, and kept on disable; cluster-proxy's ServiceAccount is taken back": test.#AddonRender & {
+	addon:     ".."
+	parameter: _on
+	expect: application: spec: policies: [{
+		type: "take-over"
+		properties: rules: [{selector: componentNames: ["ocm-namespace"]}] @exact()
+	}, {
+		type: "shared-resource"
+		properties: rules: [{selector: componentNames: ["ocm-namespace"]}] @exact()
+	}, {
+		type: "take-over"
+		name: "ocm-proxy-serviceaccount"
+		properties: rules: [{selector: {componentNames: ["cluster-proxy"], resourceTypes: ["ServiceAccount"], resourceNames: ["cluster-proxy"]}}] @exact()
+	}, {
+		type: "garbage-collect"
+		properties: rules: [{selector: componentNames: ["ocm-namespace"], strategy: "never"}] @exact()
+	}] @contains()
+}
+
+"with Flux, the ServiceAccount isn't taken back: the installer owns it": test.#AddonRender & {
+	addon: ".."
+	parameter: _on & {installWith: "flux"}
+	expect: application: spec: policies: [{name: "ocm-proxy-serviceaccount"}] @contains() @not()
+}
+
 "chartInstall off installs no OCM controller and no bridge": test.#AddonRender & {
 	addon: ".."
 	parameter: chartInstall: false
@@ -306,6 +331,16 @@ _objects: {
 		data: "config.json": =~"system:serviceaccount:vela-system:kubevela-vela-core.{1,30}target.{1,30}kubevela:hub:hub:kubevela"
 		data: "config.json": =~"tenant/kubevela.{1,200}kubevela-bridge:kubevela.{1,200}kubevela:hub:hub:kubevela"
 		data: "config.json": !~"rb/kubevela"
+	}] @contains()
+}
+
+"no tenants: only KubeVela's own identity, with discovery and nothing more": test.#AddonRender & {
+	addon: ".."
+	parameter: _on
+	expect: components: "ocm-bridge": properties: objects: [{
+		kind: "ConfigMap"
+		data: "config.json": =~"tenant/kubevela"
+		data: "config.json": !~"\"rb/|\"ns/|team-"
 	}] @contains()
 }
 

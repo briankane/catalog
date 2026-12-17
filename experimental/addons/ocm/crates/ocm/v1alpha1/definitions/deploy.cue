@@ -44,10 +44,12 @@ template: {
 	let Listed = decisions.$returns != _|_
 	let Items = [if Listed if decisions.$returns.values != _|_ if decisions.$returns.values.items != _|_ {decisions.$returns.values.items}, []][0]
 	let Names = {for d in Items if d.status != _|_ if d.status.decisions != _|_ for x in d.status.decisions {(x.clusterName): true}}
+
 	// The chosen clusters, sorted, each once: OCM splits a large decision over several PlacementDecisions.
 	clusters: list.SortStrings([for n, _ in Names {n}])
 
 	let Ready = Refusal == "" && Listed && R != _|_ && ReadErr == "" && len(Misconfigured) == 0 && Satisfied.status == "True" && len(clusters) > 0
+
 	// Each chosen cluster must be one KubeVela can reach: the ocm addon registers those its bridge Placement selects.
 	gateways: {
 		if Ready for c in clusters {
@@ -87,7 +89,7 @@ template: {
 
 	if Ready && Checked && len(Missing) == 0 {
 		apply: multicluster.#Deploy & {$params: {
-			policies:                 parameter.policies
+			policies: [if parameter.policies != _|_ for p in parameter.policies {p}]
 			parallelism:              parameter.parallelism
 			ignoreTerraformComponent: true
 			inlinePolicies: [{
@@ -118,7 +120,7 @@ template: {
 		components: [...string]
 		// +usage=The Application's override policies to apply on the way, by name
 		// +ui:label=Override Policies
-		policies: *[] | [...string]
+		policies?: [...string]
 		// +usage=The namespace to deploy into on each cluster. Default: each component's own
 		// +ui:advanced
 		// +ui:label=Namespace
