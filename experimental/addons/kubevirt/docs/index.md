@@ -206,6 +206,36 @@ kubectl -n vms create secret generic build-box-init --from-file=userdata=cloud-i
 kubectl -n vms create secret generic build-box-ssh --from-file=key=$HOME/.ssh/id_ed25519.pub
 ```
 
+A VM cloning a golden image from another namespace, such as a shared `images`, needs CDI's leave to read it: KubeVirt
+asks as the VM namespace's `default` ServiceAccount, and until it's granted the VM stays stopped with "not authorized
+to create DataVolume" in its status. Grant it once per namespace of VMs:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: clone-golden-images
+  namespace: images
+rules:
+  - apiGroups: ["cdi.kubevirt.io"]
+    resources: ["datavolumes/source"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: clone-golden-images-vms
+  namespace: images
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: clone-golden-images
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: vms
+```
+
 Secrets stay in Secrets. Everything in an Application is kept in plain text, in the Application and in KubeVela's
 ResourceTracker, so the `vm` component refuses inline cloud-init that sets a password, and takes keys, cloud-init and
 registry credentials by the name of a Secret.
@@ -213,10 +243,18 @@ registry credentials by the name of a Secret.
 ### Storage
 
 A VM booting from a container disk needs no storage. Every other boot disk is a PersistentVolumeClaim, so the cluster
-needs a StorageClass. CDI reads the class's access and volume modes from its StorageProfile, and honours
-`WaitForFirstConsumer`: on a class that binds where a pod lands, such as k3d's `local-path`, an import waits for the VM
-that uses it, and a `data-volume` reads healthy, waiting for its VM. Live migration needs disks every node can reach:
-`ReadWriteMany`, or block storage that allows it.
+needs a StorageClass. CDI reads the class's access and volume modes from its StorageProfile, which it fills in for the
+provisioners it knows. For one it doesn't, such as k3d's and kind's `local-path`, a disk stays pending with "no
+accessMode specified in StorageProfile": give each disk `accessModes`, or set them once on the StorageProfile:
+
+```shell
+kubectl patch storageprofile local-path --type=merge \
+  -p '{"spec":{"claimPropertySets":[{"accessModes":["ReadWriteOnce"],"volumeMode":"Filesystem"}]}}'
+```
+
+CDI honours `WaitForFirstConsumer`: on a class that binds where a pod lands, such as k3d's `local-path`, an import
+waits for the VM that uses it, and a `data-volume` reads healthy, waiting for its VM. Live migration needs disks every
+node can reach: `ReadWriteMany`, or block storage that allows it.
 
 ### Starting and stopping VMs
 

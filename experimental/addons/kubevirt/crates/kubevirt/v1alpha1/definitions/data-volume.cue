@@ -21,7 +21,8 @@
 				$phase: *$s.phase | "Pending"
 				$progress: *$s.progress | ""
 				$conds: *$s.conditions | []
-				$failing: [for c in $conds if c.type == "Running" if c.status == "False" if c.message != _|_ if c.message != "" {c}]
+				// CDI reports why it can't go on in Running, or, before it starts, in Bound: a claim it can't make.
+				$failing: [for t in ["Running", "Bound"] for c in $conds if c.type == t if c.status == "False" if c.message != _|_ if c.message != "" {c}]
 				message: [
 					if $phase == "Succeeded" {"Ready"},
 					if $phase == "WaitForFirstConsumer" || $phase == "PendingPopulation" {"Waiting for a VM to use it: its storage binds where the VM runs"},

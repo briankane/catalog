@@ -7,10 +7,11 @@ Containerized Data Importer (CDI) to import and keep their disks. Both operators
 It's in the catalog's experimental registry, which the first line adds.
 
 ```shell
-vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
-vela addon enable kubevirt                              # KubeVirt 1.10.0 and CDI 1.67.0 on the hub
-vela addon enable kubevirt emulation=true replicas=1    # a test cluster with no /dev/kvm, such as k3d
-vela addon enable kubevirt installOperators=false       # the definitions alone, for a KubeVirt already running
+vela addon registry add experimental --type helm \
+  --endpoint=https://kubevela.github.io/catalog/experimental/
+vela addon enable kubevirt                            # KubeVirt 1.10.0, CDI 1.67.0
+vela addon enable kubevirt emulation=true replicas=1  # a test cluster, no /dev/kvm
+vela addon enable kubevirt installOperators=false     # the definitions alone
 ```
 
 VMs run at full speed only on nodes with `/dev/kvm`; `emulation=true` runs them, slowly, where there's none.

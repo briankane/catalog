@@ -33,10 +33,13 @@ vm: {
 				$status: *$s.printableStatus | "Pending"
 				$kvm: [for c in $conds if c.message != _|_ if strings.Contains(c.message, "devices.kubevirt.io/kvm") {c}]
 				$restart: [for c in $conds if c.type == "RestartRequired" if c.status == "True" {c}]
-				$failing: [for c in $conds if c.type != "RestartRequired" if c.status == "False" if c.message != _|_ if c.message != "" {c}]
+				// Failure is true when KubeVirt can't make what the VM needs, such as its disks; the rest say why they're false.
+				$failure: [for c in $conds if c.type == "Failure" if c.status == "True" if c.message != _|_ {c}]
+				$failing: [for c in $failure {c}, for c in $conds if c.type != "RestartRequired" if c.type != "Failure" if c.status == "False" if c.message != _|_ if c.message != "" {c}]
 				message: [
 					if len($kvm) > 0 {"No node here offers KVM: enable the kubevirt addon with emulation=true on this cluster, or place the VM where KVM is"},
 					if len($restart) > 0 {"\($status): restart it to apply the last change"},
+					if len($failure) > 0 {"\($status): \($failure[0].message)"},
 					if $status == "Running" || $status == "Stopped" {$status},
 					if len($failing) > 0 {"\($status): \($failing[0].message)"},
 					$status,
