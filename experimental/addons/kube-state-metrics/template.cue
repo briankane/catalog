@@ -8,17 +8,20 @@ import (
 // The topology policy placing kube-state-metrics: every cluster, or those named.
 _topology: "deploy-kube-state-metrics"
 
-// 0.3.x's image, a repository and tag, mapped onto the chart's registry and repository: its default, gone from Docker
-// Hub, means the chart's own. A first segment with a dot or a port, or localhost, is a registry; with none it is Docker
-// Hub's.
+// 0.3.x's image, a repository and tag, mapped onto the chart's registry and repository. Bitnami's builds, 0.3.x's
+// default among them (gone from Docker Hub), carry tags the chart doesn't use, so they mean the chart's own image. A
+// first segment with a dot or a port, or localhost, is a registry; with none it is Docker Hub's.
 _legacyImage: {
-	if parameter.image != _|_ if parameter.image != "bitnami/kube-state-metrics:2.4.2" {
+	if parameter.image != _|_ {
 		let Ref = strings.Split(strings.Split(parameter.image, "@")[0], "/")
 		let Last = strings.Split(Ref[len(Ref)-1], ":")[0]
 		let Path = [for i, s in Ref if i < len(Ref)-1 {s}, Last]
 		let Hosted = len(Path) > 1 && (Path[0] =~ "[.:]" || Path[0] == "localhost")
-		registry: [if Hosted {Path[0]}, "docker.io"][0]
-		repository: [if !Hosted && len(Path) == 1 {"library/\(Last)"}, strings.Join([for i, s in Path if !Hosted || i > 0 {s}], "/")][0]
+		let Repo = [if !Hosted && len(Path) == 1 {"library/\(Last)"}, strings.Join([for i, s in Path if !Hosted || i > 0 {s}], "/")][0]
+		if Repo !~ "(^|/)bitnami(legacy)?/kube-state-metrics$" {
+			registry: [if Hosted {Path[0]}, "docker.io"][0]
+			repository: Repo
+		}
 	}
 }
 _registry: [

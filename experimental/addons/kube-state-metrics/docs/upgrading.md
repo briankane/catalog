@@ -22,7 +22,7 @@ ServiceAccount `kube-state-metrics` there are 0.3.1's, and stops, naming them, i
 
 | 0.3.1 | In 1.0.0 |
 | --- | --- |
-| `bitnami/kube-state-metrics:2.4.2` | The chart's pinned kube-state-metrics, 2.21.0, from `registry.k8s.io`. A mirror in `image` keeps its registry and repository; its tag is ignored. Set `imageRegistry` from now on |
+| `bitnami/kube-state-metrics:2.4.2` | The chart's pinned kube-state-metrics, 2.21.0, from `registry.k8s.io`. Bitnami's images in `image`, `bitnamilegacy` included, are ignored, as their tags aren't the chart's; another mirror keeps its registry and repository, and its tag is ignored. Set `imageRegistry` from now on |
 | `app.oam.dev/name` and `app.oam.dev/namespace` on Deployments' `kube_deployment_labels` | The same two, plus `app.oam.dev/component`, on Deployments, StatefulSets, DaemonSets, Jobs, CronJobs and Pods (`applicationLabels`). The grafana addon's dashboards that filter on them keep working |
 | Metrics on Secrets, and a ClusterRole that could list and watch every Secret | Off (`secretMetrics`), and no Secrets rule in the ClusterRole |
 | ClusterRole `o11y-system:kube-state-metrics` | ClusterRole `kube-state-metrics`, from the chart; 0.3.1's goes once the upgrade finishes |
