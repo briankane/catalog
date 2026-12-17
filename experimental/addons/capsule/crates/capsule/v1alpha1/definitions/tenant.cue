@@ -51,11 +51,12 @@ tenant: {
 template: {
 	let SA = "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
 
+	_owners: [if parameter.owners != _|_ for o in parameter.owners {o}]
 	errs: [
-		if len(parameter.owners) == 0 if parameter.ownerLabels == _|_ {
+		if len(_owners) == 0 if parameter.ownerLabels == _|_ {
 			"owners: name at least one owner, or ownerLabels to take them from TenantOwners"
 		},
-		for o in parameter.owners if o.kind == "ServiceAccount" if o.name !~ SA {
+		for o in _owners if o.kind == "ServiceAccount" if o.name !~ SA {
 			"owners: ServiceAccount \(o.name) is written system:serviceaccount:<namespace>:<name>"
 		},
 		if parameter.quotas != _|_ for i, q in parameter.quotas if list.Contains([for x in list.Slice(parameter.quotas, 0, i) {x.name}], q.name) {
@@ -77,8 +78,8 @@ template: {
 		kind:       "Tenant"
 		metadata: name: context.name
 		spec: {
-			if len(parameter.owners) > 0 {
-				owners: [for o in parameter.owners {
+			if len(_owners) > 0 {
+				owners: [for o in _owners {
 					kind: o.kind
 					name: o.name
 					if o.clusterRoles != _|_ {clusterRoles: o.clusterRoles}
@@ -137,7 +138,7 @@ template: {
 		// +ui:label=Owners
 		// +ui:rowKey=name
 		// +ui:itemLabel=name
-		owners: *[] | [...{
+		owners?: [...{
 			// +usage=User, Group or ServiceAccount
 			// +ui:label=Kind
 			kind: *"Group" | "User" | "ServiceAccount"
