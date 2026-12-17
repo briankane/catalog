@@ -18,10 +18,22 @@ import "vela/test"
 	}
 }
 
-"0.3.1's image on Docker Hub reads as docker.io": test.#AddonRender & {
+"Bitnami's legacy copy of 0.3.1's image means the chart's own too: its tags aren't the chart's": test.#AddonRender & {
 	addon: ".."
 	parameter: image: "bitnamilegacy/kube-state-metrics:2.4.2"
-	expect: components: "kube-state-metrics": properties: values: image: {registry: "docker.io", repository: "bitnamilegacy/kube-state-metrics"}
+	expect: components: "kube-state-metrics": properties: values: image: {pullPolicy: "IfNotPresent"} @exact()
+}
+
+"a mirror of Bitnami's image means the chart's own as well": test.#AddonRender & {
+	addon: ".."
+	parameter: image: "mirror.example.com/bitnami/kube-state-metrics:2.4.2"
+	expect: components: "kube-state-metrics": properties: values: image: {pullPolicy: "IfNotPresent"} @exact()
+}
+
+"0.3.1's image on Docker Hub reads as docker.io": test.#AddonRender & {
+	addon: ".."
+	parameter: image: "someone/kube-state-metrics:v2.21.0"
+	expect: components: "kube-state-metrics": properties: values: image: {registry: "docker.io", repository: "someone/kube-state-metrics"}
 }
 
 "imageRegistry wins over 0.3.1's image registry, keeping its repository": test.#AddonRender & {
