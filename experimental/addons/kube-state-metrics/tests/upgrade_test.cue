@@ -94,14 +94,14 @@ _from031: {
 			{name: "deploy", properties: policies: ["deploy-kube-state-metrics", "kube-state-metrics-install"]},
 			{name: "migrate-post", properties: policies: ["deploy-kube-state-metrics", "kube-state-metrics-migrate-post"]},
 		] @exact()
-		application: spec: components: [{name: =~"^kube-state-metrics-migrate-pre-", properties: cmd: [=~#""enabled":true"#] @contains()}] @contains()
-		application: spec: components: [{name: =~"^kube-state-metrics-migrate-pre-", properties: cmd: [=~#""clear-0x":true"#] @contains()}] @contains()
+		application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""enabled":true"#] @contains()}] @contains()
+		application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""clear-0x":true"#] @contains()}] @contains()
 	}
 }
 
 "clearing 0.3.1's kube-state-metrics can be switched off": _from031 & test.#AddonRender & {
 	parameter: migration: "clear-0x": false
-	expect: application: spec: components: [{name: =~"^kube-state-metrics-migrate-pre-", properties: cmd: [=~#""clear-0x":false"#] @contains()}] @contains()
+	expect: application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""clear-0x":false"#] @contains()}] @contains()
 }
 
 "0.3.1's namespace is orphaned, never deleted, whichever version runs": _from031 & test.#AddonRender & {

@@ -37,9 +37,10 @@ _from031: {
 	}] @contains()
 }
 
-"the Jobs run hardened, retrying, on the addon-migrate image, against the pinned chart": _from031 & test.#AddonRender & {
+// KubeVela names the Job addon-kube-state-metrics-<component>, and its pods carry that as a label of 63 bytes at most.
+"the Jobs run hardened, retrying, on the addon-migrate image, against the pinned chart, under a name that fits a label": _from031 & test.#AddonRender & {
 	expect: application: spec: components: [{
-		name: =~"^kube-state-metrics-migrate-pre-[0-9a-f]{10}$"
+		name: =~"^migrate-pre-[0-9a-f]{10}$"
 		type: "task"
 		properties: {
 			image:   "ghcr.io/kubevela/addon-migrate:latest"
@@ -54,7 +55,7 @@ _from031: {
 				{path: "/spec/template/spec/containers/0/securityContext", value: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}},
 			]
 		}]
-	}, {name: =~"^kube-state-metrics-migrate-post-"}] @contains()
+	}, {name: =~"^migrate-post-"}] @contains()
 }
 
 "the Jobs' pods go with them": _from031 & test.#AddonRender & {
@@ -66,7 +67,7 @@ _from031: {
 
 "migration.image names a mirror's copy of the runner": _from031 & test.#AddonRender & {
 	parameter: migration: image: "registry.example.com/addon-migrate:v1"
-	expect: application: spec: components: [{name: =~"^kube-state-metrics-migrate-pre-", properties: image: "registry.example.com/addon-migrate:v1"}] @contains()
+	expect: application: spec: components: [{name: =~"^migrate-pre-", properties: image: "registry.example.com/addon-migrate:v1"}] @contains()
 }
 
 "chartInstall false on the move from 0.3.1 runs no migrations: GC removes 0.3.1's kube-state-metrics": _from031 & test.#AddonRender & {
