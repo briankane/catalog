@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install node-exporter on the host network where another DaemonSet already takes its port on the nodes, such as the prometheus addon's bundled exporter, as two can't both schedule and the second would sit Pending on every node. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

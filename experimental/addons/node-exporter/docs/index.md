@@ -20,13 +20,22 @@ clusters that need the node figures without a Prometheus of their own:
 
 The two can't share a cluster as they stand. Both run the exporter on the node's own network, on port 9100, and two
 DaemonSets can't take one port on a node: the second sits `Pending` on every node. So before it installs anything,
-the addon checks each cluster it targets and refuses where another DaemonSet already holds the port:
+on every install, upgrade and parameter change, the addon checks each cluster it targets and refuses where another
+DaemonSet already holds the port. The check is a short-lived Job of `ghcr.io/kubevela/addon-migrate` on each cluster,
+whose account may only list DaemonSets; the addon removes it, and its access, once it has passed. A refusal shows in
+`vela status` as the `guard` step not being healthy, and the reason is in the Job's log:
+
+```shell
+kubectl -n vela-system logs -l app.oam.dev/name=addon-node-exporter,batch.kubernetes.io/job-name --tail=3
+```
 
 ```
-cluster local already runs a DaemonSet on host port 9100: monitoring/prometheus-prometheus-node-exporter. Nothing was
-changed. If it is the prometheus addon's node exporter, turn nodeExporter off on the prometheus addon there; or leave
-local out of clusters, or set port to one that's free
+migrate: port-check refused: this cluster already runs a DaemonSet on host port 9100:
+monitoring/prometheus-prometheus-node-exporter. Nothing was changed. If it is the prometheus addon's node exporter,
+turn nodeExporter off on the prometheus addon here; or leave this cluster out of clusters, or set port to one that's free
 ```
+
+The Job keeps retrying, so once the other exporter is off, the install carries on by itself.
 
 The way round is to split the clusters between them: prometheus where it runs, this addon everywhere else.
 

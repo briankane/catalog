@@ -106,21 +106,14 @@ _install: {
 	topologies: [_topology]
 }
 
-// On the host network, a check on every cluster that the port is free on the nodes goes ahead of the deploy. An
-// upgrade from 0.3.0 runs its migrations as the deploy steps instead.
+// The guard and its clean-up go first on every install; an upgrade from 0.3.0 runs its migrations after them in
+// place of the deploy.
 if !_migrate.run {
-	_install: deploySteps: [
-		if parameter.hostNetwork {
-			name: "port-check"
-			type: "node-exporter-port-check"
-			properties: {policies: [_topology], namespace: parameter.namespace, port: parameter.port}
-		},
-		{
-			name: "deploy"
-			type: "deploy"
-			properties: policies: ["node-exporter-components", _topology]
-		},
-	]
+	_install: deploySteps: [for s in _migrate.guardSteps {s}, {
+		name: "deploy"
+		type: "deploy"
+		properties: policies: ["node-exporter-components", _topology]
+	}]
 }
 
 _migrate: {
@@ -133,6 +126,14 @@ _migrate: {
 	]
 	// Nothing is lost clearing 0.3.0's exporter, so the upgrade runs it unasked; migration.clear-0x=false skips it.
 	if _migrate.fromEarlier {_params: enabled: true}
+	// On the host network, port-check refuses where another DaemonSet takes the port on the nodes, on every cluster.
+	// It lists DaemonSets, every namespace's, and may do nothing else.
+	if parameter.hostNetwork {
+		guard: {
+			access: [{apiGroups: ["apps"], resources: ["daemonsets"], verbs: ["list"]}]
+			context: port: parameter.port
+		}
+	}
 }
 
 output: {
