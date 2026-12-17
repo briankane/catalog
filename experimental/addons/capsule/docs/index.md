@@ -294,6 +294,15 @@ The same pattern applies to every other Application, an addon's included: whoeve
 the rights to install it once their groups are filtered. A cluster admin who is one only through `system:masters`
 isn't, once that group is dropped.
 
+### Other clusters
+
+On a cluster KubeVela reaches through `vela cluster join`, KubeVela as itself writes as the identity in that
+cluster's credential, whoever wrote the Application. Capsule there sees that one identity, so a `namespace` component
+dispatched to it is refused unless the credential's user is in that cluster's `administrators`, which hands every
+Application on the hub that may target the cluster the same reach as in [KubeVela as itself](#kubevela-as-itself). The
+`tenant` component needs nothing more. Enable the addon on the clusters that hold tenants with `clusters`; the
+definitions go on the hub either way.
+
 ### Namespaces KubeVela doesn't make
 
 KubeVela never creates the namespace a `topology` policy deploys into: it must exist already, or the deploy fails
@@ -341,8 +350,8 @@ before. It leaves, on every installer:
 - What Capsule makes at run time: the `capsule-namespace-provisioner` ClusterRole and its binding, which still let
   everyone in `projectcapsule.dev` create namespaces, now outside any tenant, and `capsule-namespace-deleter`. The
   chart's uninstall hook deletes them, but on Flux and Argo CD it runs while Capsule is still up, which makes them
-  again, and KubeVela's own installer doesn't run it at all. The chart's hooks leave their own ClusterRoles and
-  bindings too: `capsule:capsule:crds`, and `capsule-pre-delete` where the uninstall hook ran. Remove them all:
+  again, and KubeVela's own installer doesn't run it at all. On the vela installer and Flux, the chart's hooks leave
+  their own ClusterRoles and bindings too: `capsule:capsule:crds`, and on Flux `capsule-pre-delete`. Remove them all:
 
   ```shell
   kubectl delete clusterrolebinding capsule-namespace-provisioner capsule:capsule:crds capsule-pre-delete --ignore-not-found
