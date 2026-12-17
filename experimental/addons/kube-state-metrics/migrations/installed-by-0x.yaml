@@ -1,0 +1,3 @@
+kind: guard
+description: Refuses while an object under the chart's names in kube-state-metrics' namespace (the Deployment, Service or ServiceAccount kube-state-metrics) is neither the 0.3.x addon's nor this addon's chart's, naming each, since clearing it would delete someone else's
+from: {major: 0}

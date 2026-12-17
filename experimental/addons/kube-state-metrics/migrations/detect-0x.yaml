@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 0.3.1 while kube-state-metrics' Deployment is still the 0.3.x addon's, as 0.3.x installed no chart to read a version from
