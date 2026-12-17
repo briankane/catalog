@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until KubeVirt is deployed, and CDI available, then refuses a cluster where no node offers /dev/kvm unless emulation is on, as no VM could start there. It runs after every install, upgrade and parameter change, on each cluster
