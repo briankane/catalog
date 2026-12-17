@@ -63,10 +63,13 @@ _migrate: entries: {
 		  #Available: {
 		  	r: _
 		  	let S = [if r.value.status != _|_ {r.value.status}, {}][0]
-		  	let Up = [for c in [if S.conditions != _|_ for x in S.conditions {x}] if c.type == "Available" if c.status == "True" {c}]
+		  	let Conds = [if S.conditions != _|_ for x in S.conditions {x}]
+		  	let Up = [for c in Conds if c.type == "Available" if c.status == "True" {c}]
+		  	// An upgrade keeps the phase Deployed and the resource Available, and says Progressing until it's done.
+		  	let Moving = [for c in Conds if c.type == "Progressing" if c.status == "True" {c}]
 		  	let Phase = [if S.phase != _|_ {S.phase}, "not reported"][0]
-		  	ok: len(Up) > 0 && Phase == "Deployed"
-		  	says: [if r.err != _|_ {r.err}, "phase \(Phase)"][0]
+		  	ok: len(Up) > 0 && len(Moving) == 0 && Phase == "Deployed"
+		  	says: [if r.err != _|_ {r.err}, if len(Moving) > 0 {"upgrading"}, "phase \(Phase)"][0]
 		  }
 
 		  if _kubevirt.$returns != _|_ if _cdi.$returns != _|_ if _nodes.$returns != _|_ {
