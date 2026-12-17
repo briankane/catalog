@@ -379,7 +379,12 @@ for c, a in _pairs {
 					install: crds: "Skip"
 					values: crds: install: false
 				}
-			}, {
+			}] @exact()
+		}
+		components: "kyverno-policies": {
+			type: "k8s-objects"
+			dependsOn: [=~"^kyverno-crds-[0-9a-f]{10}$", "kyverno"] @exact()
+			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "kyverno-policies"
 				spec: {
