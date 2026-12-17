@@ -188,6 +188,13 @@ To really delete a tenant, and its namespaces, turn the guard off first, apply, 
         preventDeletion: false
 ```
 
+Once the Application is being deleted, KubeVela refuses changes to it, so turn the guard off on the Tenant itself,
+and the deletion finishes:
+
+```shell
+kubectl patch tenant.capsule.clastix.io payments --type=merge -p '{"spec":{"preventDeletion":false}}'
+```
+
 To keep a Tenant whatever happens to the Application, add a `garbage-collect` rule. It matches the type by its
 installed name, `capsule-v1alpha1-tenant`, not as the component writes it:
 
@@ -331,8 +338,20 @@ before. It leaves, on every installer:
   kubectl get crd -o name | grep 'capsule\.clastix\.io' | xargs kubectl delete
   ```
 
-- The namespace, with Capsule's TLS Secret in it. Once nothing else of yours is in it, on each cluster the addon ran
-  on:
+- What Capsule makes at run time: the `capsule-namespace-provisioner` ClusterRole and its binding, which still let
+  everyone in `projectcapsule.dev` create namespaces, now outside any tenant, and `capsule-namespace-deleter`. The
+  chart's uninstall hook deletes them, but on Flux and Argo CD it runs while Capsule is still up, which makes them
+  again, and KubeVela's own installer doesn't run it at all. The chart's hooks leave their own ClusterRoles and
+  bindings too: `capsule:capsule:crds`, and `capsule-pre-delete` where the uninstall hook ran. Remove them all:
+
+  ```shell
+  kubectl delete clusterrolebinding capsule-namespace-provisioner capsule:capsule:crds capsule-pre-delete --ignore-not-found
+  kubectl delete clusterrole capsule-namespace-provisioner capsule-namespace-deleter capsule:capsule:crds capsule-pre-delete --ignore-not-found
+  ```
+
+- The namespace, with Capsule's TLS Secret in it. Delete the Secret, or the namespace, before enabling the addon
+  again with different `certificates`: Capsule won't take over a certificate cert-manager made, and stops. Once
+  nothing else of yours is in the namespace, on each cluster the addon ran on:
 
   ```shell
   kubectl delete namespace capsule-system
