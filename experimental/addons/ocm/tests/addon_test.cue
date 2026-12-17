@@ -3,6 +3,9 @@ import "vela/test"
 _on: bridge: kubevelaAuthentication: true
 _tenants: bridge: tenants: [{name: "team-a", users: ["alice"], groups: ["devs"], serviceAccountNamespaces: ["team-a"], namespaces: ["team-a", "shared"]}, {name: "team-b", users: ["bob"], namespaces: ["team-b"], role: "view"}]
 
+// The hub goes first with the CRDs Job and its access, and nothing else.
+_hubPart: =~"^(ocm-crds-[0-9a-f]{10}|ocm-crds-access|cluster-manager)$"
+
 _objects: {
 	_c: string
 	out: properties: objects: [...]
@@ -66,14 +69,16 @@ _objects: {
 				type: "helmchart"
 				properties: {
 					chart: {source: "cluster-manager", version: "1.4.0"}
-					values: {createBootstrapToken: false, createBootstrapSA: false, clusterManager: {placementConfiguration: {} @exact()}, images: registry: "quay.io/open-cluster-management"}
-					healthStatus: [{resource: {kind: "ClusterManager", name: "cluster-manager"}, condition: type: "Applied"}]
+					values: {createBootstrapToken: false, createBootstrapSA: false, clusterManager: placementConfiguration: {featureGates: [{feature: "PlacementDebugServer", mode: "Disable"}] @exact()} @exact(), images: registry: "quay.io/open-cluster-management"}
+					healthStatus: [{resource: {kind: "ClusterManager", name: "cluster-manager"}, condition: type: "Applied"}] @exact()
 				}
 			}
 			"managed-serviceaccount": dependsOn: [=~"^ocm-crds-", "cluster-manager"] @exact()
 			"ocm-bridge-placement": dependsOn: ["ocm-namespace", "cluster-manager"]
 		}
-		application: spec: workflow: steps: [_, {name: "hub-check", properties: hubInstall: true}, ...]
+		// The hub first, then the charts once its webhooks answer: their ClusterManagementAddOns convert through them.
+		application: spec: workflow: steps: [_, {name: "hub-check", properties: hubInstall: true}, {name: "hub", type: "deploy", properties: policies: ["ocm-hub-components", "ocm-hub"]}, {name: "hub-ready", type: "ocm-hub-ready"}, {name: "deploy", type: "deploy", properties: policies: ["ocm-components", "ocm-hub"]}, ...]
+		application: spec: policies: [{name: "ocm-hub-components", type: "override", properties: selector: [_hubPart, _hubPart, _hubPart] @exact()}] @contains()
 		application: spec: components: [{name: =~"^ocm-crds-", properties: env: [_, {value: =~"^https://raw.githubusercontent.com/open-cluster-management-io/ocm/v1.4.0/deploy/cluster-manager/chart/cluster-manager/crds/0000_01_operator.open-cluster-management.io_clustermanagers.crd.yaml "}, _]}] @contains()
 	}
 }
