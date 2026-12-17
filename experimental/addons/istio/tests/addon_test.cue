@@ -307,22 +307,33 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	addon: ".."
 	parameter: installWith: "flux"
 	expect: {
-		components: istio: {
-			type: "k8s-objects"
-			properties: {
-				objects: [
+		components: {
+			"istio-base": {
+				type:       "k8s-objects"
+				dependsOn?: _|_
+				properties: objects: [
 					{kind: "HelmRepository", metadata: name: "istio", spec: url: _repo},
 					{kind: "HelmRelease", metadata: name: "istio-base", spec: {releaseName: "istio-base", targetNamespace: "istio-system", chart: spec: {chart: "base", version: "1.32.1"}, dependsOn?: _|_}},
-					{kind: "HelmRelease", metadata: name: "istiod-1-32", spec: {releaseName: "istiod-1-32", chart: spec: chart: "istiod", dependsOn: [{name: "istio-base", namespace: "vela-system"}], values: revision: "1-32"}},
-					{kind: "HelmRelease", metadata: name: "istio-cni", spec: dependsOn: [{name: "istiod-1-32", namespace: "vela-system"}]},
-					{kind: "HelmRelease", metadata: name: "ztunnel", spec: dependsOn: [{name: "istio-cni", namespace: "vela-system"}]},
 				] @exact()
+			}
+			"istiod-1-32": {
+				dependsOn: ["istio-base"] @exact()
+				properties: objects: [{kind: "HelmRelease", metadata: name: "istiod-1-32", spec: {releaseName: "istiod-1-32", chart: spec: {chart: "istiod", sourceRef: name: "istio"}, dependsOn: [{name: "istio-base", namespace: "vela-system"}], values: revision: "1-32"}}] @exact()
+			}
+			"istio-cni": {
+				dependsOn: ["istiod-1-32"] @exact()
+				properties: objects: [{kind: "HelmRelease", metadata: name: "istio-cni", spec: dependsOn: [{name: "istiod-1-32", namespace: "vela-system"}]}] @exact()
+			}
+			ztunnel: {
+				dependsOn: ["istio-cni"] @exact()
+				properties: objects: [{kind: "HelmRelease", metadata: name: "ztunnel", spec: dependsOn: [{name: "istio-cni", namespace: "vela-system"}]}] @exact()
 			}
 		}
 		application: spec: {
-			components: [{name: "istio"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
-			policies: [{name: "deploy-istio"}, {name: "istio-charts", properties: {
-				selector: ["istio"] @exact()
+			components: [{name: "istio-base"}, {name: "istiod-1-32"}, {name: "istio-cni"}, {name: "ztunnel"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
+			// ztunnel, the CNI agent, istiod, then base, on disable.
+			policies: [{name: "istio-gc-order", properties: order: "dependency"}, {name: "deploy-istio"}, {name: "istio-charts", properties: {
+				selector: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"] @exact()
 			}}, {name: "istio-mesh-config"}] @exact()
 			workflow: {
 				steps: [{name: "install-owners"}, {name: "istio-check"}, {name: "deploy"}, {name: "install-ready", properties: policies: ["deploy-istio"]}, _deployLate, _crate] @exact()
@@ -338,13 +349,14 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: istio: properties: {
-			objects: [
-				{kind: "Application", metadata: {name: "istio-base", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: source: {chart: "base", targetRevision: "1.32.1"}},
-				{kind: "Application", metadata: {name: "istiod-1-32", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: syncPolicy: retry: limit: -1},
-				{kind: "Application", metadata: name: "istio-cni"},
-				{kind: "Application", metadata: name: "ztunnel"},
-			] @exact()
+		components: {
+			"istio-base": properties: objects: [{kind: "Application", metadata: {name: "istio-base", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: source: {chart: "base", targetRevision: "1.32.1"}}] @exact()
+			"istiod-1-32": {
+				dependsOn: ["istio-base"] @exact()
+				properties: objects: [{kind: "Application", metadata: {name: "istiod-1-32", finalizers: ["resources-finalizer.argocd.argoproj.io"]}, spec: syncPolicy: retry: limit: -1}] @exact()
+			}
+			"istio-cni": properties: objects: [{kind: "Application", metadata: name: "istio-cni"}] @exact()
+			ztunnel: properties: objects: [{kind: "Application", metadata: name: "ztunnel"}] @exact()
 		}
 		plan: {
 			dependencies: [{name: "gateway-api"}, {name: "argocd", version: ">=1.0.0"}] @exact()
@@ -360,12 +372,12 @@ _crate: {name: "crate-istio", type: "apply-component"}
 		kind:  "ValidatingWebhookConfiguration"
 		jqPathExpressions: [".webhooks[]?.clientConfig.caBundle", ".webhooks[]?.failurePolicy"]
 	}]
-	expect: components: istio: properties: objects: [
-		{metadata: name: "istio-base", spec: ignoreDifferences: Ignore},
-		{metadata: name: "istiod-1-32", spec: ignoreDifferences: Ignore},
-		{metadata: name: "istio-cni", spec: ignoreDifferences?: _|_},
-		{metadata: name: "ztunnel", spec: ignoreDifferences?: _|_},
-	]
+	expect: components: {
+		"istio-base": properties: objects: [{metadata: name: "istio-base", spec: ignoreDifferences: Ignore}]
+		"istiod-1-32": properties: objects: [{metadata: name: "istiod-1-32", spec: ignoreDifferences: Ignore}]
+		"istio-cni": properties: objects: [{metadata: name: "istio-cni", spec: ignoreDifferences?: _|_}]
+		ztunnel: properties: objects: [{metadata: name: "ztunnel", spec: ignoreDifferences?: _|_}]
+	}
 }
 
 "an older minor runs as its own revision": test.#AddonRender & {
