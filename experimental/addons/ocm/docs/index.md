@@ -269,7 +269,19 @@ end of their life, as nothing renews them.
 
 What stays either way: the addon namespace, OCM's CRDs, cluster-gateway's proxy client Secret (delete it, as above),
 and on each cluster the RBAC the bridge pushed, bound to a ServiceAccount that no longer exists, and the empty
-`open-cluster-management-cluster-proxy` namespace. A hub installed with `hubInstall` is removed with the addon.
+`open-cluster-management-cluster-proxy` namespace.
+
+A hub installed with `hubInstall` needs one more step before the disable: delete its ClusterManager and wait, so OCM's
+operator, which goes with the addon, removes the hub's controllers and CRDs first.
+
+```shell
+kubectl delete clustermanager cluster-manager --wait
+vela addon disable ocm
+```
+
+Disabled straight away, the operator is deleted alongside the ClusterManager and never runs its clean-up: the
+ClusterManager stays, held by its `cluster-manager-cleanup` finalizer, and the hub's controllers keep running in
+`open-cluster-management-hub`. Clear the finalizer and delete that namespace by hand.
 
 ## Known limitations
 
