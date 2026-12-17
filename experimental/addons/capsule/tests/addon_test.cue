@@ -20,7 +20,7 @@ _crateDefs: properties: objects: [{
 
 _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", version: "0.16.0"}
 
-"installs the capsule chart 0.16.0 into capsule-system without crds/, which the chart's own hook applies": test.#AddonRender & {
+"installs the capsule chart 0.16.0 into capsule-system, crds/ for the first install and the chart's hook for every upgrade": test.#AddonRender & {
 	addon: ".."
 	expect: {
 		components: capsule: {
@@ -29,7 +29,7 @@ _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", 
 			properties: {
 				chart: _chart
 				release: {name: "capsule", namespace: "capsule-system"}
-				options: includeCRDs: false
+				options?: _|_
 				values: {
 					crds: install: true
 					replicaCount: 1
@@ -280,21 +280,15 @@ _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", 
 	}
 }
 
-"values, keyed by the chart, win over a parameter": test.#AddonRender & {
+"values win over a parameter": test.#AddonRender & {
 	addon: ".."
-	parameter: {replicas: 2, values: capsule: {replicaCount: 4, manager: options: logLevel: "debug"}}
+	parameter: {replicas: 2, values: {replicaCount: 4, manager: options: logLevel: "debug"}}
 	expect: components: capsule: properties: values: {replicaCount: 4, manager: options: {logLevel: "debug", createConfiguration: true}}
-}
-
-"refuses values not keyed by the chart, naming it": test.#AddonRender & {
-	addon: ".."
-	parameter: values: replicaCount: 4
-	expect: error: =~"values is keyed by chart on this addon: replicaCount is not one of capsule"
 }
 
 "refuses values that turn off the CRD hook, the only thing applying the CRDs": test.#AddonRender & {
 	addon: ".."
-	parameter: values: capsule: crds: install: false
+	parameter: values: crds: install: false
 	expect: error: =~"crds\\.install"
 }
 
@@ -304,7 +298,7 @@ _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", 
 	expect: components: capsule: properties: release: name: "my-capsule"
 }
 
-"flux: a HelmRelease that skips crds/, needing fluxcd 4": test.#AddonRender & {
+"flux: a HelmRelease, needing fluxcd 4": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
 	expect: {
@@ -320,8 +314,7 @@ _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", 
 					spec: {
 						targetNamespace: "capsule-system"
 						chart: spec: {chart: "capsule", version: "0.16.0"}
-						install: crds: "Skip"
-						upgrade: crds: "Skip"
+						install: crds: "CreateReplace"
 						values: crds: install: true
 					}
 				}] @exact()
@@ -334,7 +327,7 @@ _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", 
 	}
 }
 
-"argo: an Argo CD Application that skips crds/, needing argocd 1": test.#AddonRender & {
+"argo: an Argo CD Application, needing argocd 1": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
@@ -343,7 +336,7 @@ _chart: {source: "capsule", repoURL: "https://projectcapsule.github.io/charts", 
 				kind: "Application"
 				metadata: name: "capsule"
 				spec: {
-					source: {repoURL: "https://projectcapsule.github.io/charts", chart: "capsule", targetRevision: "0.16.0", helm: {skipCrds: true, values: =~"install: true"}}
+					source: {repoURL: "https://projectcapsule.github.io/charts", chart: "capsule", targetRevision: "0.16.0", helm: {skipCrds?: _|_, values: =~"install: true"}}
 					destination: namespace: "capsule-system"
 				}
 			}] @exact()
