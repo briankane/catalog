@@ -297,37 +297,51 @@ _driver: {
 	expect: error: =~"providers.openbao.version \\^0.30.0 is not an exact version"
 }
 
-"with Flux, each provider's repository gets a HelmRepository of its own": test.#AddonRender & {
+"with Flux, each chart's component holds its own repository's HelmRepository and its HelmRelease": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "flux", providers: {openbao: {}, azure: {}, aws: {}}}
-	expect: components: "secrets-store-csi-driver": {
-		type: "k8s-objects"
-		properties: objects: [
-			{kind: "HelmRepository", metadata: name: "secrets-store-csi-driver", spec: url:              _driverRepo},
-			{kind: "HelmRepository", metadata: name: "openbao-csi-provider", spec: url:                  _openbaoRepo},
-			{kind: "HelmRepository", metadata: name: "csi-secrets-store-provider-azure", spec: url:      _azureRepo},
-			{kind: "HelmRepository", metadata: name: "secrets-store-csi-driver-provider-aws", spec: url: _awsRepo},
-			{kind: "HelmRelease", metadata: name: "secrets-store-csi-driver", spec: {
-				releaseName: "secrets-store-csi-driver"
-				targetNamespace: "kube-system"
-				chart: spec: {chart: "secrets-store-csi-driver", version: "1.6.2", sourceRef: name: "secrets-store-csi-driver"}
-				install: crds: "Skip"
-			}},
+	expect: components: {
+		"secrets-store-csi-driver": {
+			type: "k8s-objects"
+			properties: objects: [
+				{kind: "HelmRepository", metadata: name: "secrets-store-csi-driver", spec: url: _driverRepo},
+				{kind: "HelmRelease", metadata: name: "secrets-store-csi-driver", spec: {
+					releaseName: "secrets-store-csi-driver"
+					targetNamespace: "kube-system"
+					chart: spec: {chart: "secrets-store-csi-driver", version: "1.6.2", sourceRef: name: "secrets-store-csi-driver"}
+					install: crds: "Skip"
+				}},
+			] @exact()
+		}
+		"openbao-csi-provider": properties: objects: [
+			{kind: "HelmRepository", metadata: name: "openbao-csi-provider", spec: url: _openbaoRepo},
 			{kind: "HelmRelease", metadata: name: "openbao-csi-provider", spec: chart: spec: {chart: "openbao", version: "0.30.8", sourceRef: name: "openbao-csi-provider"}},
+		] @exact()
+		"csi-secrets-store-provider-azure": properties: objects: [
+			{kind: "HelmRepository", metadata: name: "csi-secrets-store-provider-azure", spec: url: _azureRepo},
 			{kind: "HelmRelease", metadata: name: "csi-secrets-store-provider-azure", spec: chart: spec: sourceRef: name: "csi-secrets-store-provider-azure"},
+		] @exact()
+		"secrets-store-csi-driver-provider-aws": properties: objects: [
+			{kind: "HelmRepository", metadata: name: "secrets-store-csi-driver-provider-aws", spec: url: _awsRepo},
 			{kind: "HelmRelease", metadata: name: "secrets-store-csi-driver-provider-aws", spec: chart: spec: sourceRef: name: "secrets-store-csi-driver-provider-aws"},
 		] @exact()
 	}
 }
 
-"with Argo CD, each chart's Application reads its own repository": test.#AddonRender & {
+"with Argo CD, each chart's Application reads its own repository, in a component of its own": test.#AddonRender & {
 	addon: ".."
 	parameter: {installWith: "argo", providers: {openbao: {}, aws: {}}}
-	expect: components: "secrets-store-csi-driver": {
-		type: "k8s-objects"
-		properties: objects: [
-			{metadata: name: "secrets-store-csi-driver", spec: source: {repoURL: _driverRepo, chart: "secrets-store-csi-driver", targetRevision: "1.6.2", helm: skipCrds: true}},
+	expect: components: {
+		"secrets-store-csi-driver": {
+			type: "k8s-objects"
+			properties: objects: [
+				{metadata: name: "secrets-store-csi-driver", spec: source: {repoURL: _driverRepo, chart: "secrets-store-csi-driver", targetRevision: "1.6.2", helm: skipCrds: true}},
+			] @exact()
+		}
+		"openbao-csi-provider": properties: objects: [
 			{metadata: name: "openbao-csi-provider", spec: source: {repoURL: _openbaoRepo, chart: "openbao", targetRevision: "0.30.8"}},
+		] @exact()
+		"secrets-store-csi-driver-provider-aws": properties: objects: [
 			{metadata: name: "secrets-store-csi-driver-provider-aws", spec: source: {repoURL: _awsRepo, chart: "secrets-store-csi-driver-provider-aws", targetRevision: "3.2.0"}},
 		] @exact()
 	}
