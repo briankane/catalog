@@ -7,7 +7,7 @@ import "strings"
 // all but their CRDs, which a Job applies from the same release file, as the kubevirts CRD alone is 320 KiB. The
 // custom resources are components rendered from the parameters.
 //
-//   kubevirt-crds-<hash> ◄ kubevirt-operator ◄ kubevirt        (and cdi-crds-<hash> ◄ cdi-operator ◄ cdi)
+//   kubevirt-crds-<hash>, kubevirt-namespace ◄ kubevirt-operator ◄ kubevirt        (and the same for cdi)
 //
 // A guard refuses an operator someone else installed, before anything; a check after the deploy waits for KubeVirt and
 // CDI and refuses a cluster with no /dev/kvm unless emulation is on. Disabling deletes in the reverse order, the custom
@@ -32,7 +32,10 @@ _registry: [if parameter.imageRegistry != _|_ {strings.TrimSuffix(parameter.imag
 	in: [...{...}]
 	// Env values to set on the Deployment's containers, by name.
 	setEnv: *{} | {[string]: string}
-	out: [for o in in {
+	// The operator's namespace, apart: KubeVela's dry run of a component refuses objects in a namespace that the
+	// same component creates.
+	namespace: [for o in in if o.kind == "Namespace" {o}]
+	out: [for o in in if o.kind != "Namespace" {
 		if o.kind != "Deployment" {o}
 		if o.kind == "Deployment" {
 			let S = o.spec.template.spec
@@ -96,7 +99,7 @@ _kubevirtSpec: {
 	configuration: {
 		imagePullPolicy: *"IfNotPresent" | _
 		developerConfiguration: {
-			featureGates: *[for k, v in parameter.featureGates if v {k}] | _
+			featureGates: *[if parameter.featureGates != _|_ for k, v in parameter.featureGates if v {k}] | _
 			if parameter.emulation {useEmulation: *true | _}
 		}
 		commonInstancetypesDeployment: enabled: *parameter.commonInstancetypes | _
@@ -153,9 +156,15 @@ _cdiSpec: {
 	}
 }
 
+// Where the CRDs Jobs download each release from, GitHub unless manifestsURL names a mirror.
+_manifests: {
+	kubevirt: [if parameter.manifestsURL != _|_ if parameter.manifestsURL.kubevirt != _|_ {parameter.manifestsURL.kubevirt}, "https://github.com/kubevirt/kubevirt/releases/download"][0]
+	cdi: [if parameter.manifestsURL != _|_ if parameter.manifestsURL.cdi != _|_ {parameter.manifestsURL.cdi}, "https://github.com/kubevirt/containerized-data-importer/releases/download"][0]
+}
+
 _kubevirtCRDs: (#CRDs & {
 	project: "kubevirt"
-	base:    parameter.manifestsURL.kubevirt
+	base:    _manifests.kubevirt
 	file:    "kubevirt-operator.yaml"
 	version: parameter.version
 	crd:     _release.kubevirt.crd
@@ -163,20 +172,32 @@ _kubevirtCRDs: (#CRDs & {
 
 _cdiCRDs: (#CRDs & {
 	project: "cdi"
-	base:    parameter.manifestsURL.cdi
+	base:    _manifests.cdi
 	file:    "cdi-operator.yaml"
 	version: _release.cdi
 	crd:     _release.cdiOperator.crd
 }).job
 
+_kubevirtOperator: #Operator & {in: _release.kubevirt.objects}
+
+_cdiOperator: #Operator & {
+	in: _release.cdiOperator.objects
+	if parameter.monitoring {setEnv: MONITORING_NAMESPACE: "monitoring"}
+}
+
 _components: [
 	for c in _kubevirtCRDs.components {c},
 	{
+		name: "kubevirt-namespace"
+		type: "k8s-objects"
+		properties: objects: _kubevirtOperator.namespace
+	},
+	{
 		name: "kubevirt-operator"
 		type: "k8s-objects"
-		dependsOn: [_kubevirtCRDs.job.name]
+		dependsOn: [_kubevirtCRDs.job.name, "kubevirt-namespace"]
 		properties: {
-			objects: (#Operator & {in: _release.kubevirt.objects}).out
+			objects: _kubevirtOperator.out
 			// Healthy once virt-operator has rolled out, so the KubeVirt custom resource meets a running webhook.
 			kstatus: enabled: true
 		}
@@ -194,14 +215,16 @@ _components: [
 	},
 	if parameter.cdi for c in _cdiCRDs.components {c},
 	if parameter.cdi {
+		name: "cdi-namespace"
+		type: "k8s-objects"
+		properties: objects: _cdiOperator.namespace
+	},
+	if parameter.cdi {
 		name: "cdi-operator"
 		type: "k8s-objects"
-		dependsOn: [_cdiCRDs.job.name]
+		dependsOn: [_cdiCRDs.job.name, "cdi-namespace"]
 		properties: {
-			objects: (#Operator & {
-				in: _release.cdiOperator.objects
-				if parameter.monitoring {setEnv: MONITORING_NAMESPACE: "monitoring"}
-			}).out
+			objects: _cdiOperator.out
 			kstatus: enabled: true
 		}
 	},
