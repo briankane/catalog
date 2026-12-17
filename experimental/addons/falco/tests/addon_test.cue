@@ -138,8 +138,9 @@ _obj: {
 			policies: [
 				{type: "topology", name: "deploy-falco", properties: {clusterLabelSelector: {}, clusters?: _|_}},
 				{name: "falco-crds-clean-up", type: "garbage-collect", properties: rules: [{selector: {componentTypes: ["task"], resourceTypes: ["Job"]}, propagation: "cascading"}]},
-				// Falco and its artifacts go before the operator on disable, so it can release what its sidecars hold.
-				{name: "falco-instance-first", type: "garbage-collect", properties: order: "dependency"},
+				// Falco and its artifacts, then the sidekick, go before the operator on disable, so it can release what its
+				// sidecars hold.
+				{name: "falco-keep-crds", type: "garbage-collect", properties: order: "dependency"},
 			] @contains()
 			workflow: {
 				steps: [
@@ -543,18 +544,26 @@ _obj: {
 	}
 }
 
-"installWith flux: HelmReleases for both charts, the instance after them, then a wait for Falco": test.#AddonRender & {
+"installWith flux: a HelmRelease per chart, the instance after the operator's, then a wait for Falco": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
 	expect: {
-		components: falco: properties: objects: [
+		components: "falco-operator": properties: objects: [
 			{kind: "HelmRepository", spec: url: "https://falcosecurity.github.io/charts"},
 			{kind: "HelmRelease", metadata: name: "falco-operator", spec: {releaseName: "falco-operator", targetNamespace: "falco", install: crds: "Skip"}},
-			{kind: "HelmRelease", metadata: name: "falcosidekick", spec: {chart: spec: version: "0.14.3", dependsOn: [{name: "falco-operator", namespace: "vela-system"}]}},
-		]
-		components: "falco-instance": {
-			dependsOn: ["falco"] @exact()
+		] @exact()
+		components: falcosidekick: {
+			dependsOn: [=~"^falco-crds-[0-9a-f]{10}$", "falco-operator"] @exact()
+			properties: objects: [
+				{kind: "HelmRelease", metadata: name: "falcosidekick", spec: {chart: spec: version: "0.14.3", dependsOn: [{name: "falco-operator", namespace: "vela-system"}]}},
+			] @exact()
 		}
+		components: "falco-instance": {
+			dependsOn: ["falco-operator"] @exact()
+		}
+		// Falco and its artifacts, then the sidekick, go before the operator on disable, so it can release what its
+		// sidecars hold.
+		application: spec: policies: [{name: "falco-gc-order", type: "garbage-collect", properties: order: "dependency"}] @contains()
 		application: spec: workflow: {
 			steps: [
 				{name: "install-owners"},
@@ -567,19 +576,24 @@ _obj: {
 	}
 }
 
-"installWith argo: an Application per chart, the instance after them, then a wait for Falco": test.#AddonRender & {
+"installWith argo: an Application per chart, the instance after the operator's, then a wait for Falco": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
 	expect: {
-		components: falco: properties: objects: [
+		components: "falco-operator": properties: objects: [
 			{kind: "Application", metadata: name: "falco-operator", spec: source: {chart: "falco-operator", targetRevision: "0.4.0", helm: skipCrds: true}},
-			{kind: "Application", metadata: name: "falcosidekick", spec: source: {chart: "falcosidekick", targetRevision: "0.14.3"}},
-		]
+		] @exact()
+		components: falcosidekick: {
+			dependsOn: [=~"^falco-crds-[0-9a-f]{10}$", "falco-operator"] @exact()
+			properties: objects: [
+				{kind: "Application", metadata: name: "falcosidekick", spec: source: {chart: "falcosidekick", targetRevision: "0.14.3"}},
+			] @exact()
+		}
 		components: "falco-instance": {
-			dependsOn: ["falco"] @exact()
+			dependsOn: ["falco-operator"] @exact()
 		}
 		application: spec: {
-			policies: [{name: "falco-instance-first", type: "garbage-collect", properties: order: "dependency"}] @contains()
+			policies: [{name: "falco-gc-order", type: "garbage-collect", properties: order: "dependency"}] @contains()
 		}
 	}
 }
