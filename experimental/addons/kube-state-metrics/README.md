@@ -13,15 +13,20 @@ agent.
 It's in the catalog's experimental registry, which the first line adds.
 
 ```shell
-vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
-vela addon enable kube-state-metrics                          # every cluster, scraped through annotations
-vela addon enable kube-state-metrics monitoring=true          # a ServiceMonitor instead; needs the operator's CRDs
-vela addon enable kube-state-metrics --clusters=spoke-eu      # only where prometheus doesn't run
+vela addon registry add experimental --type helm \
+  --endpoint=https://kubevela.github.io/catalog/experimental/
+# Every cluster, scraped through annotations
+vela addon enable kube-state-metrics
+# A ServiceMonitor instead; needs the operator's CRDs
+vela addon enable kube-state-metrics monitoring=true
+# Only where prometheus doesn't run
+vela addon enable kube-state-metrics --clusters=spoke-eu
 ```
 
-No definitions of its own. Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. It runs in `o11y-system` under
-0.3.1's names, so `kube-state-metrics.o11y-system:8080` still answers, and `vela addon upgrade kube-state-metrics`
-takes 0.3.1, whose image is gone from Docker Hub, to 1.0.0 in place. The chart has no CRDs. Disabling uninstalls it
-everywhere and leaves the namespace.
+No component or trait types of its own. Its one workflow step checks the install before it starts: that nothing else
+manages the release. Needs KubeVela 1.12 or later and Kubernetes 1.33 or later. It runs in `o11y-system` under 0.3.1's
+names, so `kube-state-metrics.o11y-system:8080` still answers, and `vela addon upgrade kube-state-metrics` takes 0.3.1,
+whose image is gone from Docker Hub, to 1.0.0 in place. The chart has no CRDs. Disabling uninstalls it everywhere and
+leaves the namespace.
 
 The guide is `docs/index.md`, published at https://kubevela.io/addons/catalog/kube-state-metrics/guide.

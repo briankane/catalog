@@ -15,10 +15,10 @@ parameter: {
 	// +usage=Make a ServiceMonitor, for a Prometheus operator or an agent that reads them, with the job named kube-state-metrics and the series' own namespace, pod and container labels kept. Needs the Prometheus operator's CRDs (monitoring.coreos.com) on every cluster in clusters. Off, the Service carries prometheus.io scrape annotations (scrape, port and path) instead, for a Prometheus that reads them
 	// +ui:label=ServiceMonitor
 	monitoring: *false | bool
-	// +usage=Put KubeVela's Application labels (app.oam.dev/name, app.oam.dev/namespace and app.oam.dev/component) on the kube_<kind>_labels series of Deployments, StatefulSets, DaemonSets, Jobs, CronJobs and Pods, so a query or dashboard can pick out an Application's workloads. One series per object either way
+	// +usage=Put KubeVela's Application labels (app.oam.dev/name, app.oam.dev/namespace and app.oam.dev/component) on the labels series (kube_deployment_labels and the like) of Deployments, StatefulSets, DaemonSets, Jobs, CronJobs and Pods, so a query or dashboard can pick out an Application's workloads. One series per object either way
 	// +ui:label=Application Labels
 	applicationLabels: *true | bool
-	// +usage=More object labels to carry on the kube_<kind>_labels series, per kind, such as team on pods. Each label is one more series label, not one more series
+	// +usage=More object labels to carry on the labels series, such as kube_pod_labels, per kind, such as team on pods. Each label is one more series label, not one more series
 	// +ui:advanced
 	// +ui:label=More Labels
 	labels?: [...{
