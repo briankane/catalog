@@ -358,30 +358,12 @@ _install: {
 	}
 }
 
-// Flux and Argo CD get the agents' release as a component of its own, after the operator's, so disabling deletes it
-// first on every installer.
-_split:  parameter.chartInstall && parameter.installWith != "vela"
-_agents: "fluent-bit"
-_installComponents: [
-	for c in _install.components if !_split || c.name != _install.name {c},
-	if _split for c in _install.components if c.name == _install.name {
-		{for k, v in c if k != "properties" {(k): v}}
-		properties: objects: [for o in c.properties.objects if o.metadata.name != _agents {o}]
-	},
-	if _split for c in _install.components if c.name == _install.name {
-		name: _agents
-		type: "k8s-objects"
-		dependsOn: [c.name]
-		properties: objects: [for o in c.properties.objects if o.metadata.name == _agents {o}]
-	},
-]
-
 output: {
 	apiVersion: "core.oam.dev/v1beta1"
 	kind:       "Application"
 	spec: {
 		components: [
-			for c in _installComponents {c},
+			for c in _install.components {c},
 			if parameter.chartInstall {_platform},
 			if parameter.chartInstall if len(_credentialed) > 0 {_withCredentials},
 			{
@@ -392,11 +374,6 @@ output: {
 		]
 		policies: [
 			for p in _install.policies {p},
-			if _split {
-				name: "fluent-bit-agents-first"
-				type: "garbage-collect"
-				properties: order: "dependency"
-			},
 			if parameter.chartInstall {_install._ownComponents},
 			if parameter.chartInstall if len(_credentialed) > 0 {
 				name: "fluent-bit-components-first"
