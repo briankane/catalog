@@ -332,27 +332,39 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 
 // Installers and versions
 
-"with Flux: four HelmReleases from the OCI repository, in order, after the bootstrap Job": test.#AddonRender & _substrate & {
+"with Flux: four HelmReleases from the OCI repository, a component each, in order, after the bootstrap Job": test.#AddonRender & _substrate & {
 	parameter: installWith: "flux"
-	expect: components: "agent-substrate": {
-		dependsOn: [=~"^agent-substrate-bootstrap-[0-9a-f]{10}$"]
-		properties: {
-			objects: [{
+	expect: components: {
+		"substrate-crds": {
+			dependsOn: [=~"^agent-substrate-bootstrap-[0-9a-f]{10}$"] @exact()
+			properties: objects: [{
 				kind: "HelmRepository"
 				spec: {url: _oci, type: "oci"}
 			}, {
 				kind: "HelmRelease"
 				metadata: name: "substrate-crds"
 				spec: {releaseName: "substrate-crds", targetNamespace: "ate-system", dependsOn?: _|_}
-			}, {
+			}] @exact()
+		}
+		"substrate-podcert": {
+			dependsOn: ["substrate-crds"] @exact()
+			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "substrate-podcert"
 				spec: dependsOn: [{name: "substrate-crds", namespace: "vela-system"}]
-			}, {
+			}] @exact()
+		}
+		"substrate-atelet": {
+			dependsOn: ["substrate-podcert"] @exact()
+			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "substrate-atelet"
 				spec: dependsOn: [{name: "substrate-podcert", namespace: "vela-system"}]
-			}, {
+			}] @exact()
+		}
+		substrate: {
+			dependsOn: ["substrate-atelet"] @exact()
+			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "substrate"
 				spec: {
@@ -362,20 +374,20 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 			}] @exact()
 		}
 	}
+	expect: application: spec: policies: [{name: "agent-substrate-gc-order", type: "garbage-collect", properties: order: "dependency"}] @contains()
 	expect: plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cloudnative-pg", version: ">=1.0.0"}]
 }
 
-"with Argo CD: four Applications, each chart from its OCI path": test.#AddonRender & _substrate & {
+"with Argo CD: four Applications, each chart from its OCI path, a component each": test.#AddonRender & _substrate & {
 	parameter: installWith: "argo"
-	expect: components: "agent-substrate": properties: {
-		objects: [{
+	expect: components: {
+		"substrate-crds": properties: objects: [{
 			metadata: name: "substrate-crds"
 			spec: source: {repoURL: "\(_oci)/substrate-crds", path: ".", targetRevision: "1.0.1"}
-		}, {
-			metadata: name: "substrate-podcert"
-		}, {
-			metadata: name: "substrate-atelet"
-		}, {
+		}] @exact()
+		"substrate-podcert": properties: objects: [{metadata: name: "substrate-podcert"}] @exact()
+		"substrate-atelet": properties: objects: [{metadata: name: "substrate-atelet"}] @exact()
+		substrate: properties: objects: [{
 			metadata: name: "substrate"
 			spec: destination: namespace: "ate-system"
 		}] @exact()
@@ -392,7 +404,7 @@ _bootstrap: {type: "task", dependsOn: ["agent-substrate-bootstrap-access"]}
 
 "takes a range within 1.x with Flux": test.#AddonRender & _substrate & {
 	parameter: {version: "~1.0.1", installWith: "flux"}
-	expect: components: "agent-substrate": properties: {
+	expect: components: substrate: properties: {
 		objects: [{kind: "HelmRelease", spec: chart: spec: version: "~1.0.1"}] @contains()
 	}
 }
