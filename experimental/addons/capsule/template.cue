@@ -34,8 +34,8 @@ _capsule: {
 	}
 	manager: {
 		options: {
-			users:                   *parameter.users | _
-			administrators:          *parameter.administrators | _
+			users: *parameter.users | _
+			administrators: *[if parameter.administrators != _|_ for a in parameter.administrators {a}] | _
 			forceTenantPrefix:       *parameter.forceTenantPrefix | _
 			protectedNamespaceRegex: *parameter.protectedNamespaceRegex | _
 		}
@@ -51,9 +51,9 @@ _capsule: {
 	proxy: {
 		enabled: *parameter.proxy.enabled | _
 		if parameter.proxy.enabled {
-			options: generateCertificates: *Own | _
+			options: generateCertificates:     *Own | _
 			certManager: generateCertificates: *!Own | _
-			service: type: *parameter.proxy.serviceType | _
+			service: type:                     *parameter.proxy.serviceType | _
 			if parameter.proxy.ingressHost != _|_ {
 				ingress: {
 					enabled: *true | _
