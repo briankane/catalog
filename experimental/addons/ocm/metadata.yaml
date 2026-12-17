@@ -1,0 +1,13 @@
+name: ocm
+version: 1.0.0
+description: Open Cluster Management brings the clusters joined to an OCM hub into KubeVela, each registered with a short-lived token and reached through a tunnel it opens, with Placements to choose clusters for an Application.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/open-cluster-management/icon/color/ocm-icon-color.svg
+url: https://open-cluster-management.io
+
+tags:
+  - Incubating
+  - Scheduling & Orchestration
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0-0"
