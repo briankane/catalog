@@ -1,0 +1,13 @@
+name: kube-state-metrics
+version: 1.0.0
+description: Runs kube-state-metrics on each cluster it targets, for metrics on the state of the objects the Kubernetes API holds, such as Deployments, Pods and Jobs, with KubeVela's Application labels on each workload, scraped through annotations or a ServiceMonitor.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubernetes/icon/color/kubernetes-icon-color.svg
+url: https://github.com/kubernetes/kube-state-metrics/
+
+tags:
+  - Non-CNCF
+  - Observability
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

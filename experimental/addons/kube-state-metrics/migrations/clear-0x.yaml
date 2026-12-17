@@ -1,0 +1,3 @@
+kind: migration
+description: Deletes 0.3.x's kube-state-metrics (its Deployment, Service and ServiceAccount kube-state-metrics), whose names the chart takes, so the chart installs in its place under the same names. No series are collected for the seconds until the chart's kube-state-metrics starts
+from: {major: 0}
