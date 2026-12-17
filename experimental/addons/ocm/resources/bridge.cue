@@ -44,6 +44,16 @@ _push: {
 		}
 		id: {group: "rbac.authorization.k8s.io", resource: "clusterrolebindings", name: "kubevela-bridge"}
 	}]
+	// KubeVela's own identity, for discovery: impersonating it is allowed, and nothing is bound to it.
+	"tenant/kubevela": [{
+		manifest: {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRole"
+			metadata: {name: "kubevela-bridge:kubevela", labels: {(_aggregate): _hub}}
+			rules: [{apiGroups: [""], resources: ["users"], verbs: ["impersonate"], resourceNames: ["\(_prefix)kubevela"]}]
+		}
+		id: {group: "rbac.authorization.k8s.io", resource: "clusterroles", name: "kubevela-bridge:kubevela"}
+	}]
 	for t in parameter.bridge.tenants {
 		"tenant/\(t.name)": [{
 			manifest: {
@@ -94,12 +104,19 @@ _push: {
 	}
 }
 
-// _proxyConfig maps each tenant's hub identities to its user on the clusters. A request matching none is sent as
-// itself, which the clusters let impersonate nothing.
+// _proxyConfig maps each tenant's hub identities to its user on the clusters, and KubeVela's controller to a user of its
+// own with no rights beyond discovery. A request matching none is sent as itself, which the clusters let impersonate
+// nothing.
 _proxyConfig: {
 	apiVersion: "cluster.core.oam.dev/v1alpha1"
 	kind:       "ClusterGatewayProxyConfiguration"
 	spec: clientIdentityExchanger: rules: [
+		{
+			name: "kubevela"
+			type: "StaticMappingIdentityExchanger"
+			source: user: "system:serviceaccount:vela-system:\(parameter.bridge.kubevelaServiceAccount)"
+			target: user: "\(_prefix)kubevela"
+		},
 		for t in parameter.bridge.tenants for r in [
 			if t.users != _|_ for i, u in t.users {name: "\(t.name)-user-\(i)", source: user: u},
 			if t.groups != _|_ for i, g in t.groups {name: "\(t.name)-group-\(i)", source: group: g},
@@ -162,6 +179,20 @@ _bridgePolicy: {
 		message:    "the ocm bridge pushes only the impersonate-only RBAC, its tenants' bindings and namespaces, and the agent's egress policy, through kubevela-bridge-rbac, orphaned"
 	}]
 }
+
+// KubeVela's controller reads the PlacementDecisions the placement-decision source lists, in an Application's namespace.
+_decisionReader: [{
+	apiVersion: "rbac.authorization.k8s.io/v1"
+	kind:       "ClusterRole"
+	metadata: name: "kubevela:ocm-placement-decisions"
+	rules: [{apiGroups: ["cluster.open-cluster-management.io"], resources: ["placementdecisions"], verbs: ["get", "list"]}]
+}, {
+	apiVersion: "rbac.authorization.k8s.io/v1"
+	kind:       "ClusterRoleBinding"
+	metadata: name: "kubevela:ocm-placement-decisions"
+	roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: "kubevela:ocm-placement-decisions"}
+	subjects: [{kind: "ServiceAccount", name: parameter.bridge.kubevelaServiceAccount, namespace: "vela-system"}]
+}]
 
 _bridgeObjects: [
 	{

@@ -71,7 +71,7 @@ _objects: {
 				}
 			}
 			"managed-serviceaccount": dependsOn: [=~"^ocm-crds-", "cluster-manager"] @exact()
-			"ocm-bridge-placement": dependsOn: ["cluster-manager"]
+			"ocm-bridge-placement": dependsOn: ["ocm-namespace", "cluster-manager"]
 		}
 		application: spec: workflow: steps: [_, {name: "hub-check", properties: hubInstall: true}, ...]
 		application: spec: components: [{name: =~"^ocm-crds-", properties: env: [_, {value: =~"^https://raw.githubusercontent.com/open-cluster-management-io/ocm/v1.4.0/deploy/cluster-manager/chart/cluster-manager/crds/0000_01_operator.open-cluster-management.io_clustermanagers.crd.yaml "}, _]}] @contains()
@@ -82,6 +82,13 @@ _objects: {
 	addon: ".."
 	parameter: _on
 	expect: components: "ocm-bridge-placement": properties: objects: [{
+		kind: "ClusterRole"
+		metadata: name: "kubevela:ocm-placement-decisions"
+		rules: [{apiGroups: ["cluster.open-cluster-management.io"], resources: ["placementdecisions"], verbs: ["get", "list"]}] @exact()
+	}, {
+		kind: "ClusterRoleBinding"
+		subjects: [{kind: "ServiceAccount", name: "kubevela-vela-core", namespace: "vela-system"}] @exact()
+	}, {
 		kind: "ManagedClusterSetBinding"
 		metadata: {name: "global", namespace: "open-cluster-management-addon"}
 		spec: clusterSet: "global"
@@ -95,7 +102,7 @@ _objects: {
 "placement narrows the clusters by set and label": test.#AddonRender & {
 	addon: ".."
 	parameter: _on & {placement: {clusterSets: ["edge", "eu"], labels: tier: "prod"}}
-	expect: components: "ocm-bridge-placement": properties: objects: [{metadata: name: "edge"}, {metadata: name: "eu"}, {
+	expect: components: "ocm-bridge-placement": properties: objects: [_, _, {metadata: name: "edge"}, {metadata: name: "eu"}, {
 		kind: "Placement"
 		spec: {clusterSets: ["edge", "eu"], predicates: [{requiredClusterSelector: labelSelector: matchLabels: {tier: "prod"} @exact()}]} @exact()
 	}] @exact()
@@ -147,7 +154,7 @@ _objects: {
 				{expression: =~"ocm-bridge-record"},
 				{expression: =~"duration\\('24h'\\)"},
 				{expression: =~"managed-serviceaccount"},
-				{expression: =~"kubevela-bridge-rbac.*Orphan.*kubevela:hub:hub:"},
+				{expression: =~"kubevela-bridge-rbac.*Orphan.*r.resourceNames.all\\(n, n.startsWith\\('kubevela:hub:hub:'\\)\\)"},
 			] @exact()
 		}
 	}, {kind: "ValidatingAdmissionPolicyBinding", spec: {policyName: "kubevela-ocm-bridge", validationActions: ["Deny"]}}] @contains()
@@ -185,7 +192,7 @@ _objects: {
 		data: "config.json": =~"\\^system:serviceaccount:team-a:\\[\\^:\\]\\+\\$"
 		data: "config.json": =~"\"rb/team-b/team-b\":\\[\\{\"manifest\":\\{\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"kind\":\"RoleBinding\""
 		data: "config.json": =~"\"name\":\"view\""
-		data: "config.json": =~"\"tenant/team-a\""
+		data: "config.json": =~"\"tenant/team-a\":\\[\\{\"manifest\":\\{.{0,300}\"verbs\":\\[\"impersonate\"\\],\"resourceNames\":\\[\"kubevela:hub:hub:team-a\"\\]\\}\\]\\}"
 		data: "config.json": =~"\"ns/shared\""
 		data: "config.json": !~"netpol"
 	}] @contains()
@@ -283,6 +290,23 @@ _objects: {
 	addon: ".."
 	parameter: _on & {bridge: tenants: [{name: "ops", users: ["o"], namespaces: ["open-cluster-management-agent"]}]}
 	expect: error: =~"ops can't be given open-cluster-management-agent"
+}
+
+"refuses a tenant named kubevela, KubeVela's own identity": test.#AddonRender & {
+	addon: ".."
+	parameter: _on & {bridge: tenants: [{name: "kubevela", users: ["x"], namespaces: ["a"]}]}
+	expect: error: =~"kubevela is the name KubeVela's own identity takes"
+}
+
+"KubeVela's controller maps to an identity of its own, which nothing binds": test.#AddonRender & {
+	addon: ".."
+	parameter: _on & _tenants
+	expect: components: "ocm-bridge": properties: objects: [{
+		kind: "ConfigMap"
+		data: "config.json": =~"system:serviceaccount:vela-system:kubevela-vela-core.{1,30}target.{1,30}kubevela:hub:hub:kubevela"
+		data: "config.json": =~"tenant/kubevela.{1,200}kubevela-bridge:kubevela.{1,200}kubevela:hub:hub:kubevela"
+		data: "config.json": !~"rb/kubevela"
+	}] @contains()
 }
 
 "refuses a tenant listed twice": test.#AddonRender & {

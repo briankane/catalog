@@ -36,10 +36,13 @@ _dec: {
 	}
 }
 
-"another namespace's Placement": test.#SourceExec & _source & {
+"never another namespace's Placement, whatever it's given": test.#SourceExec & _source & {
 	parameter: {placement: "edge", namespace: "platform"}
 	resources: [(_dec & {_ns: "platform", _clusters: ["eu-1"]}).out, (_dec & {_clusters: ["us-1"]}).out]
-	expect: output: clusters: ["eu-1"]
+	expect: {
+		output: clusters: ["us-1"]
+		calls: "vela/kube": "#List": [{$params: filter: namespace: "shop"}]
+	}
 }
 
 "no clusters before OCM decides": test.#SourceExec & _source & {
