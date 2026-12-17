@@ -459,7 +459,12 @@ _crdURL: {
 					install: crds: "Skip"
 					values: config: jetstream: enabled: true
 				}
-			}, {
+			}] @exact()
+		}
+		components: nack: {
+			type: "k8s-objects"
+			dependsOn: [=~"^nats-crds-[0-9a-f]{10}$", "nats"] @exact()
+			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "nack"
 				spec: {
@@ -472,8 +477,9 @@ _crdURL: {
 				}
 			}] @exact()
 		}
-		components: nack?: _|_
 		application: spec: components: [_crdsJob] @contains()
+		// NACK goes before the NATS servers it manages streams on, on disable.
+		application: spec: policies: [{name: "nats-gc-order", type: "garbage-collect", properties: order: "dependency"}] @contains()
 		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
 	}
 }
@@ -491,7 +497,11 @@ _crdURL: {
 					source: {repoURL: "https://nats-io.github.io/k8s/helm/charts/", chart: "nats", targetRevision: "2.15.3", helm: {releaseName: "nats", skipCrds: true, values: =~"enabled: true"}}
 					destination: namespace: "nats"
 				}
-			}, {
+			}] @exact()
+		}
+		components: nack: {
+			dependsOn: [=~"^nats-crds-[0-9a-f]{10}$", "nats"] @exact()
+			properties: objects: [{
 				kind: "Application"
 				metadata: name: "nack"
 				spec: {
@@ -530,4 +540,13 @@ _crdURL: {
 	addon: ".."
 	facts: {vela: "v1.12.0", kubernetes: "v1.32.4"}
 	expect: error: =~"1\\.33"
+}
+
+"flux without the servers: NACK's component holds the repository and its HelmRelease": test.#AddonRender & {
+	addon: ".."
+	parameter: {installWith: "flux", server: false, natsURL: "nats://nats.messaging.svc:4222"}
+	expect: components: {
+		nats?: _|_
+		nack: properties: objects: [{kind: "HelmRepository", metadata: name: "nats"}, {kind: "HelmRelease", metadata: name: "nack", spec: chart: spec: sourceRef: name: "nats"}] @exact()
+	}
 }
