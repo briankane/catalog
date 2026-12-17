@@ -163,7 +163,7 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 		}
 		"fluent-bit": {
 			type: "k8s-objects"
-			dependsOn: ["fluent-operator"] @exact()
+			dependsOn: [=~"^fluent-operator-crds-[0-9a-f]{10}$", "fluent-operator"] @exact()
 			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "fluent-bit"
@@ -194,7 +194,7 @@ _everyNamespace: #"^(?:[0-9a-f]{32}\.)?kube\."#
 		}
 		"fluent-bit": {
 			type: "k8s-objects"
-			dependsOn: ["fluent-operator"] @exact()
+			dependsOn: [=~"^fluent-operator-crds-[0-9a-f]{10}$", "fluent-operator"] @exact()
 			properties: objects: [{
 				kind: "Application"
 				metadata: name: "fluent-bit"
