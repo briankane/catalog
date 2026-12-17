@@ -105,5 +105,5 @@ _from3x: {
 
 "the uninstall can be switched off, leaving the old release to remove by hand": _from3x & test.#AddonRender & {
 	parameter: migration: "uninstall-3x": false
-	expect: application: spec: components: [{name: =~"^trivy-operator-migrate-pre-", properties: cmd: [=~#""uninstall-3x":false"#] @contains()}] @contains()
+	expect: application: spec: components: [{name: =~"^migrate-pre-", properties: cmd: [=~#""uninstall-3x":false"#] @contains()}] @contains()
 }
