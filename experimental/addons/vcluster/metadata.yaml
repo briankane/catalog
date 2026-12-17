@@ -1,0 +1,13 @@
+name: vcluster
+version: 1.0.0
+description: Virtual Kubernetes clusters as KubeVela components, registered so Applications can deploy into them.
+icon: https://static.loft.sh/branding/logos/vcluster/icon/2025/vcluster_icon.svg
+url: https://vcluster.com
+
+tags:
+  - Non-CNCF
+  - Certified Kubernetes - Distribution
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
