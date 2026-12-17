@@ -99,7 +99,7 @@ _from113: {
 "each migration is on by default and can be switched off": _from113 & test.#AddonRender & {
 	parameter: migration: "takeover-1x": false
 	expect: application: spec: components: [{
-		name: =~"^terraform-controller-migrate-pre-"
+		name: =~"^migrate-pre-"
 		properties: cmd: [_, _, _, _, _, _, _, _, _, _, _, "-params", #"{"enabled":true,"takeover-1x":false}"#, _, _, _, _]
 	}] @contains()
 }
