@@ -3,12 +3,14 @@ import (
 	"strconv"
 	"strings"
 	"vela/helm"
-	"vela/kube"
 )
 
 vcluster: {
 	type:        "component"
 	description: "A virtual Kubernetes cluster, run by vCluster in a namespace of its own, and registered with KubeVela so Applications can deploy into it."
+	// The chart's own cluster-wide access, for Applications outside vela-system: honoured with the controller's
+	// --enable-definition-cluster-scoped-types.
+	annotations: "definition.oam.dev/allowed-cluster-scoped-types": "ClusterRole.v1.rbac.authorization.k8s.io,ClusterRoleBinding.v1.rbac.authorization.k8s.io"
 	attributes: {
 		workload: type: "autodetects.core.oam.dev"
 		status: {
@@ -16,13 +18,14 @@ vcluster: {
 				// The status sees parameters as written, without their defaults.
 				_register: *parameter.register | true
 				_ns: [if parameter.namespace != _|_ {parameter.namespace}, "vcluster-\(context.name)"][0]
-				_cp: [for k in ["statefulset", "deployment"] if context.outputs["\(k)-\(context.name)"] != _|_ {context.outputs["\(k)-\(context.name)"]}]
-				_w: [for w in _cp {w}, {}][0]
+				_w: *context.output | {}
 				_want: *_w.spec.replicas | 1
-				_ready: len(_cp) > 0 && (*_w.status.readyReplicas | 0) == _want && (*_w.status.updatedReplicas | 0) == _want && (*_w.status.observedGeneration | 0) >= (*_w.metadata.generation | 1)
+				_ready: (*_w.kind | "") =~ "^(StatefulSet|Deployment)$" && (*_w.status.readyReplicas | 0) == _want && (*_w.status.updatedReplicas | 0) == _want && (*_w.status.observedGeneration | 0) >= (*_w.metadata.generation | 1)
 				// Only the cluster Secret's labels and annotations are read: never its data.
 				_m: *context.outputs["cluster-secret"].metadata | {}
-				_registered: !_register || ((*_m.labels["cluster.core.oam.dev/cluster-credential-type"] | "") != "" && (*_m.annotations["vcluster.oam.dev/registered-at"] | "") != "")
+				// A spoke's status reads its objects from the spoke, so the hub's cluster Secret can't be seen there.
+				_fromSpoke: context.outputs["register-deployment"] != _|_
+				_registered: !_register || _fromSpoke || ((*_m.labels["cluster.core.oam.dev/cluster-credential-type"] | "") != "" && (*_m.annotations["vcluster.oam.dev/registered-at"] | "") != "")
 				isHealth: _ready && _registered
 				"""#
 			customStatus: #"""
@@ -30,22 +33,19 @@ vcluster: {
 				_register: *parameter.register | true
 				_ns: [if parameter.namespace != _|_ {parameter.namespace}, "vcluster-\(context.name)"][0]
 				_cluster: [if parameter.cluster.name != _|_ {parameter.cluster.name}, context.name][0]
-				_cp: [for k in ["statefulset", "deployment"] if context.outputs["\(k)-\(context.name)"] != _|_ {context.outputs["\(k)-\(context.name)"]}]
-				_w: [for w in _cp {w}, {}][0]
+				_w: *context.output | {}
 				_want: *_w.spec.replicas | 1
-				_ready: len(_cp) > 0 && (*_w.status.readyReplicas | 0) == _want && (*_w.status.updatedReplicas | 0) == _want && (*_w.status.observedGeneration | 0) >= (*_w.metadata.generation | 1)
+				_ready: (*_w.kind | "") =~ "^(StatefulSet|Deployment)$" && (*_w.status.readyReplicas | 0) == _want && (*_w.status.updatedReplicas | 0) == _want && (*_w.status.observedGeneration | 0) >= (*_w.metadata.generation | 1)
 				// Only the cluster Secret's labels and annotations are read: never its data.
 				_meta: *context.outputs["cluster-secret"].metadata | {}
 				_registered: (*_meta.labels["cluster.core.oam.dev/cluster-credential-type"] | "") != "" && (*_meta.annotations["vcluster.oam.dev/registered-at"] | "") != ""
-				_logs: [
-					// A spoke's virtual cluster is registered by a mover on the hub.
-					if context.outputs["register-deployment"] != _|_ {"kubectl logs -n vela-system deploy/vc-\(_cluster)-register"},
-					"kubectl logs -n \(_ns) -l app=vcluster,release=\(context.name) -c kubevela-register",
-				][0]
+				// A spoke's status reads its objects from the spoke, so the hub's cluster Secret can't be seen there.
+				_fromSpoke: context.outputs["register-deployment"] != _|_
 				message: [
 					if !_ready {"Starting"},
 					if !_register {"Ready, not registered"},
-					if !_registered {"Waiting for registration (\(_logs))"},
+					if _fromSpoke {"Ready; the hub registers it once it answers at its exposed address (kubectl logs -n vela-system deploy/vc-\(_cluster)-register)"},
+					if !_registered {"Waiting for registration (kubectl logs -n \(_ns) -l app=vcluster,release=\(context.name) -c kubevela-register)"},
 					"Ready",
 				][0]
 				"""#
@@ -75,19 +75,23 @@ template: {
 		// +ui:label=vCluster Chart Version
 		// +ui:optionsFrom=chart:https://charts.loft.sh/vcluster
 		version: *"0.38.1" | string
-		// +usage=Kubernetes version the virtual cluster runs, as a tag such as v1.35.12: v1.33.0 or later, among those vCluster ships. Unset: the chart's own, v1.36.8 on 0.38.1. vCluster can't go back, so a version older than the one the virtual cluster runs is refused
+		// +usage=Kubernetes version the virtual cluster runs, as a tag such as v1.35.12: v1.33.0 or later, among those vCluster ships. Unset: the chart's own, v1.36.8 on 0.38.1. vCluster can't go back to an older version once it has run a newer one
 		// +ui:label=Kubernetes Version
 		// +ui:placeholder=v1.36.8
 		kubernetesVersion?: string & =~"^v1\\.[0-9]+\\.[0-9]+$"
 		// +usage=Host namespace the virtual cluster runs in; one virtual cluster per namespace. Default: vcluster- and the component's name
 		// +ui:label=Namespace
 		namespace?: string & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-		// +usage=Make the namespace and own it, so deleting the component deletes it and everything in it: the virtual cluster's storage, its kubeconfig Secrets and every pod synced from it. Off: the namespace must exist already, and is left behind
+		// +usage=Make the namespace when it is missing. Deleting the component deletes the virtual cluster, its volume and its kubeconfig Secrets, and leaves the namespace. Off: the namespace must exist already
 		// +ui:label=Create Namespace
 		createNamespace: *true | bool
 		// +usage=Register the virtual cluster with KubeVela, so Applications can deploy into it by its cluster name. A virtual cluster on another cluster than the hub needs expose, so the hub can reach it
 		// +ui:label=Register With KubeVela
 		register: *true | bool
+		// +usage=Namespaces to make inside the virtual cluster when it starts, for Applications to deploy into: KubeVela checks a namespace exists before it deploys there
+		// +ui:label=Namespaces
+		// +ui:placeholder=shop
+		namespaces?: [...string & =~"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"]
 		// +usage=How the virtual cluster is registered
 		// +ui:label=Cluster
 		// +ui:showWhen=register
@@ -497,6 +501,7 @@ template: {
 		for p in _version.problems {p},
 		for p in _k8s.problems {p},
 		for p in _values.problems {p},
+		if parameter.register && context.appNamespace != "vela-system" {"registering writes the cluster Secret into vela-system, which only an Application in vela-system may write: put this Application in vela-system, or set register: false"},
 		if parameter.register && _cluster == "local" {"cluster.name local is the hub's own name: name the virtual cluster something else"},
 		if context.namespace != context.appNamespace {"the component is placed with a topology policy's namespace, \(context.namespace), which would move the cluster Secret out of vela-system and the chart's objects out of its namespace: leave namespace off that policy, and set the virtual cluster's own with namespace"},
 		if parameter.quota != _|_ && !parameter.isolation {"quota needs isolation: the quota is set on the namespace only with isolation on"},
@@ -504,46 +509,9 @@ template: {
 		if parameter.register && !_onHub && _expose == "" {"registering a virtual cluster on \(_here) needs expose: the hub reaches it at the address it is exposed on. Set expose, or register: false and reach it with vcluster connect"},
 	]
 
-	// A running virtual cluster can't go back to an older Kubernetes. Only one with state can be read: without
-	// persistence the next start is a fresh cluster anyway.
-	if len(_problems) == 0 && parameter.kubernetesVersion != _|_ && parameter.persistence.enabled {
-		_live: kube.#List & {$params: {
-			cluster: _here
-			resource: {apiVersion: "apps/v1", kind: "StatefulSet"}
-			filter: {namespace: _ns, matchingLabels: {app: "vcluster", release: _name}}
-		}}
-		_running: [
-			for s in *_live.$returns.items | [] for c in *s.spec.template.spec.initContainers | [] if c.image =~ "/kubernetes:v1\\.[0-9]+\\.[0-9]+(-full)?$" {
-				let Tag = strings.TrimSuffix(strings.Split(c.image, ":")[len(strings.Split(c.image, ":"))-1], "-full")
-				let P = strings.Split(strings.TrimPrefix(Tag, "v"), ".")
-				tag:   Tag
-				minor: strconv.Atoi(P[1])
-				patch: strconv.Atoi(P[2])
-			},
-		]
-	}
-	_running: *[] | [...]
-	_liveProblems: [
-		for r in _running if _k8s.minor < r.minor || (_k8s.minor == r.minor && _k8s.patch < r.patch) {
-			"kubernetesVersion \(parameter.kubernetesVersion) is older than \(r.tag), which the virtual cluster runs: vCluster can't go back to an older Kubernetes"
-		},
-	]
+	errs: _problems
 
-	errs: [for p in _problems {p}, for p in _liveProblems {p}]
-
-	// Helm would make a missing namespace itself, and KubeVela refuses to take over what it didn't make, so the first
-	// pass makes the namespace and the next one installs into it.
-	if len(_problems) == 0 && parameter.createNamespace {
-		_nsList: kube.#List & {$params: {
-			cluster: _here
-			resource: {apiVersion: "v1", kind: "Namespace"}
-			filter: matchingLabels: "kubernetes.io/metadata.name": _ns
-		}}
-		_nsPresent: len(*_nsList.$returns.items | []) > 0
-	}
-	_nsPresent: *false | bool
-	_nsReady:   !parameter.createNamespace || _nsPresent
-	_install: len(_problems) == 0 && len(_liveProblems) == 0 && _nsReady
+	_install: len(_problems) == 0
 
 	// The register script moves the token vCluster writes into vc-<name>-kubevela onto the cluster Secret, so it never
 	// passes through KubeVela. It reads the source directly on the hub, or through cluster-gateway's proxy, as itself,
@@ -772,6 +740,9 @@ template: {
 				fromHost: ingressClasses: enabled: *true | _
 			}
 		}
+		if parameter.namespaces != _|_ if len(parameter.namespaces) > 0 {
+			experimental: deploy: vcluster: manifests: *strings.Join([for n in parameter.namespaces {"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: \(n)\n"}], "---\n") | _
+		}
 		telemetry: enabled: *parameter.telemetry | _
 	}
 
@@ -780,7 +751,7 @@ template: {
 			chart: {source: "vcluster", repoURL: "https://charts.loft.sh", version: parameter.version}
 			release: {name: _name, namespace: _ns}
 			values: _chartValues
-			options: {createNamespace: false, cache: key: "\(context.appName)-\(_name)"}
+			options: {createNamespace: parameter.createNamespace, cache: key: "\(context.appName)-\(_name)"}
 			"context": {
 				appName:      context.appName
 				appNamespace: context.appNamespace
@@ -794,18 +765,11 @@ template: {
 	_chart: *[] | [...]
 	_workload: [for r in _chart if (r.kind == "StatefulSet" || r.kind == "Deployment") && r.metadata.name == _name {r}]
 
-	// The Namespace when the component owns it; otherwise the control plane.
-	if parameter.createNamespace {
-		output: {
-			apiVersion: "v1"
-			kind:       "Namespace"
-			metadata: name: _ns
-		}
-	}
-	if !parameter.createNamespace && len(_workload) > 0 {
+	// The control plane, a StatefulSet, or a Deployment without persistence.
+	if len(_workload) > 0 {
 		output: _workload[0]
 	}
-	_primary: [if !parameter.createNamespace for w in _workload {"\(strings.ToLower(w.kind))-\(_name)"}, ""][0]
+	_primary: [for w in _workload {"\(strings.ToLower(w.kind))-\(_name)"}, ""][0]
 
 	// On a spoke the registration pieces live on the hub, where the cluster Secret is.
 	let Hub = [if !_onHub {{metadata: labels: "app.oam.dev/cluster": "local"}}, {}][0]
