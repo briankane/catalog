@@ -138,7 +138,7 @@ _from0x: {
 		}
 		application: spec: {
 			components: [{
-				name: =~"^dex-migrate-pre-"
+				name: =~"^migrate-pre-"
 				properties: cmd: [_, _, _, _, _, _, "0.26.0", _, "https://charts.dexidp.io", _, "dex", "-params", _, "-context", =~#""namespace":"vela-system""#, _, _]
 			}] @contains()
 		}
@@ -149,7 +149,7 @@ _from0x: {
 	parameter: migration: "takeover-0x": false
 	expect: application: spec: {
 		components: [{
-			name: =~"^dex-migrate-pre-[0-9a-f]{10}$"
+			name: =~"^migrate-pre-[0-9a-f]{10}$"
 			type: "task"
 			properties: {
 				restart: "OnFailure"
