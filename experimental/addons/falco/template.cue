@@ -101,8 +101,8 @@ let Artifact = "artifact.falcosecurity.dev/v1alpha1"
 _instance: {
 	name: "falco-instance"
 	type: "k8s-objects"
-	// The operator's chart on vela, the HelmReleases or Applications otherwise: Falco and its artifacts go before them.
-	dependsOn: [[if parameter.installWith == "vela" {"falco-operator"}, "falco"][0]]
+	// The operator's chart, on every installer: Falco and its artifacts go before it.
+	dependsOn: ["falco-operator"]
 	properties: objects: [{
 		apiVersion: "instance.falcosecurity.dev/v1alpha1"
 		kind:       "Falco"
@@ -286,11 +286,6 @@ output: {
 				if parameter.clusters != _|_ {clusters: parameter.clusters}
 				if parameter.clusters == _|_ {clusterLabelSelector: {}}
 			}
-		}, if parameter.chartInstall {
-			// Falco and its artifacts go before the operator, which releases what the sidecars hold on their nodes.
-			name: "falco-instance-first"
-			type: "garbage-collect"
-			properties: order: "dependency"
 		}]
 	}
 }
