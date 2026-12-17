@@ -108,7 +108,13 @@ image (`migration.image` names a mirror's copy). They read, and never write.
   offers `/dev/kvm`, unless `emulation` is on, as no VM could start there. KubeVirt is installed either way: set
   `emulation=true`, or take the cluster out of `clusters`.
 
-The addon's workflow fails with the check's message, so `vela status addon-kubevirt -n vela-system` says what's wrong.
+A check that refuses keeps retrying, so the addon waits, unhealthy, until what it found is put right: set
+`emulation=true`, and the next try passes. `vela status addon-kubevirt -n vela-system` names the check that's waiting,
+such as `verify-1a2b3c4d5e is not healthy`, and its Job's log on that cluster says why:
+
+```shell
+kubectl -n vela-system logs job/addon-kubevirt-verify-1a2b3c4d5e
+```
 
 ### Parameters
 

@@ -66,6 +66,11 @@ func operator(namespace, name string, labels map[string]string) *appsv1.Deployme
 
 // custom is a KubeVirt or CDI custom resource with the phase and Available condition given; an empty phase has no status.
 func custom(kind, phase, available string, labels map[string]string) *unstructured.Unstructured {
+	return customProgressing(kind, phase, available, "False", labels)
+}
+
+// customProgressing is custom with its Progressing condition too, which is True through an upgrade.
+func customProgressing(kind, phase, available, progressing string, labels map[string]string) *unstructured.Unstructured {
 	u := &unstructured.Unstructured{}
 	if kind == "KubeVirt" {
 		u.SetAPIVersion("kubevirt.io/v1")
@@ -80,7 +85,10 @@ func custom(kind, phase, available string, labels map[string]string) *unstructur
 	if phase != "" {
 		u.Object["status"] = map[string]interface{}{
 			"phase":      phase,
-			"conditions": []interface{}{map[string]interface{}{"type": "Available", "status": available, "message": "x"}},
+			"conditions": []interface{}{
+				map[string]interface{}{"type": "Available", "status": available, "message": "x"},
+				map[string]interface{}{"type": "Progressing", "status": progressing, "message": "x"},
+			},
 		}
 	}
 	return u
@@ -160,6 +168,16 @@ func TestKubeVirtKVM(t *testing.T) {
 	t.Run("waits for KubeVirt, saying where it is", func(t *testing.T) {
 		_, err := runKubeVirt(t, PhaseVerify, nil, custom("KubeVirt", "Deploying", "False", ours), custom("CDI", "Deployed", "True", ours), node("a", true, true))
 		require.EqualError(t, err, "kvm refused: KubeVirt isn't deployed here yet (phase Deploying): waiting for it")
+	})
+
+	t.Run("waits while KubeVirt upgrades, though it stays Deployed and Available", func(t *testing.T) {
+		_, err := runKubeVirt(t, PhaseVerify, nil, customProgressing("KubeVirt", "Deployed", "True", "True", ours), custom("CDI", "Deployed", "True", ours), node("a", true, true))
+		require.EqualError(t, err, "kvm refused: KubeVirt isn't deployed here yet (upgrading): waiting for it")
+	})
+
+	t.Run("waits while CDI upgrades", func(t *testing.T) {
+		_, err := runKubeVirt(t, PhaseVerify, nil, custom("KubeVirt", "Deployed", "True", ours), customProgressing("CDI", "Deployed", "True", "True", ours), node("a", true, true))
+		require.EqualError(t, err, "kvm refused: CDI isn't available here yet (upgrading): waiting for it")
 	})
 
 	t.Run("waits for a KubeVirt the operator hasn't reported on", func(t *testing.T) {
