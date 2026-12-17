@@ -547,10 +547,16 @@ _defaultConfig: """
 					install: crds: "Skip"
 					values: alloy: clustering: enabled: true
 				}
-			}, {
+			}] @exact()
+		}
+		// The events release is a component of its own, from the same repository, waiting for nothing but the Job.
+		components: "alloy-events": {
+			type: "k8s-objects"
+			dependsOn: [=~"^alloy-crds-[0-9a-f]{10}$"] @exact()
+			properties: objects: [{
 				kind: "HelmRelease"
 				metadata: name: "alloy-events"
-				spec: {releaseName: "alloy-events", chart: spec: chart: "alloy"}
+				spec: {releaseName: "alloy-events", chart: spec: {chart: "alloy", sourceRef: name: "alloy"}}
 			}] @exact()
 		}
 		application: spec: workflow: steps: [{name: "install-owners"}, {name: "vector-check"}, {name: "deploy"}, {name: "install-ready", properties: policies: ["deploy-alloy"]}, {name: "crate-alloy"}] @exact()
