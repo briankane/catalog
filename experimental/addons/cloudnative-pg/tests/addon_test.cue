@@ -346,16 +346,23 @@ _catalog: {
 						install: crds:        "CreateReplace"
 						values: replicaCount: 1
 					}
-				}, {
-					kind: "HelmRelease"
-					metadata: name: "plugin-barman-cloud"
-					spec: {
-						chart: spec: {chart: "plugin-barman-cloud", version: "0.9.0"}
-						dependsOn: [{name: "cloudnative-pg", namespace: "vela-system"}]
-					}
 				}] @exact()
 			}
 		}
+		components: "plugin-barman-cloud": {
+			type: "k8s-objects"
+			dependsOn: ["cloudnative-pg"] @exact()
+			properties: objects: [{
+				kind: "HelmRelease"
+				metadata: name: "plugin-barman-cloud"
+				spec: {
+					chart: spec: {chart: "plugin-barman-cloud", version: "0.9.0"}
+					dependsOn: [{name: "cloudnative-pg", namespace: "vela-system"}]
+				}
+			}] @exact()
+		}
+		// The plugin goes before the operator on disable.
+		application: spec: policies: [{name: "cloudnative-pg-gc-order", type: "garbage-collect", properties: order: "dependency"}] @contains()
 		components: "cloudnative-pg-images": dependsOn: ["cloudnative-pg"]
 		plan: {
 			dependencies: [{name: "fluxcd", version: ">=4.0.0"}, {name: "cert-manager", version: ">=3.0.0"}] @contains()
