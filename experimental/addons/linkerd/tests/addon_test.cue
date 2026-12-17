@@ -291,29 +291,45 @@ _steps: [
 "flux: a HelmRelease per chart, the control plane after the CRDs, all after the trust objects": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "flux"
-	expect: components: linkerd: {
-		dependsOn: ["linkerd-namespace", =~"^linkerd-admin-copy-", =~"^linkerd-trust-roots-", "linkerd-certificates"] @exact()
-		properties: objects: [
-			{kind: "HelmRepository", spec: url: _repo},
-			{kind: "HelmRelease", metadata: name: "linkerd-crds", spec: {targetNamespace: "linkerd", chart: spec: {chart: "linkerd-crds", version: "2026.12.3"}}},
-			{kind: "HelmRelease", metadata: name: "linkerd-control-plane", spec: {dependsOn: [{name: "linkerd-crds", namespace: "vela-system"}] @exact(), values: _trustValues}},
-		] @exact()
+	expect: components: {
+		"linkerd-crds": {
+			dependsOn: ["linkerd-namespace", =~"^linkerd-admin-copy-", =~"^linkerd-trust-roots-", "linkerd-certificates"] @exact()
+			properties: objects: [
+				{kind: "HelmRepository", spec: url: _repo},
+				{kind: "HelmRelease", metadata: name: "linkerd-crds", spec: {targetNamespace: "linkerd", chart: spec: {chart: "linkerd-crds", version: "2026.12.3"}}},
+			] @exact()
+		}
+		"linkerd-control-plane": {
+			dependsOn: ["linkerd-crds"] @exact()
+			properties: objects: [
+				{kind: "HelmRelease", metadata: name: "linkerd-control-plane", spec: {dependsOn: [{name: "linkerd-crds", namespace: "vela-system"}] @exact(), values: _trustValues}},
+			] @exact()
+		}
 	}
+	// The control plane goes before the CRDs on disable, and the trust objects after both.
+	expect: application: spec: policies: [{name: "linkerd-gc-order", type: "garbage-collect", properties: order: "dependency"}] @contains()
 }
 
 "argo: an Application per chart, ignoring the CA bundles cert-manager injects": test.#AddonRender & {
 	addon: ".."
 	parameter: installWith: "argo"
-	expect: components: linkerd: properties: objects: [
-		{kind: "Application", metadata: name: "linkerd-crds", spec: ignoreDifferences?: _|_},
-		{kind: "Application", metadata: name: "linkerd-control-plane", spec: {
-			ignoreDifferences: [
-				{kind: "MutatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]},
-				{kind: "ValidatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]},
+	expect: components: {
+		"linkerd-crds": properties: objects: [
+			{kind: "Application", metadata: name: "linkerd-crds", spec: ignoreDifferences?: _|_},
+		] @exact()
+		"linkerd-control-plane": {
+			dependsOn: ["linkerd-crds"] @exact()
+			properties: objects: [
+				{kind: "Application", metadata: name: "linkerd-control-plane", spec: {
+					ignoreDifferences: [
+						{kind: "MutatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]},
+						{kind: "ValidatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]},
+					] @exact()
+					syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true", "RespectIgnoreDifferences=true"] @exact()
+				}},
 			] @exact()
-			syncPolicy: syncOptions: ["CreateNamespace=true", "ServerSideApply=true", "RespectIgnoreDifferences=true"] @exact()
-		}},
-	] @exact()
+		}
+	}
 }
 
 "a range within one year": test.#AddonRender & {
