@@ -1,0 +1,13 @@
+name: cluster-api
+version: 1.0.0
+description: Cluster API makes Kubernetes clusters from a ClusterClass, and this addon registers each one with KubeVela so Applications can deploy into it.
+icon: https://raw.githubusercontent.com/kubernetes-sigs/cluster-api/main/docs/logos/kubernetes-cluster-logos_final-02.svg
+url: https://cluster-api.sigs.k8s.io
+
+tags:
+  - Non-CNCF
+  - Automation & Configuration
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
