@@ -14,10 +14,13 @@ machines. For a cluster you can't lose, give the Application a `garbage-collect`
       properties:
         rules:
           - selector:
-              componentTypes: [cluster-api/v1alpha1/cluster]
+              componentTypes: [cluster-api-v1alpha1-cluster]
               resourceTypes: [Cluster]
             strategy: never
 ```
+
+The selector names the definition as KubeVela records it, `cluster-api-v1alpha1-cluster`, not as a component's `type`
+writes it: a rule naming `cluster-api/v1alpha1/cluster` matches nothing, and the Cluster goes with its component.
 
 Select the `Cluster` alone, by `resourceTypes`. A rule that keeps every object the component makes stops KubeVela from
 applying changes to it, such as a new node pool size, because KubeVela 1.12 skips a healthy component whose objects all
@@ -96,7 +99,7 @@ spec:
       properties:
         rules:
           - selector:
-              componentTypes: [cluster-api/v1alpha1/cluster]
+              componentTypes: [cluster-api-v1alpha1-cluster]
               resourceTypes: [Cluster]
             strategy: never
 ```
