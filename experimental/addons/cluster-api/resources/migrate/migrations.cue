@@ -31,9 +31,16 @@ _migrate: entries: {
 		  		if P.err != _|_ if P.err !~ Absent {"CoreProviders: \(P.err)"},
 		  	]
 		  	let Items = [if P.err == _|_ if P.values != _|_ if P.values.items != _|_ {P.values.items}, []][0]
+		  	// A provider is the addon's while its Application owns it, and after a disable that kept it, which leaves only the
+		  	// addon's label.
 		  	let Owner = {
 		  		for p in Items {
-		  			"\(p.metadata.namespace)/\(p.metadata.name)": [if p.metadata.labels != _|_ if p.metadata.labels["app.oam.dev/name"] != _|_ {p.metadata.labels["app.oam.dev/name"]}, ""][0]
+		  			let L = [if p.metadata.labels != _|_ {p.metadata.labels}, {}][0]
+		  			"\(p.metadata.namespace)/\(p.metadata.name)": [
+		  				if L["app.oam.dev/name"] != _|_ {L["app.oam.dev/name"]},
+		  				if L["addons.oam.dev/name"] != _|_ {"addon-\(L["addons.oam.dev/name"])"},
+		  				"",
+		  			][0]
 		  		}
 		  	}
 		  	let Foreign = [for k, o in Owner if o != "addon-cluster-api" {"CoreProvider \(k)"}]

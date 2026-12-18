@@ -73,6 +73,16 @@ func TestClusterAPIExistingInstall(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("the addon's core provider kept by an earlier disable is no obstacle", func(t *testing.T) {
+		_, err := runClusterAPI(t, coreProvider("capi-system", "cluster-api", map[string]string{"addons.oam.dev/name": "cluster-api"}), capiController(nil))
+		require.NoError(t, err)
+	})
+
+	t.Run("refuses a core provider another addon kept", func(t *testing.T) {
+		_, err := runClusterAPI(t, coreProvider("capi-system", "cluster-api", map[string]string{"addons.oam.dev/name": "other"}), capiController(nil))
+		require.ErrorContains(t, err, "didn't install: CoreProvider capi-system/cluster-api, Deployment capi-system/capi-controller-manager.")
+	})
+
 	t.Run("refuses Cluster API that clusterctl installed, naming it and the ways out", func(t *testing.T) {
 		_, err := runClusterAPI(t, capiController(map[string]string{"cluster.x-k8s.io/provider": "cluster-api"}))
 		require.EqualError(t, err, "existing-install refused: this cluster already runs Cluster API that the cluster-api addon didn't install: "+
