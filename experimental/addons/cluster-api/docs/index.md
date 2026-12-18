@@ -45,6 +45,14 @@ vela addon enable cluster-api infrastructure.aws.enabled=true infrastructure.aws
 Credentials are never parameters. Where a provider offers workload identity (IRSA on AWS, workload identity on Azure and
 Google Cloud), prefer it, and leave the settings Secret out or hold only what the provider needs to start.
 
+Switching a provider off leaves it running, as the addon keeps every provider it installed: one removed under
+Clusters that still use it would strand their machines. Once no Cluster uses it, remove it by deleting its provider,
+and the operator uninstalls its controllers:
+
+```shell
+kubectl -n capa-system delete infrastructureprovider aws
+```
+
 The Docker provider makes each node a container on the hub's Docker, and its controller mounts the Docker socket, so
 it is root on the node it runs on. It's for a laptop or a throwaway test cluster, never a shared one.
 

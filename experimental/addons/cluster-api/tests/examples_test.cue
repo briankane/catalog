@@ -84,7 +84,7 @@ _prod: yaml.Unmarshal(#"""
 	      properties:
 	        rules:
 	          - selector:
-	              componentTypes: [cluster-api/v1alpha1/cluster]
+	              componentTypes: [cluster-api-v1alpha1-cluster]
 	              resourceTypes: [Cluster]
 	            strategy: never
 	"""#)
