@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until the operator has installed every provider the parameters turn on and each reports Ready, then names the first that can't, with the reason the operator gives. It runs after every install, upgrade and parameter change
