@@ -72,6 +72,20 @@ _a: addon: ".."
 	}] @contains()
 }
 
+"takes back the providers and namespaces an earlier disable kept, whatever this one removes": test.#AddonRender & _a & {
+	parameter: removeProvidersOnDisable: true
+	expect: application: spec: policies: [{
+		type: "take-over"
+		name: "cluster-api-take-over"
+		properties: rules: [{
+			selector: {
+				componentNames: ["cluster-api-namespaces", "provider-core", "provider-bootstrap-kubeadm", "provider-control-plane-kubeadm"]
+				resourceTypes: ["Namespace", "CoreProvider", "BootstrapProvider", "ControlPlaneProvider", "InfrastructureProvider", "AddonProvider", "IPAMProvider", "RuntimeExtensionProvider"]
+			}
+		}] @exact()
+	}] @contains()
+}
+
 "deploys the providers with the operator, each waiting on it, then waits for them to be Ready": test.#AddonRender & _a & {
 	expect: components: "provider-bootstrap-kubeadm": dependsOn: ["cluster-api-operator", "cluster-api-namespaces"]
 	expect: application: spec: workflow: steps: [

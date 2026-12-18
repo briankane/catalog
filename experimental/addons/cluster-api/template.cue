@@ -278,6 +278,15 @@ output: {
 					}]
 				}
 			},
+			{
+				// What an earlier disable kept is owned by no Application, and KubeVela applies over such an object only
+				// when told to.
+				type: "take-over"
+				name: "cluster-api-take-over"
+				properties: rules: [{
+					selector: {componentNames: [_namespaces.name, for c in _providerComponents {c.name}], resourceTypes: ["Namespace", for k in _providerKinds {k}]}
+				}]
+			},
 		]
 	}
 }
