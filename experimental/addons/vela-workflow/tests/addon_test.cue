@@ -88,6 +88,9 @@ _steps: [
 				(_crdJob & {}).out,
 			] @exact()
 			policies: [
+				{type: "take-over", name: "vela-workflow-take-over", properties: rules: [
+					{selector: {componentNames: ["vela-workflow"], resourceTypes: ["ConfigMap"], resourceNames: ["vela-workflow-helm-release"]} @exact()},
+				] @exact()},
 				{type: "garbage-collect", name: "vela-workflow-crds-clean-up"},
 				{type: "topology", name: "deploy-vela-workflow", properties: {clusters: ["local"]} @exact()},
 				{type: "override", name: "vela-workflow-components", properties: selector: ["vela-workflow", "vela-workflow-crds-access", =~"^vela-workflow-crds-[0-9a-f]{10}$"]},
@@ -284,13 +287,13 @@ _steps: [
 "clusters adds spokes to the hub's install, or replaces the hub when it leaves local out": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["local", "spoke"]
-	expect: application: spec: policies: [_, {name: "deploy-vela-workflow", properties: {clusters: ["local", "spoke"]} @exact()}, _]
+	expect: application: spec: policies: [{name: "deploy-vela-workflow", properties: {clusters: ["local", "spoke"]} @exact()}] @contains()
 }
 
 "clusters with a spoke alone leaves the hub out": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["spoke"]
-	expect: application: spec: policies: [_, {name: "deploy-vela-workflow", properties: {clusters: ["spoke"]} @exact()}, _]
+	expect: application: spec: policies: [{name: "deploy-vela-workflow", properties: {clusters: ["spoke"]} @exact()}] @contains()
 }
 
 "releaseName takes over another release, and the check and health follow it": test.#AddonRender & {
