@@ -54,7 +54,7 @@ broken=0
 
 # installers <addon> sets own_type and own_usage, the type and help of installWith for an addon that offers fewer than
 # all three installers, or empties them. fluxcd and argocd are installers themselves, and neither can install itself,
-# so each offers the other.
+# so each offers the other. longhorn uninstalls through a pre-delete hook, which only Flux and Argo CD run.
 installers() {
 	own_type=""
 	own_usage=""
@@ -66,6 +66,10 @@ installers() {
 	argocd)
 		own_type='installWith: *"vela" | "flux"'
 		own_usage="// +usage=What installs Argo CD: vela (the built-in helmchart component, the default) or flux (a HelmRelease; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later). Not argo, as Argo CD can't install itself. Changing it on a running Argo CD hands it to the new installer in place. Don't pair flux with the fluxcd addon on installWith argo: each then runs the other, so neither can be disabled until this addon goes back to installWith vela, and if both go down, neither can bring the other back"
+		;;
+	longhorn)
+		own_type='installWith: *"flux" | "argo"'
+		own_usage="// +usage=What installs the chart: flux (a HelmRelease, the default; needs the fluxcd addon 4.0.0 or later, Flux 2.3 or later) or argo (an Argo CD Application; needs the argocd addon 1.0.0 or later running Argo CD 3.3 or later, which the addon checks). Not vela: Longhorn uninstalls through a pre-delete hook Job, which the vela installer never runs, and without it Longhorn's admission webhooks outlive it and refuse every PVC and Node update in the cluster. Changing it on a running Longhorn hands the release to the new installer in place"
 		;;
 	esac
 }
