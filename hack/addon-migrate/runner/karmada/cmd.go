@@ -71,6 +71,7 @@ func RegistrarMain(args []string) int {
 // RegisterMain runs the register step once.
 //
 //	migrate karmada-register -cluster m1 -namespace karmada-system -join /etc/karmada-join
+//	migrate karmada-register -cluster m1 -watch-pod $(POD_NAME)
 func RegisterMain(args []string) int {
 	fs := flag.NewFlagSet("karmada-register", flag.ContinueOnError)
 	r := &Register{Now: time.Now, Out: os.Stdout, Bootstrap: BootstrapClient}
@@ -79,6 +80,7 @@ func RegisterMain(args []string) int {
 	fs.StringVar(&r.Server, "server", "", "the control plane's address, if not the join Secret's")
 	fs.StringVar(&r.JoinDir, "join", "/etc/karmada-join", "the join Secret, mounted")
 	fs.DurationVar(&r.Timeout, "timeout", 10*time.Minute, "how long to wait for the certificate")
+	watch := fs.String("watch-pod", "", "watch the kubeconfig Secret instead, and delete this pod once the agent renews its certificate")
 	if err := fs.Parse(args); err != nil || r.Cluster == "" {
 		fmt.Fprintln(os.Stderr, "karmada-register: -cluster is required")
 		return 2
@@ -89,6 +91,13 @@ func RegisterMain(args []string) int {
 		return 1
 	}
 	r.Member = kubernetes.NewForConfigOrDie(cfg)
+	if *watch != "" {
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+		defer stop()
+		_ = r.Watch(ctx, *watch, 30*time.Second)
+		<-ctx.Done()
+		return 0
+	}
 	if err := r.Run(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, "karmada-register:", err)
 		return 1

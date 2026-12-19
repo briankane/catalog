@@ -153,7 +153,9 @@ func issue(t *testing.T, csr *certv1.CertificateSigningRequest, from time.Time, 
 	req, err := x509.ParseCertificateRequest(block.Bytes)
 	require.NoError(t, err)
 	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: req.Subject, NotBefore: from.Add(-5 * time.Minute), NotAfter: from.Add(d)}
+	serial, err := rand.Int(rand.Reader, big.NewInt(1<<62))
+	require.NoError(t, err)
+	tpl := &x509.Certificate{SerialNumber: serial, Subject: req.Subject, NotBefore: from.Add(-5 * time.Minute), NotAfter: from.Add(d)}
 	ca := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "karmada"}, NotBefore: from, NotAfter: from.Add(d), IsCA: true}
 	der, err := x509.CreateCertificate(rand.Reader, tpl, ca, req.PublicKey, caKey)
 	require.NoError(t, err)

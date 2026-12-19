@@ -179,6 +179,53 @@ func (r *Register) Run(ctx context.Context) error {
 	return nil
 }
 
+// Watch runs beside the agent, which renews its certificate into the kubeconfig Secret but reads it only when it
+// starts: once the Secret holds another certificate than the one the pod started with, Watch deletes the pod, so the
+// agent's Deployment starts it again on the new one.
+func (r *Register) Watch(ctx context.Context, pod string, every time.Duration) error {
+	user := AgentUserPrefix + r.Cluster
+	started := ""
+	for {
+		cur, err := r.Member.CoreV1().Secrets(r.Namespace).Get(ctx, KubeconfigSecret, metav1.GetOptions{})
+		if err == nil {
+			serial := certificateSerial(cur.Data[KubeconfigSecret], user)
+			switch {
+			case started == "":
+				started = serial
+			case serial != "" && serial != started:
+				fmt.Fprintf(r.Out, "the agent renewed its certificate: restarting pod %s on it\n", pod)
+				if err := r.Member.CoreV1().Pods(r.Namespace).Delete(ctx, pod, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+					fmt.Fprintf(r.Out, "can't delete pod %s: %v\n", pod, err)
+				} else {
+					return nil
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(every):
+		}
+	}
+}
+
+func certificateSerial(kubeconfig []byte, user string) string {
+	cfg, err := clientcmd.Load(kubeconfig)
+	if err != nil {
+		return ""
+	}
+	for _, a := range cfg.AuthInfos {
+		block, _ := pem.Decode(a.ClientCertificateData)
+		if block == nil {
+			continue
+		}
+		if c, err := x509.ParseCertificate(block.Bytes); err == nil && c.Subject.CommonName == user {
+			return c.SerialNumber.String()
+		}
+	}
+	return ""
+}
+
 // agentCertificate is when the certificate in an agent kubeconfig runs out, if it is the given user's.
 func agentCertificate(kubeconfig []byte, user string) (time.Time, bool) {
 	if len(kubeconfig) == 0 {

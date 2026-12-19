@@ -155,3 +155,31 @@ func TestRegisterRefuses(t *testing.T) {
 		require.ErrorContains(t, m.reg.Run(context.Background()), "is a member-grant named m1 on the hub")
 	})
 }
+
+func TestWatchRestartsThePodOnARenewedCertificate(t *testing.T) {
+	m := newMember(t, joinFiles, approve(t))
+	require.NoError(t, m.reg.Run(context.Background()))
+	_, err := m.member.CoreV1().Pods("karmada-system").Create(context.Background(), &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "karmada-agent-abc", Namespace: "karmada-system"}}, metav1.CreateOptions{})
+	require.NoError(t, err)
+
+	done := make(chan error)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { done <- m.reg.Watch(ctx, "karmada-agent-abc", 10*time.Millisecond) }()
+	time.Sleep(50 * time.Millisecond)
+	_, err = m.member.CoreV1().Pods("karmada-system").Get(context.Background(), "karmada-agent-abc", metav1.GetOptions{})
+	require.NoError(t, err, "the pod stays while the certificate is the one it started with")
+
+	// The agent renews: the Secret holds a new certificate.
+	require.NoError(t, os.WriteFile(filepath.Join(m.reg.JoinDir, "token"), []byte("xyz789.0123456789abcdef"), 0o600))
+	m.now = m.now.Add(24 * time.Hour)
+	require.NoError(t, m.reg.Run(context.Background()))
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("Watch never restarted the pod")
+	}
+	_, err = m.member.CoreV1().Pods("karmada-system").Get(context.Background(), "karmada-agent-abc", metav1.GetOptions{})
+	require.Error(t, err)
+}

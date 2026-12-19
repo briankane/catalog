@@ -101,8 +101,8 @@ type Registrar struct {
 	memberServer string
 	// registered is the KubeVela cluster the last pass kept the token of, if any.
 	registered string
-	Now          func() time.Time
-	Out          io.Writer
+	Now        func() time.Time
+	Out        io.Writer
 }
 
 // Grant is one member-grant: the member's name, its labels and taints in the control plane, and the namespaces that
