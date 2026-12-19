@@ -358,12 +358,6 @@ parameter: {
 	// +ui:section=Pods
 	// +ui:label=Priority Class
 	priorityClassName?: string
-	// +usage=Registry to pull every Kubescape image from instead of quay.io, such as a mirror, each keeping its path under it
-	// +ui:advanced
-	// +ui:section=Pods
-	// +ui:label=Image Registry
-	// +ui:placeholder=registry.example.com
-	imageRegistry?: string
 	// +usage=Secrets in kubescape holding the credentials to pull Kubescape's images
 	// +ui:advanced
 	// +ui:section=Pods
