@@ -342,7 +342,12 @@ still needed ...
 ```
 
 Delete the claims and snapshots, then the Applications holding the Ceph components, and the disable finishes on its
-own. The `rook-ceph` namespace and the CRDs stay.
+own. The `rook-ceph` namespace and the CRDs stay, and so do a few objects Rook made there itself, such as its CSI
+config and, after a wipe, the cleanup Job and its Secret. Once you won't enable the addon again:
+
+```shell
+kubectl delete namespace rook-ceph
+```
 
 ## Already running rook-ceph?
 
