@@ -58,7 +58,7 @@ kubectl -n argocd delete applications.argoproj.io "$app"   # valkey keeps runnin
 If it went mid-sync anyway, clear the hook finalizer from what Argo CD left in the addon's namespace:
 
 ```shell
-namespace=valkey   # the addon's namespace by default: use yours
+namespace=valkey-system   # the addon's namespace by default: use yours
 kubectl -n "$namespace" get jobs,pods,serviceaccounts,roles,rolebindings -o json |
   jq -r '.items[] | select(.metadata.finalizers // [] | index("argocd.argoproj.io/hook-finalizer")) | "\(.kind)/\(.metadata.name)"' |
   while read -r ref; do
@@ -72,7 +72,7 @@ release's before you delete the Application. Read the list from the Application 
 addon's release name and namespace:
 
 ```shell
-release=valkey-operator namespace=valkey   # the addon's release and namespace by default: use yours
+release=valkey namespace=valkey-system   # the addon's release and namespace by default: use yours
 kubectl -n argocd get applications.argoproj.io "$app" -o json |
   jq -r '.status.resources[] | "\(.kind)\(if (.group // "") != "" then "." + .group else "" end)/\(.name) \(.namespace // "")"' |
   while read -r ref ns; do

@@ -59,7 +59,7 @@ _plurals: ["valkeybackups", "valkeyglobals", "valkeys", "valkeyscheduledbackups"
 _install: {
 	// The addon's name, which its migrations go by; the chart's objects keep valkey-operator through fullnameOverride.
 	name:      "valkey"
-	namespace: _namespace
+	namespace: "valkey-system"
 	chart: {
 		source:  "valkey-operator"
 		repoURL: "https://hyperspike.github.io/valkey-operator"
