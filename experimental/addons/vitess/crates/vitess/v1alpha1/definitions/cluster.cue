@@ -22,9 +22,11 @@ cluster: {
 				$ks: *$s.keyspaces | {}
 				$want: [for k in *$o.spec.keyspaces | [] {k.name}]
 				$short: [for n in $want if $ks[n] == _|_ {n}, for n in $want if $ks[n] != _|_ if (*$ks[n].desiredShards | 0) == 0 || (*$ks[n].readyShards | 0) < (*$ks[n].desiredShards | 0) || (*$ks[n].readyTablets | 0) < (*$ks[n].desiredTablets | 0) {n}]
+				// Under Immediate, a tablet still on the old spec is about to restart, so steps wait for the roll to end.
+				$rolling: [for n in $want if (*$o.spec.updateStrategy.type | "Immediate") == "Immediate" if $ks[n] != _|_ if (*$ks[n].updatedTablets | 0) < (*$ks[n].desiredTablets | 0) {n}]
 				$down: [for n, c in $cells if (*c.gatewayAvailable | "") != "True" {n}]
 				$orphans: len(*$s.orphanedKeyspaces | {}) + len(*$s.orphanedCells | {})
-				isHealth: $seen >= $gen && len($cells) > 0 && len($down) == 0 && len($short) == 0 && $orphans == 0
+				isHealth: $seen >= $gen && len($cells) > 0 && len($down) == 0 && len($short) == 0 && len($rolling) == 0 && $orphans == 0
 				"""#
 			customStatus: #"""
 				import "strings"
@@ -46,6 +48,8 @@ cluster: {
 					}
 				}
 				$short: [for n in $want if $ks[n] == _|_ {n}, for n in $want if $ks[n] != _|_ if (*$ks[n].desiredShards | 0) == 0 || (*$ks[n].readyShards | 0) < (*$ks[n].desiredShards | 0) || (*$ks[n].readyTablets | 0) < (*$ks[n].desiredTablets | 0) {n}]
+				// Under Immediate, a tablet still on the old spec is about to restart, so steps wait for the roll to end.
+				$rolling: [for n in $want if (*$o.spec.updateStrategy.type | "Immediate") == "Immediate" if $ks[n] != _|_ if (*$ks[n].updatedTablets | 0) < (*$ks[n].desiredTablets | 0) {n}]
 				$down: [for n, c in $cells if (*c.gatewayAvailable | "") != "True" {n}]
 				$orphanKs: [for n, x in *$s.orphanedKeyspaces | {} {"keyspace \(n) is out of keyspaces but still running: \([if x.message != _|_ {x.message}, if x.reason != _|_ {x.reason}, "scale its tablets to 0 first"][0])"}]
 				$orphanCells: [for n, x in *$s.orphanedCells | {} {"cell \(n) is out of cells but still running: \([if x.message != _|_ {x.message}, if x.reason != _|_ {x.reason}, "take its keyspaces out of it first"][0])"}]
@@ -58,6 +62,7 @@ cluster: {
 					if len($cells) == 0 {"Waiting for the operator to deploy the cells"},
 					if len($down) > 0 {"vtgate isn't available yet in cell \($down[0])"},
 					if len($short) > 0 {"Waiting for keyspace \($line[$short[0]])"},
+					if len($rolling) > 0 {"Rolling out keyspace \($rolling[0]): \(*$ks[$rolling[0]].updatedTablets | 0)/\($ks[$rolling[0]].desiredTablets) tablets updated"},
 					if len($orphanKs) > 0 {$orphanKs[0]},
 					if len($orphanCells) > 0 {$orphanCells[0]},
 					if len($pending) > 0 {"\($summary); vtgate ready. \($pending[0])"},

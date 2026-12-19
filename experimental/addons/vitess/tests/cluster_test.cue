@@ -539,8 +539,8 @@ _live: {
 		vitessDashboard: serviceName: "orders-vtctld-2a6c4ef0"
 		cells: zone1: gatewayAvailable: *"True" | string
 		keyspaces: {
-			commerce: {desiredShards: 1, readyShards: 1, desiredTablets: 2, readyTablets: 2}
-			customer: {desiredShards: 2, readyShards: 2, desiredTablets: 4, readyTablets: *4 | int}
+			commerce: {desiredShards: 1, readyShards: 1, desiredTablets: 2, readyTablets: 2, updatedTablets: *2 | int}
+			customer: {desiredShards: 2, readyShards: 2, desiredTablets: 4, readyTablets: *4 | int, updatedTablets: 4}
 		}
 	}
 }
@@ -579,8 +579,13 @@ _live: {
 	expect: {healthy: false, message: "keyspace legacy is out of keyspaces but still running: keyspace must be idle"}
 }
 
-"healthy with a rollout waiting, saying so": test.#ComponentStatus & _c & {
-	observed: output: _live & {status: keyspaces: commerce: pendingChanges: "vttablet image"}
+"unhealthy while an Immediate rollout restarts tablets, so later steps wait for it": test.#ComponentStatus & _c & {
+	observed: output: _live & {status: keyspaces: commerce: updatedTablets: 1}
+	expect: {healthy: false, message: "Rolling out keyspace commerce: 1/2 tablets updated"}
+}
+
+"healthy with an External rollout waiting, saying so": test.#ComponentStatus & _c & {
+	observed: output: _live & {spec: updateStrategy: type: "External", status: keyspaces: commerce: {pendingChanges: "vttablet image", updatedTablets: 0}}
 	expect: {healthy: true, message: "commerce 1/1 shards, 2/2 tablets; customer 2/2 shards, 4/4 tablets; vtgate ready. commerce has changes waiting to roll out: vttablet image"}
 }
 

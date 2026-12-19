@@ -28,7 +28,8 @@ instead. The same policies refuse changing a keyspace's shard count in place, wh
 Vitess more than one major at a time or back.
 
 The component is healthy once the operator has taken up its latest spec, vtgate is available in every cell and every
-keyspace has all its shards and tablets ready. Its message names the first thing that isn't, and its details give the
+keyspace has all its shards and tablets ready and, under the `Immediate` update strategy, on its latest spec, so
+a step after `deploy` never runs while tablets restart. Its message names the first thing that isn't, and its details give the
 `host`, `port`, `usersSecret`, `keyspaces` and the `vtctld` Service.
 
 ## Example
