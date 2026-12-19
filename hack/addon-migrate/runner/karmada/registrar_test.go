@@ -373,6 +373,7 @@ func TestRegistrarReportsTheCertificates(t *testing.T) {
 	require.Equal(t, "Ready", cm.Data["state"])
 	require.Equal(t, w.now.Add(300*24*time.Hour).Format(time.RFC3339), cm.Data["certificatesNotAfter"])
 	require.Equal(t, "300", cm.Data["certificatesDaysLeft"])
+	require.Equal(t, "karmada", cm.Data["registeredAs"])
 }
 
 func TestResourceName(t *testing.T) {

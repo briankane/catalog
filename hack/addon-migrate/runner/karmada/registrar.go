@@ -99,6 +99,8 @@ type Registrar struct {
 	Applications bool
 	Connect      func(ctx context.Context, kubeconfig []byte) (*Karmada, error)
 	memberServer string
+	// registered is the KubeVela cluster the last pass kept the token of, if any.
+	registered string
 	Now          func() time.Time
 	Out          io.Writer
 }
@@ -145,8 +147,11 @@ func (r *Registrar) Sync(ctx context.Context) error {
 	if err := r.findMemberServer(ctx); err != nil {
 		problems = append(problems, err.Error())
 	}
+	registered := ""
 	if err := r.registerWithKubeVela(ctx, k); err != nil {
 		problems = append(problems, err.Error())
+	} else {
+		registered = r.Cluster
 	}
 	// No member joins until the guardrails are in the control plane.
 	if err := r.applyGuardrails(ctx, k); err != nil {
@@ -188,6 +193,7 @@ func (r *Registrar) Sync(ctx context.Context) error {
 	if len(problems) > 0 {
 		state, msg = "Degraded", problems[0]
 	}
+	r.registered = registered
 	r.status(ctx, state, msg, grants, k.NotAfter)
 	return nil
 }
@@ -823,6 +829,7 @@ func (r *Registrar) copyApplicationCRD(ctx context.Context, k *Karmada) error {
 // status reports on the registrar's ConfigMap, which the addon's verify step and the in-use guard read.
 func (r *Registrar) status(ctx context.Context, state, msg string, grants []Grant, certs time.Time) {
 	data := map[string]interface{}{"state": state, "message": msg, "updated": r.Now().UTC().Format(time.RFC3339), "members": fmt.Sprint(len(grants))}
+	data["registeredAs"] = r.registered
 	if !certs.IsZero() {
 		data["certificatesNotAfter"] = certs.UTC().Format(time.RFC3339)
 		data["certificatesDaysLeft"] = fmt.Sprint(int(certs.Sub(r.Now()).Hours() / 24))
