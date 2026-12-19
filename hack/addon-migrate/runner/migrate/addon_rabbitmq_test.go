@@ -307,6 +307,11 @@ func TestRabbitmqFrom1x(t *testing.T) {
 		require.Equal(t, "rabbitmq:4.2.4-management", main)
 	})
 
+	t.Run("legacy-clusters lets a 4.2.4 cluster through with pause-legacy off", func(t *testing.T) {
+		objs := append(rmq1x("rabbitmq-operator")[:1], rmqCluster("rabbitmq", "modern", "rabbitmq:4.2.4-management", nil)...)
+		_, _, err := runRMQ(t, PhasePre, Params{Enabled: true, Entries: map[string]bool{"pause-legacy": false}}, nil, objs...)
+		require.NoError(t, err)
+	})
 	t.Run("a cluster whose version can't be read counts as one the operator can't run", func(t *testing.T) {
 		objs := append(rmq1x("rabbitmq-operator")[:1], rmqCluster("rabbitmq", "digest", "registry.example.com/rabbitmq@sha256:abc", nil)...)
 		_, _, err := runRMQ(t, PhasePre, Params{Enabled: true, Entries: map[string]bool{"pause-legacy": false}}, nil, objs...)

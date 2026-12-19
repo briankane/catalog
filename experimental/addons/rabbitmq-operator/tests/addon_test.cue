@@ -408,3 +408,10 @@ _scoped: {
 		application: spec: components: [{properties: objects: [{metadata: namespace: "rabbitmq-operator"}] @contains()}] @contains() @not()
 	}
 }
+
+"the CRDs Job fails when the manifests hold another number of CRDs than the pair applies": test.#AddonRender & _a & {
+	expect: application: spec: components: [{
+		name: =~"^rabbitmq-crds-"
+		properties: cmd: ["sh", "-c", =~#"if \[ "\$n" -ne "\$CRD_COUNT" \]; then\n\s*echo "the release manifests hold \$n CRDs[^\n]*"\n\s*exit 1"#]
+	}] @contains()
+}
