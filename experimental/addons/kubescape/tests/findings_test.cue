@@ -8,7 +8,7 @@ _web: {
 		selector: matchLabels: app: "web"
 		template: {
 			metadata: labels: app: "web"
-			spec: containers: [{name: "nginx", image: "nginx:1.21.0"}]
+			spec: containers: [{name: "web", image: "nginx:1.21.0"}]
 		}
 	}
 }
@@ -45,15 +45,15 @@ _postureOf: {
 	}
 }
 _vulnsOf: {
-	#name: string
+	#name:    string
 	#context: *"non-filtered" | string
 	#severities: {...}
 	apiVersion: "spdx.softwarecomposition.kubescape.io/v1beta1"
 	kind:       "VulnerabilityManifestSummary"
 	metadata: {
-		name:      "deployment-\(#name)-nginx\([if #context != "non-filtered" {"-" + #context}, ""][0])"
+		name:      "deployment-\(#name)-\(#name)\([if #context != "non-filtered" {"-" + #context}, ""][0])"
 		namespace: "shop"
-		labels: {"kubescape.io/workload-kind": "deployment", "kubescape.io/workload-name": #name, "kubescape.io/workload-container-name": "nginx", "kubescape.io/context": #context}
+		labels: {"kubescape.io/workload-kind": "deployment", "kubescape.io/workload-name": #name, "kubescape.io/workload-container-name": #name, "kubescape.io/context": #context}
 		annotations: {"kubescape.io/image-tag": "docker.io/library/nginx:1.21.0", "kubescape.io/image-id": "docker.io/library/nginx@sha256:47ae43cd"}
 	}
 	spec: severities: {
@@ -85,7 +85,7 @@ _f: {
 		scanned: 1
 		posture: {failed: 24, critical: 0, high: 9, medium: 10, low: 5, controls: ["C-0004", "C-0009"]} @exact()
 		vulnerabilities: {critical: 27, high: 148, medium: 190, low: 35, negligible: 118, unknown: 4} @exact()
-		images: [{container: "nginx", image: "docker.io/library/nginx:1.21.0", digest: "docker.io/library/nginx@sha256:47ae43cd"}] @exact()
+		images: [{container: "web", image: "docker.io/library/nginx:1.21.0", digest: "docker.io/library/nginx@sha256:47ae43cd"}] @exact()
 		clean: false
 	}
 }
@@ -121,4 +121,33 @@ _f: {
 	parameter: namespace: "billing"
 	resources: [_web, _postureOf & {#name: "web", #severities: {}, #failed: []}]
 	expect: error: =~"billing/shop component web has no Deployment"
+}
+
+// Kubescape's storage lists summaries with their counts emptied and the controls null, and serves the full
+// summary only to a read by name.
+_emptied: {
+	#of: {...}
+	apiVersion: #of.apiVersion
+	kind:       #of.kind
+	metadata:   #of.metadata
+	spec: {
+		if #of.kind == "WorkloadConfigurationScanSummary" {severities: {critical: 0, high: 0, medium: 0, low: 0, unknown: 0}, controls: null}
+		if #of.kind == "VulnerabilityManifestSummary" {severities: {for s in ["critical", "high", "medium", "low", "negligible", "unknown"] {(s): all: 0}}}
+	}
+}
+
+"reads each summary by name, since the storage lists them emptied": test.#SourceExec & _f & {
+	let P = _postureOf & {#name: "web", #severities: {high: 9, medium: 10, low: 5}, #failed: ["C-0004", "C-0009"]}
+	let Vu = _vulnsOf & {#name: "web", #severities: {critical: 27, high: 148}}
+	resources: [_web, P, Vu]
+	mocks: "vela/kube": "#List": [
+		{$params: resource: kind: "WorkloadConfigurationScanSummary", $returns: items: [_emptied & {#of: P}]},
+		{$params: resource: kind: "VulnerabilityManifestSummary", $returns: items: [_emptied & {#of: Vu}]},
+	]
+	expect: output: {
+		scanned: 1
+		posture: {failed: 24, high: 9, controls: ["C-0004", "C-0009"]}
+		vulnerabilities: {critical: 27, high: 148}
+		clean: false
+	}
 }

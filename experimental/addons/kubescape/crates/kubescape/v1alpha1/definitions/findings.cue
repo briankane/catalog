@@ -58,7 +58,7 @@ template: {
 		failOn?: "critical" | "high" | "medium" | "low"
 	}
 
-	_ns: *parameter.namespace | context.namespace
+	_ns:   *parameter.namespace | context.namespace
 	_what: "\(_ns)/\(parameter.app) component \(parameter.component)"
 	_labels: {"app.oam.dev/name": parameter.app, "app.oam.dev/component": parameter.component}
 
@@ -68,6 +68,13 @@ template: {
 	_statefulSets: kube.#List & {$params: {resource: {apiVersion: "apps/v1", kind: "StatefulSet"}, filter: {namespace: _ns, matchingLabels: _labels}}}
 	_daemonSets: kube.#List & {$params: {resource: {apiVersion: "apps/v1", kind: "DaemonSet"}, filter: {namespace: _ns, matchingLabels: _labels}}}
 	_cronJobs: kube.#List & {$params: {resource: {apiVersion: "batch/v1", kind: "CronJob"}, filter: {namespace: _ns, matchingLabels: _labels}}}
+
+	// The component's workloads, as Kubescape names them: kind in lower case, and name.
+	_workloads: [for l in [_deployments, _statefulSets, _daemonSets, _cronJobs] for w in *l.$returns.items | [] {
+		kind: strings.ToLower(w.kind)
+		name: w.metadata.name
+	}]
+
 	_posture: kube.#List & {$params: {
 		resource: {apiVersion: "spdx.softwarecomposition.kubescape.io/v1beta1", kind: "WorkloadConfigurationScanSummary"}
 		filter: namespace: _ns
@@ -77,23 +84,37 @@ template: {
 		filter: namespace: _ns
 	}}
 
-	// The component's workloads, as Kubescape names them: kind in lower case, and name.
-	_workloads: [for l in [_deployments, _statefulSets, _daemonSets, _cronJobs] for w in *l.$returns.items | [] {
-		kind: strings.ToLower(w.kind)
-		name: w.metadata.name
-	}]
-	// Each summary of one of those workloads, by the workload labels Kubescape puts on it.
+	// The component's summaries, found by the workload labels Kubescape puts on them, then each read by name: its
+	// storage lists summaries with their counts emptied.
 	_names: [for w in _workloads {"\(w.kind)/\(w.name)"}]
-	_postureOf: [for x in *_posture.$returns.items | []
+	_listed: {
+		for kind, l in {WorkloadConfigurationScanSummary: _posture, VulnerabilityManifestSummary: _vulns} for x in *l.$returns.items | []
 		let L = *x.metadata.labels | {}
-		if list.Contains(_names, "\(strings.ToLower(*L["kubescape.io/workload-kind"] | ""))/\(*L["kubescape.io/workload-name"] | "")") {x}]
+		if list.Contains(_names, "\(strings.ToLower(*L["kubescape.io/workload-kind"] | ""))/\(*L["kubescape.io/workload-name"] | "")") {
+			"\(kind)/\(x.metadata.name)": {
+				name:     x.metadata.name
+				workload: "\(strings.ToLower(L["kubescape.io/workload-kind"]))/\(L["kubescape.io/workload-name"])"
+				context:  *L["kubescape.io/context"] | "non-filtered"
+			}
+		}
+	}
+	_postureListed: [for k, x in _listed if strings.HasPrefix(k, "WorkloadConfigurationScanSummary/") {x.name}]
 	// The image's own scan, not the copy filtered to what the node agent saw loaded.
-	_vulnsOf: [for x in *_vulns.$returns.items | []
-		let L = *x.metadata.labels | {}
-		if list.Contains(_names, "\(strings.ToLower(*L["kubescape.io/workload-kind"] | ""))/\(*L["kubescape.io/workload-name"] | "")")
-		if (*L["kubescape.io/context"] | "non-filtered") == "non-filtered" {x}]
-	_scannedNames: [for x in _postureOf {"\(strings.ToLower(x.metadata.labels["kubescape.io/workload-kind"]))/\(x.metadata.labels["kubescape.io/workload-name"])"}]
-	_missing: [for w in _workloads if !list.Contains(_scannedNames, "\(w.kind)/\(w.name)") {"\(w.kind) \(w.name)"}]
+	_vulnsListed: [for k, x in _listed if strings.HasPrefix(k, "VulnerabilityManifestSummary/") if x.context == "non-filtered" {x.name}]
+	_postureGet: {for n in _postureListed {(n): kube.#Get & {$params: resource: {
+		apiVersion: "spdx.softwarecomposition.kubescape.io/v1beta1"
+		kind:       "WorkloadConfigurationScanSummary"
+		metadata: {name: n, namespace: _ns}
+	}}}}
+	_vulnsGet: {for n in _vulnsListed {(n): kube.#Get & {$params: resource: {
+		apiVersion: "spdx.softwarecomposition.kubescape.io/v1beta1"
+		kind:       "VulnerabilityManifestSummary"
+		metadata: {name: n, namespace: _ns}
+	}}}}
+	_postureOf: [for n in _postureListed {_postureGet[n].$returns}]
+	_vulnsOf: [for n in _vulnsListed {_vulnsGet[n].$returns}]
+	_scannedNames: [for k, x in _listed if strings.HasPrefix(k, "WorkloadConfigurationScanSummary/") {x.workload}]
+	_missing: [for n in _names if !list.Contains(_scannedNames, n) {strings.Replace(n, "/", " ", 1)}]
 
 	_ranks: {low: 1, medium: 2, high: 3, critical: 4}
 	_least: [if parameter.failOn != _|_ {_ranks[parameter.failOn]}, _ranks.critical][0]
@@ -101,12 +122,12 @@ template: {
 
 	_p: {
 		for s in ["critical", "high", "medium", "low"] {
-			(s): list.Sum([for x in _postureOf {*x.spec.severities[s] | 0}])
+			(s): list.Sum([for x in _postureOf if x.spec.severities != _|_ if x.spec.severities != null {*x.spec.severities[s] | 0}])
 		}
 	}
 	_v: {
 		for s in ["critical", "high", "medium", "low", "negligible", "unknown"] {
-			(s): list.Sum([for x in _vulnsOf {*x.spec.severities[s].all | 0}])
+			(s): list.Sum([for x in _vulnsOf if x.spec.severities != _|_ if x.spec.severities != null if x.spec.severities[s] != _|_ if x.spec.severities[s] != null {*x.spec.severities[s].all | 0}])
 		}
 	}
 	_foundP: [for s in _atLeast if _p[s] > 0 {"\(_p[s]) \(s)"}]
@@ -131,7 +152,7 @@ template: {
 		posture: {
 			failed: list.Sum([for s in ["critical", "high", "medium", "low"] {_p[s]}])
 			_p
-			controls: list.SortStrings([for x in _postureOf for id, c in *x.spec.controls | {} if (*c.status.status | "") == "failed" {id}])
+			controls: list.SortStrings([for x in _postureOf if x.spec.controls != _|_ if x.spec.controls != null for id, c in x.spec.controls if (*c.status.status | "") == "failed" {id}])
 		}
 		vulnerabilities: _v
 		images: [for x in _vulnsOf {
