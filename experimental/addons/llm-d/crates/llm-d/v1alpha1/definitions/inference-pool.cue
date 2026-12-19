@@ -236,7 +236,7 @@ template: {
 	}
 
 	parameter: {
-		// +usage=How requests reach the pool: standalone, through an Envoy proxy beside the endpoint picker, at http://<name>-epp.<namespace>.svc/v1; or gateway, as the backend of an HTTPRoute on a Gateway that speaks the Inference Extension (enable the addon with gateway=envoy-gateway or gateway=existing)
+		// +usage=How requests reach the pool: standalone, through an Envoy proxy beside the endpoint picker, at the component's -epp Service on port 80; or gateway, as the backend of an HTTPRoute on a Gateway that speaks the Inference Extension (enable the addon with gateway=envoy-gateway or gateway=existing)
 		// +ui:label=Mode
 		// +ui:optionLabel=standalone:Standalone, its own proxy
 		// +ui:optionLabel=gateway:Gateway, through an HTTPRoute
