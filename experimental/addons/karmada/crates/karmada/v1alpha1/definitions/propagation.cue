@@ -1,5 +1,3 @@
-import "strings"
-
 propagation: {
 	type:        "trait"
 	alias:       "Karmada Propagation"
@@ -10,6 +8,8 @@ propagation: {
 		// A trait's status sees only its own outputs; the workload's health is what Karmada aggregates onto it.
 		status: {
 			customStatus: #"""
+				import "strings"
+
 				$where: [
 					if parameter.clusters != _|_ {"onto \(strings.Join(parameter.clusters, ", "))"},
 					"onto members labelled \(strings.Join([for k, v in parameter.labelSelector {"\(k)=\(v)"}], ","))",
@@ -84,24 +84,24 @@ template: {
 	}
 
 	let IsApp = context.output.apiVersion == "core.oam.dev/v1beta1" && context.output.kind == "Application"
-	let Divided = parameter.replicas != _|_ && parameter.replicas.mode == "divided"
+	let Divided = [if parameter.replicas != _|_ {parameter.replicas.mode == "divided"}, false][0]
 	errs: [
 		if parameter.clusters == _|_ && parameter.labelSelector == _|_ {
 			"propagation needs clusters or labelSelector: a policy naming neither places onto every member"
 		},
-		if IsApp && Divided {
+		if IsApp if Divided {
 			"an Application isn't divided: its replicas are its components', which each member's KubeVela runs. Leave replicas duplicated"
 		},
 		if parameter.spread != _|_ if len([for s in parameter.spread if s.by != "cluster" {s}]) > 0 if len([for s in parameter.spread if s.by == "cluster" {s}]) == 0 {
 			"spread by region, zone or provider needs a spread by cluster beside it, as Karmada does"
 		},
-		if !Divided && parameter.replicas != _|_ && parameter.replicas.weights != _|_ {
+		if !Divided if parameter.replicas != _|_ if parameter.replicas.weights != _|_ {
 			"replicas.weights needs replicas.mode divided"
 		},
 	]
 
 	// The component's own objects, the workload first, and the objects the traits before this one rendered.
-	let Selected = [context.output, for _, o in context.outputs if o.apiVersion !~ "^policy\\.karmada\\.io/" {o}]
+	let Selected = [context.output, for _, o in *context.outputs | {} if o.apiVersion !~ "^policy\\.karmada\\.io/" {o}]
 	outputs: "karmada-propagation": {
 		apiVersion: "policy.karmada.io/v1alpha1"
 		kind:       "PropagationPolicy"

@@ -13,7 +13,7 @@
 		status: {
 			healthPolicy: #"""
 				$c: [for c in *context.output.status.conditions | [] if c.type == "Ready" {c}]
-				isHealth: len($c) > 0 && $c[0].status == "True"
+				isHealth: len([for c in $c if c.status == "True" {c}]) > 0
 				"""#
 			customStatus: #"""
 				$c: [for c in *context.output.status.conditions | [] if c.type == "Ready" {c}]

@@ -17,15 +17,16 @@ member: {
 				isHealth: (*context.output.status.availableReplicas | 0) >= 1
 				"""#
 			customStatus: #"""
+				$join: *parameter.joinSecret | "karmada-join"
 				$ready: (*context.output.status.availableReplicas | 0) >= 1
 				message: [
 					if $ready {"Joined as \(parameter.name): karmada-agent is running"},
-					"Joining as \(parameter.name): waiting for karmada-agent. If its register step fails, copy a fresh join token from the hub's karmada-system/karmada-join-\(parameter.name) into Secret karmada-system/\(parameter.joinSecret) here",
+					"Joining as \(parameter.name): waiting for karmada-agent. If its register step fails, copy a fresh join token from the hub's karmada-system/karmada-join-\(parameter.name) into Secret karmada-system/\($join) here",
 				][0]
 				"""#
 			details: #"""
 				member: parameter.name
-				joinSecret: "karmada-system/\(parameter.joinSecret)"
+				joinSecret: "karmada-system/\(*parameter.joinSecret | "karmada-join")"
 				"""#
 		}
 	}

@@ -1,5 +1,3 @@
-import "strings"
-
 override: {
 	type:        "trait"
 	alias:       "Karmada Override"
@@ -9,6 +7,8 @@ override: {
 		podDisruptive: false
 		status: {
 			customStatus: #"""
+				import "strings"
+
 				message: "Overridden on \(len(parameter.rules)) rule\([if len(parameter.rules) != 1 {"s"}, ""][0]): \(strings.Join([for r in parameter.rules {r.name}], ", "))"
 				"""#
 		}
