@@ -1,0 +1,14 @@
+name: llm-d
+version: 1.0.0
+description: Serve large language models with llm-d, giving each pool of vLLM model servers its own inference-aware router, which sends every request to the server best placed to answer it by load and prefix cache.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/llm-d/icon/color/llm-d-icon-color.svg
+url: https://llm-d.ai
+
+tags:
+  - Sandbox
+  - Framework
+
+system:
+  vela: ">=1.12.0"
+  # KubeVela's floor: llm-d states none, and the Gateway API Inference Extension needs nothing newer.
+  kubernetes: ">=1.33.0"

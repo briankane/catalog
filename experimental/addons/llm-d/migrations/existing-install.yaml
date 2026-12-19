@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install the CRDs where another tool already owns them, such as KServe's llm=true or a gateway's chart, naming the owner, as two owners would apply different releases over each other; with crds=existing, refuses where a CRD pools need is missing. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else
