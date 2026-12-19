@@ -489,9 +489,18 @@ _qwen: huggingFace: id: "Qwen/Qwen2.5-0.5B-Instruct"
 "a model server under a Kueue queue is never healthy, saying to take the label off": test.#ComponentStatus & _ms & {
 	parameter: {pool: "qwen", engine: "simulator"}
 	observed: output: {
-		metadata: labels: "kueue.x-k8s.io/queue-name": "team-a"
+		metadata: {generation: 1, labels: "kueue.x-k8s.io/queue-name": "team-a"}
 		spec: replicas: 1
-		status: readyReplicas: 1
+		status: {observedGeneration: 1, readyReplicas: 1}
 	}
 	expect: {healthy: false, message: =~"^Kueue's queue-name label is on this model server, so Kueue may hold or evict it mid-traffic"}
+}
+
+"release 1.0.0 runs vLLM 0.31.0 on GPUs too, and its routing sidecar": test.#ComponentRender & _ms & {
+	parameter: {pool: "qwen", model: _qwen, release: "1.0.0", disaggregation: {prefill: {}, decode: {}}}
+	expect: output: spec: roles: [{
+		spec: leaderWorkerTemplate: workerTemplate: spec: containers: [{image: "docker.io/vllm/vllm-openai:v0.31.0"}]
+	}, {
+		spec: leaderWorkerTemplate: workerTemplate: spec: initContainers: [{image: "ghcr.io/llm-d/llm-d-router-disagg-sidecar:v1.0.0"}]
+	}]
 }
