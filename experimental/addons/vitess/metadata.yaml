@@ -1,0 +1,13 @@
+name: vitess
+version: 1.0.0
+description: Vitess runs sharded, MySQL-compatible databases on Kubernetes through vitess-operator, with online schema changes, resharding and backups.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/vitess/icon/color/vitess-icon-color.svg
+url: https://vitess.io/
+
+tags:
+  - Graduated
+  - Database
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
