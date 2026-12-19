@@ -108,6 +108,18 @@ _said: {
 	expect: resources: [{apiVersion: "batch/v1", kind: "Job", metadata: name: _jobName, spec: template: spec: containers: [{command: [_, _, =~"SRC_ID=\\$\\(key source access-key-id\\)(.|\\n)*export RCLONE_CONFIG_SRC_ACCESS_KEY_ID=\"\\$SRC_ID\"(.|\\n)*fail\\(\\) \\{ say \"(.|\\n)*mask"]}]}]
 }
 
+"checks a copy one way and a sync both ways, fails on any difference, and masks the keys in its result": test.#WorkflowStepExec & _mirror & {
+	parameter: _toCeph
+	expect: resources: [{apiVersion: "batch/v1", kind: "Job", metadata: name: _jobName, spec: template: spec: containers: [{command: [_, _,
+		=~"\\[ \"\\$MODE\" = copy \\] && way=\"--one-way\"" &
+		=~"\\[ \"\\$VERIFY\" = content \\] && how=\"--download\"" &
+		=~"\\[ \"\\$VERIFY\" != none \\]" &
+		=~"\\$\\(printf '%s' \"\\$first\" \\| mask" &
+		=~"fail\\(\\) \\{ say [^\\n]*\\| mask \\| tail" &
+		=~"\\n\\[ \"\\$differences\" -eq 0 \\]$" &
+		!~"set -x" & !~"--dump"]}]}]
+}
+
 "refuses a key written into the step, taking a Secret by name only": test.#WorkflowStepExec & _mirror & {
 	parameter: {source: {endpoint: "https://minio.tenant.svc", credentials: {secret: "minio-keys", accessKey: "minioadmin"}}, destination: s3: _ceph}
 	expect: {phase: "failed", message: =~"credentials.accessKey: field not allowed" & !~"minioadmin", calls: "vela/kube"?: "#Apply"?: _|_}
@@ -265,7 +277,7 @@ _key: {
 		apiVersion: "seaweed.seaweedfs.com/v1"
 		kind:       "S3Credentials"
 		metadata: {name: "photos", namespace: "shop"}
-		spec: {seaweedRef: name: "files", secretRef: {name: "photos-s3", accessKeyField: "accessKey", secretKeyField: "secretKey"}}
+		spec: {seaweedRef: name: "files", secretRef: {name: "photos-key", accessKeyField: "accessKey", secretKeyField: "secretKey"}}
 		status: conditions: [{type: "Ready", status: _ready, reason: "R", message: "", lastTransitionTime: "2026-12-19T10:00:00Z"}]
 	}
 }
@@ -287,7 +299,7 @@ _key: {
 					{name: "RCLONE_CONFIG_DST_FORCE_PATH_STYLE", value: "true"},
 					{name: "RCLONE_CONFIG_DST_NO_CHECK_BUCKET", value: "true"},
 				] @contains()}]
-				volumes: [_, _, {name: "destination", secret: {secretName: "photos-s3", items: [{key: "accessKey", path: "access-key-id"}, {key: "secretKey", path: "secret-access-key"}] @exact()}}] @exact()
+				volumes: [_, _, {name: "destination", secret: {secretName: "photos-key", items: [{key: "accessKey", path: "access-key-id"}, {key: "secretKey", path: "secret-access-key"}] @exact()}}] @exact()
 			}
 		}]
 	}

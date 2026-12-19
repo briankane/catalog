@@ -13,6 +13,10 @@ S3-compatible store, so the same steps move them to Ceph's object gateway (the
 
 The move runs in five steps. Nothing is deleted from the Tenant until the last one.
 
+Don't disable `minio-operator` until the move is done. Its chart keeps the Tenant CRD with the rest of its templates,
+so the uninstall deletes the CRD, and with it every Tenant on the cluster. The Tenant's volume claims stay, but nothing
+serves them any more.
+
 ## 1. Take stock of the buckets
 
 You need a key on the Tenant that can list and read every bucket you want to move. Put it in a Secret in the
@@ -109,7 +113,7 @@ Then:
 1. Take the mirror steps out of the Application, and delete the `minio-keys` and `minio-ca` Secrets.
 2. Delete the Tenant (`kubectl -n minio-tenant delete tenant <tenant>`), and its volume claims if the operator kept
    them.
-3. Disable the `minio-operator` addon once no Tenant is left.
+3. Disable the `minio-operator` addon once no Tenant is left: its uninstall deletes the Tenant CRD.
 
 ## What it doesn't move
 
