@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where another snapshot controller already runs, such as RKE2's or a cloud's own, as a cluster must run exactly one. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else
