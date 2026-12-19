@@ -9,7 +9,8 @@ import (
 
 // SPIRE as its hardened charts lay it out with recommendations on: the spire-crds chart, then the spire umbrella chart
 // (server and controller-manager in spire-server, agents and the SPIFFE CSI driver in spire-system), then the same
-// chart again as spire-oidc, with the OIDC discovery provider alone, all released in spire-mgmt. Identities beyond the
+// chart again as spire-oidc, with the OIDC discovery provider alone in a namespace of its own, all released in
+// spire-mgmt. Identities beyond the
 // default one, and federation, are the crate's components, in Applications of their own in vela-system.
 //
 //   guard ◄ spire-crds ◄ spire ◄ spire-oidc, spire-in-use-guard ◄ spire-in-use
@@ -17,7 +18,8 @@ import (
 //
 // The OIDC provider mounts the Workload API through the CSI driver, and a pod whose CSI driver has gone never finishes
 // terminating. The chart's own pre-delete hook deletes the provider first, but the vela installer runs no hooks, so the
-// provider is a release of its own that disabling removes, pods and all, before spire.
+// provider is a release of its own, in a namespace that release makes: disabling deletes spire-oidc first and waits
+// for that namespace to go, which it does once the provider's pods have, while spire's CSI driver still runs.
 //
 // Disabling deletes spire-in-use first, which an admission policy refuses while any ClusterSPIFFEID,
 // ClusterFederatedTrustDomain or ClusterStaticEntry of this install's class exists that the chart didn't make.
@@ -25,9 +27,10 @@ import (
 _topology: "deploy-spire"
 
 // The Helm release namespace, as the chart's README installs it; the chart makes spire-server and spire-system.
-_namespace: "spire-mgmt"
+_namespace:       "spire-mgmt"
 _serverNamespace: "spire-server"
 _systemNamespace: "spire-system"
+_oidcNamespace:   "spire-oidc"
 
 // The controller-manager reconciles only the custom resources of its class, <release namespace>-<release>, and the
 // chart names its own after it.
@@ -45,7 +48,7 @@ _multi: len(_clusters) > 1
 // Each cluster's own trust domain: the one given with one cluster, the cluster's name in front of it with more.
 _trustDomain: {for c in _clusters {(c): [if _multi {"\(c).\(parameter.trustDomain)"}, parameter.trustDomain][0]}}
 
-_datastore: parameter.datastore
+_datastore:   parameter.datastore
 _certManager: parameter.upstreamAuthority == "certManager"
 
 // #Seconds reads a Go duration of hours, minutes and seconds.
@@ -130,6 +133,7 @@ if len(_problems) > 0 {
 
 let Td = _trustDomain[_clusters[0]]
 let Org = [if parameter.caSubject.organization != _|_ {parameter.caSubject.organization}, parameter.trustDomain][0]
+
 // Where the server keeps what keepDataOnDisable keeps: Helm leaves an object with this annotation at uninstall, and
 // Argo CD with this sync option.
 let Keep = {
@@ -219,10 +223,13 @@ _spire: {
 					default: enabled: false
 				}
 				"test-keys": enabled: false
-				// The provider runs in the spire-oidc release, whose pods carry its name.
+				// The provider runs in the spire-oidc release, in a namespace the oidc type's own selector leaves
+				// out, so this one is raw: the same rule, selecting the release's pods in spire-oidc.
 				"oidc-discovery-provider": {
 					enabled: *parameter.oidcDiscovery | _
-					podSelector: matchLabels: release: "spire-oidc"
+					type:    "raw"
+					podSelector: matchLabels: {release: "spire-oidc", "release-namespace": _namespace, component: "oidc-discovery-provider"}
+					namespaceSelector: matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "In", values: [_oidcNamespace]}]
 				}
 			}
 			validatingWebhookConfiguration: failurePolicy: "Fail"
@@ -276,14 +283,18 @@ _spire: {
 }
 
 // The spire-oidc release: the chart again with the OIDC discovery provider alone, under the name spire would give it,
-// in the namespaces spire made.
+// in spire-oidc, which it makes.
 _oidc: {
 	global: {
 		spire: {
 			trustDomain: *_spire.global.spire.trustDomain | _
 			clusterName: *_spire.global.spire.clusterName | _
 			recommendations: enabled: true
-			namespaces: create: false
+			namespaces: {
+				create: false
+				server: {name: _oidcNamespace, create: true}
+				system: create: false
+			}
 			if _registry != "" {image: registry: *_registry | _}
 		}
 		if parameter.imagePullSecrets != _|_ {imagePullSecrets: *_spire.global.imagePullSecrets | _}
@@ -310,12 +321,12 @@ _install: {
 		majors: [0]
 	}
 	charts: [{
-		name:    "spire-crds"
+		name: "spire-crds"
 		version: [if _crdsFor[_minor] != _|_ {_crdsFor[_minor]}, "0.6.1"][0]
-		crds:    true
+		crds: true
 		values: {}
 	}, {
-		name:  "spire"
+		name: "spire"
 		after: ["spire-crds"]
 		values: _spire
 	}, if parameter.oidcDiscovery {
@@ -332,6 +343,7 @@ _install: {
 			for c in _clusters if _multi {name: "deploy-\(c)", type: "deploy", properties: policies: ["\(_topology)-\(c)", "spire-install", "spire-values-\(c)"]},
 		]
 	}
+
 	// The verify Job then waits for the server, every agent and the trust bundle.
 	ready: after: [for s in _migrate.verifySteps {s}]
 }
@@ -469,16 +481,6 @@ output: {
 				type: "override"
 				name: "spire-install"
 				properties: selector: [for c in _install.components {c.name}, for c in _inUse {c.name}]
-			},
-			if parameter.chartInstall && parameter.installWith == "vela" && parameter.oidcDiscovery {
-				// Ordered deletion waits for each component's objects alone; deleting the provider's Deployment in the
-				// foreground holds it until its pods are gone too, while spire's CSI driver still unmounts them.
-				type: "garbage-collect"
-				name: "spire-oidc-first"
-				properties: rules: [{
-					selector: {componentNames: ["spire-oidc"], resourceTypes: ["Deployment"]}
-					propagation: "cascading"
-				}]
 			},
 			if parameter.chartInstall && parameter.installWith == "vela" && parameter.keepDataOnDisable {
 				// The vela installer's clean-up deletes what the chart applied itself, so what Helm and Argo CD keep

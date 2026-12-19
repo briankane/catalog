@@ -18,7 +18,7 @@ parameter: {
 	// +ui:optionLabel=all:Every pod
 	// +ui:optionLabel=none:Only pods a spiffe-id component selects
 	defaultIdentity: *"labelled" | "all" | "none"
-	// +usage=Serve SPIRE's OIDC discovery document and JWKS inside the cluster (spire-spiffe-oidc-discovery-provider in spire-server), for anything that verifies JWT-SVIDs by issuer, such as a cloud's workload identity federation. Not exposed outside the cluster unless you add an Ingress through values
+	// +usage=Serve SPIRE's OIDC discovery document and JWKS inside the cluster (spire-spiffe-oidc-discovery-provider in spire-oidc), for anything that verifies JWT-SVIDs by issuer, such as a cloud's workload identity federation. Not exposed outside the cluster unless you add an Ingress through values
 	// +ui:label=OIDC Discovery
 	oidcDiscovery: *true | bool
 	// +usage=Open the server's bundle endpoint, on the server's Service, so other trust domains can federate with this one through a federation component. Only the public trust bundle is served

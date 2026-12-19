@@ -28,15 +28,17 @@ _a: {
 }
 
 "lays SPIRE out as the chart recommends, with the trust domain, the cluster's name and the CA's subject": test.#AddonRender & _a & {
-	expect: components: spire: properties: values: global: spire: {
-		trustDomain: "hub.vela.test"
-		clusterName: "local"
-		caSubject: {country: "XX", organization: "hub.vela.test", commonName: "hub.vela.test"} @exact()
-		recommendations: {enabled: true} @exact()
-		namespaces: {create: true} @exact()
-		persistence?: _|_
-		image?:       _|_
-	} @exact()
+	expect: components: spire: properties: values: global: {
+		spire: {
+			trustDomain: "hub.vela.test"
+			clusterName: "local"
+			caSubject: {country: "XX", organization: "hub.vela.test", commonName: "hub.vela.test"} @exact()
+			recommendations: {enabled: true} @exact()
+			namespaces: {create: true} @exact()
+			persistence?: _|_
+			image?:       _|_
+		} @exact()
+	}
 }
 
 "turns off what this addon doesn't offer, and the chart's test identity": test.#AddonRender & _a & {
@@ -48,11 +50,13 @@ _a: {
 		"spike-pilot": enabled:             false
 		"spire-identity-exchange": enabled: false
 		spiffefs: enabled:                  false
-		extraManifests?:                    _|_
+		extraManifests?: _|_
 		"spire-server": {
 			externalControllerManagers: {enabled: false} @exact()
 			controllerManager: {
-				identities: clusterSPIFFEIDs: "test-keys": {enabled: false} @exact()
+				identities: clusterSPIFFEIDs: {
+					"test-keys": {enabled: false} @exact()
+				}
 				validatingWebhookConfiguration: {failurePolicy: "Fail"} @exact()
 			}
 		}
@@ -83,7 +87,9 @@ _a: {
 	expect: application: spec: workflow: {
 		steps: [{
 			name: "install-owners"
-			properties: crdNames: ["clusterfederatedtrustdomains.spire.spiffe.io", "clusterspiffeids.spire.spiffe.io", "clusterstaticentries.spire.spiffe.io"] @exact()
+			properties: {
+				crdNames: ["clusterfederatedtrustdomains.spire.spiffe.io", "clusterspiffeids.spire.spiffe.io", "clusterstaticentries.spire.spiffe.io"] @exact()
+			}
 		}] @contains()
 	}
 }
@@ -147,31 +153,37 @@ _a: {
 			{type: "topology", name: "deploy-spire", properties: clusters: ["local", "edge-1"]},
 			{type: "topology", name: "deploy-spire-local", properties: clusters: ["local"]},
 			{type: "topology", name: "deploy-spire-edge-1", properties: clusters: ["edge-1"]},
-			{type: "override", name: "spire-values-local", properties: components: [{
-				name: "spire"
-				properties: values: global: spire: {trustDomain: "local.hub.vela.test", clusterName: "local", caSubject: commonName: "local.hub.vela.test"}
-			}, {
-				name: "spire-oidc"
-				properties: values: global: spire: {trustDomain: "local.hub.vela.test", clusterName: "local"}
-			}] @exact()},
-			{type: "override", name: "spire-values-edge-1", properties: components: [{
-				name: "spire"
-				properties: values: global: spire: {trustDomain: "edge-1.hub.vela.test", clusterName: "edge-1", caSubject: commonName: "edge-1.hub.vela.test"}
-			}, {
-				name: "spire-oidc"
-				properties: values: global: spire: {trustDomain: "edge-1.hub.vela.test", clusterName: "edge-1"}
-			}] @exact()},
+			{type: "override", name: "spire-values-local", properties: {
+				components: [{
+					name: "spire"
+					properties: values: global: spire: {trustDomain: "local.hub.vela.test", clusterName: "local", caSubject: commonName: "local.hub.vela.test"}
+				}, {
+					name: "spire-oidc"
+					properties: values: global: spire: {trustDomain: "local.hub.vela.test", clusterName: "local"}
+				}] @exact()
+			}},
+			{type: "override", name: "spire-values-edge-1", properties: {
+				components: [{
+					name: "spire"
+					properties: values: global: spire: {trustDomain: "edge-1.hub.vela.test", clusterName: "edge-1", caSubject: commonName: "edge-1.hub.vela.test"}
+				}, {
+					name: "spire-oidc"
+					properties: values: global: spire: {trustDomain: "edge-1.hub.vela.test", clusterName: "edge-1"}
+				}] @exact()
+			}},
 		] @contains()
-		workflow: steps: [
-			{name: "install-owners"},
-			{name: "guard"},
-			{name: "guard-clean-up"},
-			{name: "deploy-local", properties: policies: ["deploy-spire-local", "spire-install", "spire-values-local"]},
-			{name: "deploy-edge-1", properties: policies: ["deploy-spire-edge-1", "spire-install", "spire-values-edge-1"]},
-			{name: "verify"},
-			{name: "verify-clean-up"},
-			{name: "crate-spire"},
-		] @exact()
+		workflow: {
+			steps: [
+				{name: "install-owners"},
+				{name: "guard"},
+				{name: "guard-clean-up"},
+				{name: "deploy-local", properties: policies: ["deploy-spire-local", "spire-install", "spire-values-local"]},
+				{name: "deploy-edge-1", properties: policies: ["deploy-spire-edge-1", "spire-install", "spire-values-edge-1"]},
+				{name: "verify"},
+				{name: "verify-clean-up"},
+				{name: "crate-spire"},
+			] @exact()
+		}
 	}
 }
 
@@ -195,28 +207,28 @@ _a: {
 
 "refuses a trust domain with a scheme": test.#AddonRender & _a & {
 	parameter: trustDomain: "spiffe://hub.vela.test"
-	expect: error: =~"trustDomain spiffe://hub.vela.test is not a trust domain"
+	expect: error:          =~"trustDomain spiffe://hub.vela.test is not a trust domain"
 }
 
 "refuses a trust domain in upper case": test.#AddonRender & _a & {
 	parameter: trustDomain: "Hub.Vela.Test"
-	expect: error: =~"is not a trust domain: a DNS name in lower case"
+	expect: error:          =~"is not a trust domain: a DNS name in lower case"
 }
 
 "refuses a trust domain with a path": test.#AddonRender & _a & {
 	parameter: trustDomain: "hub.vela.test/ns"
-	expect: error: =~"with no scheme, port or path"
+	expect: error:          =~"with no scheme, port or path"
 }
 
 "refuses the chart's placeholder trust domain": test.#AddonRender & _a & {
 	parameter: trustDomain: "example.org"
-	expect: error: =~"trustDomain example.org is the chart's placeholder"
+	expect: error:          =~"trustDomain example.org is the chart's placeholder"
 }
 
 "refuses a change of trust domain on a running install": test.#AddonRender & _a & {
 	previousVersion: "1.0.0"
 	previousParameters: trustDomain: "old.vela.test"
-	expect: error: =~"trustDomain can't change from old.vela.test to hub.vela.test: every SPIFFE ID and every federation is issued under it"
+	expect: error:                   =~"trustDomain can't change from old.vela.test to hub.vela.test: every SPIFFE ID and every federation is issued under it"
 }
 
 "takes an upgrade that keeps the trust domain": test.#AddonRender & _a & {
@@ -228,9 +240,11 @@ _a: {
 // --- the default identity ---
 
 "gives the default identity to the pods the workload-api trait marks": test.#AddonRender & _a & {
-	expect: components: spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: default: {
-		podSelector: {matchLabels: {"spire.oam.dev/workload-api": "true"} @exact()} @exact()
-	} @exact()
+	expect: components: spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: {
+		default: {
+			podSelector: {matchLabels: {"spire.oam.dev/workload-api": "true"} @exact()} @exact()
+		} @exact()
+	}
 }
 
 "defaultIdentity all leaves the chart's every-pod identity": test.#AddonRender & _a & {
@@ -243,7 +257,9 @@ _a: {
 
 "defaultIdentity none turns the default identity off": test.#AddonRender & _a & {
 	parameter: defaultIdentity: "none"
-	expect: components: spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: default: {enabled: false} @exact()
+	expect: components: spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: {
+		default: {enabled: false} @exact()
+	}
 }
 
 // --- the datastore ---
@@ -251,17 +267,19 @@ _a: {
 "a datastore of your own, its password read from your Secret by reference": test.#AddonRender & _a & {
 	parameter: {datastore: "postgres", postgres: {host: "pg.db.svc", passwordSecret: name: "spire-db", rootCASecret: name: "pg-ca"}}
 	expect: components: spire: properties: values: "spire-server": {
-		dataStore: sql: {
-			databaseType: "postgres"
-			host:         "pg.db.svc"
-			port:         5432
-			databaseName: "spire"
-			username:     "spire"
-			externalSecret: {enabled: true, name: "spire-db", key: "password"} @exact()
-			options: [{sslmode: "verify-full"}] @exact()
-			rootCAPath: "/run/spire/db-ca/ca.crt"
-			password?:  _|_
-		} @exact()
+		dataStore: {
+			sql: {
+				databaseType: "postgres"
+				host:         "pg.db.svc"
+				port:         5432
+				databaseName: "spire"
+				username:     "spire"
+				externalSecret: {enabled: true, name: "spire-db", key: "password"} @exact()
+				options: [{sslmode: "verify-full"}] @exact()
+				rootCAPath: "/run/spire/db-ca/ca.crt"
+				password?:  _|_
+			} @exact()
+		}
 		extraVolumes: [{name: "db-ca", secret: {secretName: "pg-ca", items: [{key: "ca.crt", path: "ca.crt"}]}}] @exact()
 		extraVolumeMounts: [{name: "db-ca", mountPath: "/run/spire/db-ca", readOnly: true}] @exact()
 	}
@@ -286,7 +304,9 @@ _a: {
 				spec: {
 					instances: 2
 					storage: {size: "2Gi", storageClass: "fast"} @exact()
-					bootstrap: initdb: {database: "spire", owner: "spire"} @exact()
+					bootstrap: {
+						initdb: {database: "spire", owner: "spire"} @exact()
+					}
 				} @exact()
 			}] @exact()
 			"spire-server": {
@@ -317,7 +337,7 @@ _a: {
 
 "refuses more than one replica on sqlite": test.#AddonRender & _a & {
 	parameter: replicas: 2
-	expect: error: =~"replicas 2 needs a datastore the servers share: sqlite is a file on one server's volume"
+	expect: error:       =~"replicas 2 needs a datastore the servers share: sqlite is a file on one server's volume"
 }
 
 "refuses a database password in values": test.#AddonRender & _a & {
@@ -334,15 +354,19 @@ _a: {
 
 "keyManager memory keeps no key at rest": test.#AddonRender & _a & {
 	parameter: keyManager: "memory"
-	expect: components: spire: properties: values: "spire-server": keyManager: {disk: enabled: false, memory: enabled: true} @exact()
+	expect: components: spire: properties: values: "spire-server": {
+		keyManager: {disk: enabled: false, memory: enabled: true} @exact()
+	}
 }
 
 "a cert-manager issuer signs SPIRE's CA, and the cert-manager addon comes first": test.#AddonRender & _a & {
 	parameter: {upstreamAuthority: "certManager", certManager: issuer: "platform-ca"}
 	expect: {
-		components: spire: properties: values: "spire-server": upstreamAuthority: {
-			certManager: {enabled: true, issuerName: "platform-ca", issuerKind: "ClusterIssuer", rbac: create: true, ca: create: false} @exact()
-		} @exact()
+		components: spire: properties: values: "spire-server": {
+			upstreamAuthority: {
+				certManager: {enabled: true, issuerName: "platform-ca", issuerKind: "ClusterIssuer", rbac: create: true, ca: create: false} @exact()
+			} @exact()
+		}
 		plan: {
 			scenarios: "cert-manager-ca": true
 			dependencies: [{name: "cert-manager", version: ">=3.0.0"}] @contains()
@@ -433,7 +457,13 @@ _a: {
 			"spiffe-oidc-discovery-provider": {enabled: false} @exact()
 			"spire-server": controllerManager: identities: clusterSPIFFEIDs: "oidc-discovery-provider": {
 				enabled: true
-				podSelector: matchLabels: {release: "spire-oidc"} @exact()
+				type:    "raw"
+				podSelector: {
+					matchLabels: {release: "spire-oidc", "release-namespace": "spire-mgmt", component: "oidc-discovery-provider"} @exact()
+				}
+				namespaceSelector: {
+					matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "In", values: ["spire-oidc"]}] @exact()
+				}
 			}
 		}
 		"spire-oidc": {
@@ -445,7 +475,7 @@ _a: {
 					global: spire: {
 						trustDomain: "hub.vela.test"
 						clusterName: "local"
-						namespaces: {create: false} @exact()
+						namespaces: {create: false, server: {name: "spire-oidc", create: true}, system: {create: false}} @exact()
 					}
 					"spire-server": {enabled: false} @exact()
 					"spire-agent": {enabled: false} @exact()
@@ -457,17 +487,6 @@ _a: {
 	}
 }
 
-"the OIDC provider goes first on disable, its pods gone while the CSI driver it mounts still runs": test.#AddonRender & _a & {
-	expect: application: spec: policies: [{
-		type: "garbage-collect"
-		name: "spire-oidc-first"
-		properties: {rules: [{
-			selector: {componentNames: ["spire-oidc"], resourceTypes: ["Deployment"]} @exact()
-			propagation: "cascading"
-		}] @exact()} @exact()
-	}] @contains()
-}
-
 "oidcDiscovery false turns it off": test.#AddonRender & _a & {
 	parameter: oidcDiscovery: false
 	expect: {
@@ -475,7 +494,6 @@ _a: {
 			"spire-oidc"?: _|_
 			spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: "oidc-discovery-provider": enabled: false
 		}
-		application: spec: policies: [{name: "spire-oidc-first"}] @contains() @not()
 	}
 }
 
@@ -514,10 +532,12 @@ _a: {
 "keepDataOnDisable keeps the server's namespace, by annotation and, on vela, by rule": test.#AddonRender & _a & {
 	parameter: keepDataOnDisable: true
 	expect: {
-		components: spire: properties: values: global: spire: namespaces: server: annotations: {
-			"helm.sh/resource-policy":         "keep"
-			"argocd.argoproj.io/sync-options": "Delete=false"
-		} @exact()
+		components: spire: properties: values: global: spire: namespaces: server: {
+			annotations: {
+				"helm.sh/resource-policy":         "keep"
+				"argocd.argoproj.io/sync-options": "Delete=false"
+			} @exact()
+		}
 		application: spec: {
 			policies: [{
 				type: "garbage-collect"
@@ -538,7 +558,9 @@ _a: {
 		application: spec: {
 			policies: [{
 				name: "spire-keep-data"
-				properties: rules: [{}, {selector: {componentNames: ["spire"], resourceTypes: ["Cluster"], resourceNames: ["spire-db"]}, strategy: "never"}] @exact()
+				properties: {
+					rules: [{}, {selector: {componentNames: ["spire"], resourceTypes: ["Cluster"], resourceNames: ["spire-db"]}, strategy: "never"}] @exact()
+				}
 			}] @contains()
 		}
 	}
@@ -558,7 +580,9 @@ _a: {
 		policies: [{
 			type: "take-over"
 			name: "spire-take-over-kept"
-			properties: rules: [{selector: {componentNames: ["spire"], resourceTypes: ["Namespace", "Cluster"]}}] @exact()
+			properties: {
+				rules: [{selector: {componentNames: ["spire"], resourceTypes: ["Namespace", "Cluster"]}}] @exact()
+			}
 		}] @contains()
 	}
 }
@@ -566,42 +590,46 @@ _a: {
 "refuses deleting the in-use marker while a ClusterSPIFFEID of this install's class exists that the chart didn't make": test.#AddonRender & _a & {
 	expect: components: "spire-in-use-guard": {
 		dependsOn: ["spire-crds", "spire", "spire-oidc"]
-		properties: objects: [{
-			kind: "ValidatingAdmissionPolicy"
-			metadata: name: "spire-in-use-clusterspiffeids"
-			spec: {
-				failurePolicy: "Fail"
-				paramKind: {apiVersion: "spire.spiffe.io/v1alpha1", kind: "ClusterSPIFFEID"}
-				matchConstraints: resourceRules: [{apiGroups: [""], apiVersions: ["v1"], resources: ["configmaps"], operations: ["DELETE"], resourceNames: ["spire-in-use"]}]
-				validations: [{
-					expression:        "!(has(params.spec.className) && params.spec.className == 'spire-mgmt-spire') || params.metadata.name.startsWith('spire-mgmt-spire-')"
-					messageExpression: "'ClusterSPIFFEID ' + params.metadata.name + ' exists: the spire addon still serves it: the workloads it names lose their identity when SPIRE goes. Delete it first, then disable again'"
-				}] @exact()
-			}
-		}, {
-			kind: "ValidatingAdmissionPolicyBinding"
-			metadata: name: "spire-in-use-clusterspiffeids"
-			spec: {
-				policyName: "spire-in-use-clusterspiffeids"
-				validationActions: ["Deny"]
-				paramRef: {selector: {}, parameterNotFoundAction: "Allow"} @exact()
-				matchResources: namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "spire-server"
-			}
-		}, {metadata: name: "spire-in-use-clusterfederatedtrustdomains"}, {metadata: name: "spire-in-use-clusterfederatedtrustdomains"}, {
-			metadata: name: "spire-in-use-clusterstaticentries"
-			spec: paramKind: kind: "ClusterStaticEntry"
-		}, {metadata: name: "spire-in-use-clusterstaticentries"}] @exact()
+		properties: {
+			objects: [{
+				kind: "ValidatingAdmissionPolicy"
+				metadata: name: "spire-in-use-clusterspiffeids"
+				spec: {
+					failurePolicy: "Fail"
+					paramKind: {apiVersion: "spire.spiffe.io/v1alpha1", kind: "ClusterSPIFFEID"}
+					matchConstraints: resourceRules: [{apiGroups: [""], apiVersions: ["v1"], resources: ["configmaps"], operations: ["DELETE"], resourceNames: ["spire-in-use"]}]
+					validations: [{
+						expression:        "!(has(params.spec.className) && params.spec.className == 'spire-mgmt-spire') || params.metadata.name.startsWith('spire-mgmt-spire-')"
+						messageExpression: "'ClusterSPIFFEID ' + params.metadata.name + ' exists: the spire addon still serves it: the workloads it names lose their identity when SPIRE goes. Delete it first, then disable again'"
+					}] @exact()
+				}
+			}, {
+				kind: "ValidatingAdmissionPolicyBinding"
+				metadata: name: "spire-in-use-clusterspiffeids"
+				spec: {
+					policyName: "spire-in-use-clusterspiffeids"
+					validationActions: ["Deny"]
+					paramRef: {selector: {}, parameterNotFoundAction: "Allow"} @exact()
+					matchResources: namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "spire-server"
+				}
+			}, {metadata: name: "spire-in-use-clusterfederatedtrustdomains"}, {metadata: name: "spire-in-use-clusterfederatedtrustdomains"}, {
+				metadata: name: "spire-in-use-clusterstaticentries"
+				spec: paramKind: kind: "ClusterStaticEntry"
+			}, {metadata: name: "spire-in-use-clusterstaticentries"}] @exact()
+		}
 	}
 }
 
 "the marker goes first on disable: it depends on the policies and the charts": test.#AddonRender & _a & {
 	expect: components: "spire-in-use": {
 		dependsOn: ["spire-in-use-guard", "spire-crds", "spire", "spire-oidc"] @exact()
-		properties: objects: [{
-			apiVersion: "v1"
-			kind:       "ConfigMap"
-			metadata: {name: "spire-in-use", namespace: "spire-server"} @exact()
-		}] @exact()
+		properties: {
+			objects: [{
+				apiVersion: "v1"
+				kind:       "ConfigMap"
+				metadata: {name: "spire-in-use", namespace: "spire-server"} @exact()
+			}] @exact()
+		}
 	}
 }
 
@@ -660,7 +688,7 @@ _a: {
 	parameter: monitoring: true
 	expect: components: spire: properties: values: {
 		"spire-server": telemetry: prometheus: podMonitor: enabled: true
-		"spire-agent": telemetry: prometheus: podMonitor: enabled: true
+		"spire-agent": telemetry: prometheus: podMonitor: enabled:  true
 	}
 }
 
@@ -669,7 +697,9 @@ _a: {
 "flux: a HelmRelease per chart, spire after spire-crds, and the fluxcd addon first": test.#AddonRender & _a & {
 	parameter: installWith: "flux"
 	expect: {
-		components: spire: properties: objects: [{kind: "HelmRelease", metadata: name: "spire", spec: {releaseName: "spire", targetNamespace: "spire-mgmt", dependsOn: [{name: "spire-crds"}]}}] @contains()
+		components: spire: properties: {
+			objects: [{kind: "HelmRelease", metadata: name: "spire", spec: {releaseName: "spire", targetNamespace: "spire-mgmt", dependsOn: [{name: "spire-crds"}]}}] @contains()
+		}
 		plan: {
 			scenarios: flux: true
 			dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
@@ -708,27 +738,27 @@ _a: {
 "a version range within 0.31": test.#AddonRender & _a & {
 	parameter: version: "~0.31.1"
 	expect: components: {
-		spire: properties: chart: version: "~0.31.1"
+		spire: properties: chart: version:        "~0.31.1"
 		"spire-crds": properties: chart: version: "0.6.1"
 	}
 }
 
 "refuses a version below 0.31": test.#AddonRender & _a & {
 	parameter: version: "0.30.4"
-	expect: error: =~"version 0.30.4 is older than 0.31.0, the oldest this addon supports"
+	expect: error:      =~"version 0.30.4 is older than 0.31.0, the oldest this addon supports"
 }
 
 "refuses a version range spanning 0.x minors": test.#AddonRender & _a & {
 	parameter: version: ">=0.31.0 <0.33.0"
-	expect: error: =~"spans more than one 0.x minor"
+	expect: error:      =~"spans more than one 0.x minor"
 }
 
 "refuses a minor this addon has no spire-crds pairing for": test.#AddonRender & _a & {
 	parameter: version: "0.32.0"
-	expect: error: =~"version 0.32.0 is not a 0.31 release of the spire chart: this addon pairs the spire-crds chart with 0.31 alone"
+	expect: error:      =~"version 0.32.0 is not a 0.31 release of the spire chart: this addon pairs the spire-crds chart with 0.31 alone"
 }
 
 "refuses a 1.x chart": test.#AddonRender & _a & {
 	parameter: version: "1.0.0"
-	expect: error: =~"version 1.0.0 is major 1: this addon has definitions for major 0"
+	expect: error:      =~"version 1.0.0 is major 1: this addon has definitions for major 0"
 }
