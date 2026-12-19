@@ -36,12 +36,12 @@ parameter: {
 		AutoComputeDomain?: bool
 		[string]: bool
 	}
-	// +usage=A gang scheduler LeaderWorkerSet makes pod groups for, so each group's pods start together or not at all. Needs that scheduler running, such as the volcano addon
+	// +usage=A gang scheduler LeaderWorkerSet makes pod groups for, so each group's pods start together or not at all: none, or volcano, which needs Volcano running, such as from the volcano addon. Default: none
 	// +ui:advanced
 	// +ui:label=Gang Scheduler
+	// +ui:optionLabel=none:None
 	// +ui:optionLabel=volcano:Volcano
-	// +ui:requiresAddon=volcano
-	gangScheduler?: "volcano"
+	gangScheduler: *"none" | "volcano"
 	// +usage=CPU and memory for the LeaderWorkerSet controller. Default: the chart's, 1 CPU and 1Gi requested
 	// +ui:section=Pods
 	// +ui:label=Resources

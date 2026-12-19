@@ -176,6 +176,11 @@ _crds: {
 	expect: components: lws: properties: values: gangSchedulingManagement: {schedulerProvider: "volcano"} @exact()
 }
 
+"gangScheduler none, the default, sets no provider": test.#AddonRender & _a & {
+	parameter: gangScheduler: "none"
+	expect: components: lws: properties: values: gangSchedulingManagement?: _|_
+}
+
 "maps the Pods section onto the controller, and a registry onto its image": test.#AddonRender & _a & {
 	parameter: {
 		resources: {requests: {cpu: "100m", memory: "128Mi"}, limits: memory: "512Mi"}

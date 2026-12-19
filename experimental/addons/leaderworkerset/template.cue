@@ -84,7 +84,7 @@ _install: {
 		if _gates.AutoComputeDomain != _|_ if _gates.AutoComputeDomain {
 			computeDomainManagement: enabled: *true | _
 		}
-		if parameter.gangScheduler != _|_ {
+		if parameter.gangScheduler != "none" {
 			gangSchedulingManagement: schedulerProvider: *parameter.gangScheduler | _
 		}
 		if parameter.resources != _|_ {resources: *parameter.resources | _}
