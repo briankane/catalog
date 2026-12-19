@@ -69,6 +69,14 @@ func TestRookCephExistingInstall(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("the addon's own operator under another release or none is no obstacle", func(t *testing.T) {
+		ours := map[string]string{"app.oam.dev/name": "addon-rook-ceph"}
+		_, err := runRookCeph(t, PhaseGuard, nil, rookOperator("rook-ceph", ours, nil))
+		require.NoError(t, err)
+		_, err = runRookCeph(t, PhaseGuard, nil, rookOperator("rook-ceph", ours, map[string]string{"meta.helm.sh/release-name": "storage"}))
+		require.NoError(t, err)
+	})
+
 	t.Run("a plain helm install of the rook-ceph release in rook-ceph is taken over", func(t *testing.T) {
 		_, err := runRookCeph(t, PhaseGuard, nil, rookOperator("rook-ceph", nil, rookRelease))
 		require.NoError(t, err)
