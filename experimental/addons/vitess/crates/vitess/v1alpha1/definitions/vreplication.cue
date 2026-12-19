@@ -48,7 +48,8 @@ template: {
 		set -eu
 		W="/vt/bin/vtctldclient --server $SERVER $COMMAND --workflow $WORKFLOW --target-keyspace $KEYSPACE"
 		say() { printf '%s' "$1" >/dev/termination-log; }
-		run() { $W "$@" >/tmp/out 2>&1 || { say "$(tail -c 2000 /tmp/out)"; exit 1; }; }
+		# Its result is on stdout; stderr carries gRPC's retry warnings, kept for a failure.
+		run() { $W "$@" >/tmp/out 2>/tmp/err || { say "$(cat /tmp/out /tmp/err | tail -c 2000)"; exit 1; }; }
 		case "$ACTION" in
 		create)
 			run create $CREATE_FLAGS
