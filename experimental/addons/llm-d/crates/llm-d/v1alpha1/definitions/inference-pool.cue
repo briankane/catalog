@@ -38,14 +38,14 @@ import (
 					if _gateway == "gateway" if len(_notAccepted) > 0 {"not accepted by a Gateway, \(_notAccepted[0])"},
 					if _gateway == "gateway" if len(_parents) == 0 {"routing ready, waiting for an HTTPRoute on a Gateway to name the pool"},
 					if _gateway == "gateway" {"routing through \(len(_parents)) Gateway(s)"},
-					"routing, at http://\(context.name)-epp.\(context.namespace).svc/v1",
+					"routing, at http://\(context.name)-epp.\(context.output.metadata.namespace).svc/v1",
 				][0]
 				"""#
 			details: #"""
 				mode: *context.output.metadata.annotations["llm-d.ai/mode"] | "standalone"
 				scheduling: *context.output.metadata.annotations["llm-d.ai/scheduling"] | ""
 				if (*context.output.metadata.annotations["llm-d.ai/mode"] | "standalone") == "standalone" {
-					endpoint: "http://\(context.name)-epp.\(context.namespace).svc/v1"
+					endpoint: "http://\(context.name)-epp.\(context.output.metadata.namespace).svc/v1"
 				}
 				"""#
 		}

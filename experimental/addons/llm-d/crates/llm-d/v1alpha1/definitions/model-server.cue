@@ -186,7 +186,7 @@ template: {
 					valueFrom: secretKeyRef: {name: parameter.apiKey.secret, key: parameter.apiKey.key}
 				},
 				if _vllm {{name: "HF_HOME", value: "/cache/huggingface"}},
-				if parameter.engine == "vllm-cpu" {{name: "VLLM_CPU_KVCACHE_SPACE", value: "\(parameter.vllm.cpuKVCacheGiB)"}},
+				if parameter.engine == "vllm-cpu" {{name: "VLLM_CPU_KVCACHE_SPACE", value: "\([if parameter.vllm != _|_ {parameter.vllm.cpuKVCacheGiB}, 2][0])"}},
 				if role != "none" if _vllm {{name: "VLLM_NIXL_SIDE_CHANNEL_HOST", valueFrom: fieldRef: fieldPath: "status.podIP"}},
 				// llm-d's routing sidecar keeps connections for 90s, longer than vLLM's default keep-alive.
 				if role == "decode" if _vllm {{name: "VLLM_HTTP_TIMEOUT_KEEP_ALIVE", value: "120"}},
