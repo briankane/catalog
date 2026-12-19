@@ -148,6 +148,11 @@ func (r *Registrar) Sync(ctx context.Context) error {
 	if err := r.registerWithKubeVela(ctx, k); err != nil {
 		problems = append(problems, err.Error())
 	}
+	// No member joins until the guardrails are in the control plane.
+	if err := r.applyGuardrails(ctx, k); err != nil {
+		r.status(ctx, "Degraded", err.Error(), nil, k.NotAfter)
+		return nil
+	}
 	grants, err := r.grants(ctx)
 	if err != nil {
 		return err
@@ -705,6 +710,96 @@ func (r *Registrar) forget(ctx context.Context, k *Karmada, granted map[string]b
 	return nil
 }
 
+// GuardrailsConfigMap holds, under objects.json, what the registrar keeps in the control plane: the admission policies
+// that hold it to pull mode and to each namespace's granted members, and the resource interpreter for Applications.
+const GuardrailsConfigMap = "karmada-guardrails"
+
+// guardrailKinds are the kinds the guardrails may hold, and their resources.
+var guardrailKinds = map[string]schema.GroupVersionResource{
+	"admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy":        {Group: "admissionregistration.k8s.io", Version: "v1", Resource: "validatingadmissionpolicies"},
+	"admissionregistration.k8s.io/v1/ValidatingAdmissionPolicyBinding": {Group: "admissionregistration.k8s.io", Version: "v1", Resource: "validatingadmissionpolicybindings"},
+	"config.karmada.io/v1alpha1/ResourceInterpreterCustomization":      {Group: "config.karmada.io", Version: "v1alpha1", Resource: "resourceinterpretercustomizations"},
+}
+
+// applyGuardrails puts the guardrails in the control plane as the addon renders them, and removes those it no longer
+// renders.
+func (r *Registrar) applyGuardrails(ctx context.Context, k *Karmada) error {
+	cm, err := r.Hub.CoreV1().ConfigMaps(r.Namespace).Get(ctx, GuardrailsConfigMap, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("can't read the guardrails %s/%s: %v", r.Namespace, GuardrailsConfigMap, err)
+	}
+	var objs []map[string]interface{}
+	if err := json.Unmarshal([]byte(cm.Data["objects.json"]), &objs); err != nil || len(objs) == 0 {
+		return fmt.Errorf("%s/%s holds no guardrails: %v", r.Namespace, GuardrailsConfigMap, err)
+	}
+	want := map[schema.GroupVersionResource]map[string]bool{}
+	for _, o := range objs {
+		u := &unstructured.Unstructured{Object: o}
+		gvr, ok := guardrailKinds[u.GetAPIVersion()+"/"+u.GetKind()]
+		if !ok {
+			return fmt.Errorf("guardrail %s %s is no kind the registrar applies", u.GetKind(), u.GetName())
+		}
+		labels := u.GetLabels()
+		if labels == nil {
+			labels = map[string]string{}
+		}
+		labels[ManagedLabel] = managedBy
+		u.SetLabels(labels)
+		if err := applyObject(ctx, k.Dynamic.Resource(gvr), u); err != nil {
+			return fmt.Errorf("can't apply guardrail %s %s: %w", u.GetKind(), u.GetName(), err)
+		}
+		if want[gvr] == nil {
+			want[gvr] = map[string]bool{}
+		}
+		want[gvr][u.GetName()] = true
+	}
+	for _, gvr := range guardrailKinds {
+		list, err := k.Dynamic.Resource(gvr).List(ctx, metav1.ListOptions{LabelSelector: ManagedLabel + "=" + managedBy})
+		if err != nil {
+			return fmt.Errorf("can't list the guardrails: %w", err)
+		}
+		for _, o := range list.Items {
+			if !want[gvr][o.GetName()] {
+				if err := k.Dynamic.Resource(gvr).Delete(ctx, o.GetName(), metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// applyObject makes want, or sets its labels and every field but metadata and status on the one there.
+func applyObject(ctx context.Context, c dynamic.ResourceInterface, want *unstructured.Unstructured) error {
+	cur, err := c.Get(ctx, want.GetName(), metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		_, err = c.Create(ctx, want, metav1.CreateOptions{FieldManager: managedBy})
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	next := cur.DeepCopy()
+	for key, v := range want.Object {
+		if key != "metadata" && key != "status" {
+			next.Object[key] = v
+		}
+	}
+	labels := next.GetLabels()
+	if labels == nil {
+		labels = map[string]string{}
+	}
+	for key, v := range want.GetLabels() {
+		labels[key] = v
+	}
+	next.SetLabels(labels)
+	if equalJSON(cur.Object, next.Object) {
+		return nil
+	}
+	_, err = c.Update(ctx, next, metav1.UpdateOptions{FieldManager: managedBy})
+	return err
+}
+
 // copyApplicationCRD puts the hub's Application CRD in the control plane, so Applications can be propagated.
 func (r *Registrar) copyApplicationCRD(ctx context.Context, k *Karmada) error {
 	src, err := r.HubDynamic.Resource(crdGVR).Get(ctx, ApplicationCRD, metav1.GetOptions{})
@@ -718,18 +813,7 @@ func (r *Registrar) copyApplicationCRD(ctx context.Context, k *Karmada) error {
 		"metadata":   map[string]interface{}{"name": ApplicationCRD, "labels": map[string]interface{}{ManagedLabel: managedBy}},
 		"spec":       spec,
 	}}
-	cur, err := k.Dynamic.Resource(crdGVR).Get(ctx, ApplicationCRD, metav1.GetOptions{})
-	switch {
-	case apierrors.IsNotFound(err):
-		_, err = k.Dynamic.Resource(crdGVR).Create(ctx, want, metav1.CreateOptions{FieldManager: managedBy})
-	case err == nil:
-		have, _, _ := unstructured.NestedMap(cur.Object, "spec")
-		if equalJSON(have, spec) {
-			return nil
-		}
-		_ = unstructured.SetNestedMap(cur.Object, spec, "spec")
-		_, err = k.Dynamic.Resource(crdGVR).Update(ctx, cur, metav1.UpdateOptions{FieldManager: managedBy})
-	}
+	err = applyObject(ctx, k.Dynamic.Resource(crdGVR), want)
 	if err != nil {
 		return fmt.Errorf("can't put %s in the control plane: %w", ApplicationCRD, err)
 	}

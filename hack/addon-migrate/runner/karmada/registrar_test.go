@@ -62,6 +62,9 @@ func dynClient(objs ...runtime.Object) *dynamicfake.FakeDynamicClient {
 	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
 		clustersGVR: "ClusterList",
 		crdGVR:      "CustomResourceDefinitionList",
+		guardrailKinds["admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy"]:        "ValidatingAdmissionPolicyList",
+		guardrailKinds["admissionregistration.k8s.io/v1/ValidatingAdmissionPolicyBinding"]: "ValidatingAdmissionPolicyBindingList",
+		guardrailKinds["config.karmada.io/v1alpha1/ResourceInterpreterCustomization"]:      "ResourceInterpreterCustomizationList",
 	}, objs...)
 }
 
@@ -72,6 +75,7 @@ func newWorld(t *testing.T, hubObjs ...runtime.Object) *world {
 		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "karmada", Namespace: "vela-system"}},
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "karmada-registrar", Namespace: "karmada-system"}},
 		&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "karmada-apiserver", Namespace: "karmada-system"}, Spec: corev1.ServiceSpec{Type: corev1.ServiceTypeLoadBalancer}},
+		guardrails(vap("karmada-pull-only"), vap("karmada-placement")),
 	}
 	w.hub = fake.NewSimpleClientset(append(base, hubObjs...)...)
 	w.hubDyn = dynClient(&unstructured.Unstructured{Object: map[string]interface{}{
@@ -400,4 +404,57 @@ func TestRegistrarGivesMembersTheServiceAddress(t *testing.T) {
 			require.Equal(t, tc.want, string(w.hubSecret("karmada-system", "karmada-join-m1").Data["server"]))
 		})
 	}
+}
+
+func vap(name string) map[string]interface{} {
+	return map[string]interface{}{
+		"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingAdmissionPolicy",
+		"metadata": map[string]interface{}{"name": name},
+		"spec":     map[string]interface{}{"failurePolicy": "Fail"},
+	}
+}
+
+func guardrails(objs ...map[string]interface{}) *corev1.ConfigMap {
+	b, _ := json.Marshal(objs)
+	return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: GuardrailsConfigMap, Namespace: "karmada-system"}, Data: map[string]string{"objects.json": string(b)}}
+}
+
+func TestRegistrarAppliesTheGuardrailsFirst(t *testing.T) {
+	ctx := context.Background()
+	vapGVR := guardrailKinds["admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy"]
+	w := newWorld(t, grant("m1", nil), joinSecret("m1"))
+	w.sync()
+	l, err := w.dyn.Resource(vapGVR).List(ctx, metav1.ListOptions{})
+	require.NoError(t, err)
+	require.Len(t, l.Items, 2)
+	require.Equal(t, managedBy, l.Items[0].GetLabels()[ManagedLabel])
+
+	t.Run("removes one the addon no longer renders", func(t *testing.T) {
+		_, err := w.hub.CoreV1().ConfigMaps("karmada-system").Update(ctx, guardrails(vap("karmada-pull-only")), metav1.UpdateOptions{})
+		require.NoError(t, err)
+		w.sync()
+		l, err := w.dyn.Resource(vapGVR).List(ctx, metav1.ListOptions{})
+		require.NoError(t, err)
+		require.Len(t, l.Items, 1)
+		require.Equal(t, "karmada-pull-only", l.Items[0].GetName())
+	})
+
+	t.Run("issues no join token without them", func(t *testing.T) {
+		w := newWorld(t, grant("m1", nil), joinSecret("m1"))
+		require.NoError(t, w.hub.CoreV1().ConfigMaps("karmada-system").Delete(ctx, GuardrailsConfigMap, metav1.DeleteOptions{}))
+		w.sync()
+		require.Empty(t, w.joinTokens())
+		require.Equal(t, "Degraded", w.hubConfigMap("karmada-registrar").Data["state"])
+	})
+
+	t.Run("refuses a kind it doesn't apply", func(t *testing.T) {
+		w := newWorld(t, grant("m1", nil), joinSecret("m1"))
+		_, err := w.hub.CoreV1().ConfigMaps("karmada-system").Update(ctx, guardrails(map[string]interface{}{
+			"apiVersion": "v1", "kind": "Secret", "metadata": map[string]interface{}{"name": "x"},
+		}), metav1.UpdateOptions{})
+		require.NoError(t, err)
+		w.sync()
+		require.Empty(t, w.joinTokens())
+		require.Contains(t, w.hubConfigMap("karmada-registrar").Data["message"], "no kind the registrar applies")
+	})
 }
