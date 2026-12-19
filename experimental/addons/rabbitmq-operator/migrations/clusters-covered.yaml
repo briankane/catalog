@@ -1,0 +1,4 @@
+kind: guard
+phase: pre
+from: {major: 1}
+description: Refuses the upgrade from 1.x where 1.x installed the operator on a cluster that clusters doesn't list, as 1.x installed it on every cluster and the upgrade would remove it there, leaving that cluster's RabbitMQ clusters with no operator. It reads the hub's records of what 1.x deployed

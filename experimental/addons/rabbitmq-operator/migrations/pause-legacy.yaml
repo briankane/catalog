@@ -1,0 +1,4 @@
+kind: migration
+phase: pre
+from: {major: 1}
+description: Labels every RabbitmqCluster that runs RabbitMQ older than 4.2.4 rabbitmq.com/pauseReconciliation=true, so the new operator leaves it as it is, StatefulSet, pods and data, until it is moved to a 4.4 cluster as the upgrading guide shows

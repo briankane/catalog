@@ -1,0 +1,5 @@
+kind: migration
+phase: pre
+from: {major: 1}
+after: legacy-images
+description: Deletes 1.x's HelmRelease so Flux uninstalls Bitnami's release, both old operators, the old topology operator's webhook and their RBAC, and waits until their Deployments have gone, before the new operators start. The CRDs stay, as Helm never deletes a chart's crds/, and the new operators take them over

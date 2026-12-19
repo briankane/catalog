@@ -1,14 +1,13 @@
 name: rabbitmq-operator
-version: 1.0.0
-description: This addon adds rabbitmq-operator to the kubevela to be used across the application installed in kubevela.
-icon: "https://avatars.githubusercontent.com/u/71012429?v=4"
-url: "https://www.rabbitmq.com/kubernetes/operator/"
+version: 2.0.0
+description: RabbitMQ message brokers on Kubernetes through RabbitMQ's own cluster-operator and messaging-topology-operator, with vhosts, queues, exchanges, users and shovels as components, and safeguards against deleting a broker's data.
+icon: https://raw.githubusercontent.com/cncf/landscape/master/hosted_logos/rabbit-mq.svg
+url: https://www.rabbitmq.com/kubernetes/operator/operator-overview
 
 tags:
-- Middleware
-- Message Broker
+  - Non-CNCF
+  - Streaming & Messaging
 
-invisible: false
-
-dependencies:
-  - name: fluxcd
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 1.x where its HelmRelease of Bitnami's rabbitmq-cluster-operator chart, or the operators its release made, still run on this cluster

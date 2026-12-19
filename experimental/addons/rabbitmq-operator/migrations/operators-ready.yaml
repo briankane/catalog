@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until the 14 CRDs are established, both operators have rolled out and taken their leader leases, cert-manager has issued both webhooks' certificates and injected their CA, then names what is still missing, such as cert-manager not running. Until then every RabbitmqCluster change is refused, as both webhooks fail closed. It runs after every install, upgrade and parameter change, on each cluster

@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install the RabbitMQ operators where a cluster-operator or messaging-topology-operator this addon didn't install already runs, or left its cluster-wide objects behind, as two operators fight over the same clusters. Version 1.x's operators are no obstacle; the upgrade from it retires them. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

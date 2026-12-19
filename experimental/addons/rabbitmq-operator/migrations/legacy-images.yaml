@@ -1,0 +1,5 @@
+kind: migration
+phase: pre
+from: {major: 1}
+after: pause-legacy
+description: Points each paused RabbitmqCluster's StatefulSet at docker.io/bitnamilegacy for the Bitnami images 1.0.0 ran it with, which docker.io/bitnami no longer serves, so its pods can restart. It restarts each such cluster's pods once, at the same version

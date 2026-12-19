@@ -1,0 +1,4 @@
+kind: guard
+phase: pre
+from: {major: 1}
+description: Refuses the upgrade from 1.x while a RabbitmqCluster runs RabbitMQ older than 4.2.4, which operator 2.23 can't run (its startup probe needs 4.2.4), unless it is paused already or pause-legacy is on to pause it. It reads each cluster's running image from its StatefulSet, as 1.x left the RabbitmqCluster's image empty

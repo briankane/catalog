@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses an install or change that would leave a RabbitmqCluster with no operator, one in a namespace namespaces doesn't list, as 1.x ran clusters in every namespace. A paused cluster is left alone, and so is one on RabbitMQ older than 4.2.4, which the new operator can't run and the upgrade from 1.x pauses
