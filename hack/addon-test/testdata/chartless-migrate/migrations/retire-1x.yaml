@@ -1,0 +1,4 @@
+kind: migration
+phase: pre
+from: {major: 1}
+description: Deletes the 1.x HelmRelease, so Flux uninstalls the chart before the operator's own objects are applied

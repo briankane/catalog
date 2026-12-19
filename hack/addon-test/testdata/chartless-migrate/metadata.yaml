@@ -1,0 +1,7 @@
+name: chartless-migrate
+version: 2.0.0
+description: A test fixture for an addon with no chart that installs an operator from its own objects, with migrations from its 1.x, which installed it through a chart
+url: https://gadgets.example.com
+
+system:
+  vela: ">=1.12.0"

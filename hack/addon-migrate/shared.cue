@@ -10,7 +10,9 @@
 // Application's, and sets its workflow to _migrate.steps when _migrate.run.
 //
 // An addon with no chart (no _install) sets _migrate.chartless and names itself in _migrate.install. Its guards run as
-// any addon's do; it has no release to migrate, so the runner never renders for it.
+// any addon's do. Where it has migrations, it names the version it installs in _migrate.install.version, the runner's
+// target, and the components its deploy step applies in _migrate.deploy; the runner then renders as for a chart, with
+// no release to record, and the addon's workflow is _migrate.steps when _migrate.run.
 //
 // The runner renders only when context.addon.previousVersion is one of _migrate.from's, or the user attaches
 // migrations. previousVersion is where the last version change came from, so a parameter change after the upgrade
@@ -28,12 +30,12 @@ import (
 _install: {...}
 
 // The vela installer reads the release from the record, where a takeover may have named another.
-if _migrate.record {
+if _migrate.record if !_migrate.chartless {
 	_install: releaseFrom: "\(_install.name)-release"
 }
 
 // The phases are the shared install's deploy steps when the runner runs.
-if _migrate.run {
+if _migrate.run if !_migrate.chartless {
 	_install: deploySteps: _migrate._steps
 }
 
@@ -51,6 +53,9 @@ _migrate: {
 		installWith: *"vela" | "flux" | "argo"
 		// on is whether the addon installs the tool at all, as against its definitions alone: chartInstall for a chart.
 		on: bool
+		// version is what an addon with no chart installs, which its migrations target: the chart's version for one
+		// with a chart. Unset, an addon with no chart runs guards alone.
+		version?: string
 	}
 	if !chartless {
 		install: {
@@ -131,15 +136,15 @@ _migrate: {
 		}
 	}
 	// run renders the runner: on an upgrade from one of from's versions, and whenever the user attaches migrations. An
-	// addon with no chart has no release for it to migrate.
-	run: !chartless && install.on && (fromEarlier || parameter.migration.attach != _|_)
+	// addon with no chart runs it only where it names the version it installs.
+	run: install.on && (fromEarlier || parameter.migration.attach != _|_) && (!chartless || install.version != _|_)
 	// record renders the record on every upgrade, with or without the runner: a release a takeover wrote there stays
-	// the one the chart upgrades.
-	record: !chartless && install.on && (run || upgrading)
+	// the one the chart upgrades. An addon with no chart has no release, so its record only serves the runner.
+	record: install.on && [if chartless {run}, run || upgrading][0]
 	// seeded writes the addon's release into the record, kept by an apply-once rule, wherever no takeover can run. A
 	// takeover patches the record by unification, which a seeded release would conflict with, so on an upgrade from
 	// one of from's versions the record starts empty and the pre phase's Job writes the release.
-	seeded: record && !fromEarlier
+	seeded: record && !fromEarlier && !chartless
 
 	if takeover != _|_ for m in takeover.mapAPIs if m.from == m.to {
 		_refuseMap: "takeover.mapAPIs maps \(m.from) to itself": true & false
@@ -165,10 +170,11 @@ _migrate: {
 	#Job: {
 		phase: "pre" | "post"
 		args: [
-			"-addon", A, "-phase", phase, "-target", _install.chart.version,
-			"-repo", _install._chart.repoURL, "-chart", _install.chart.source,
+			"-addon", A, "-phase", phase,
+			if !chartless for a in ["-target", _install.chart.version, "-repo", _install._chart.repoURL, "-chart", _install.chart.source] {a},
+			if chartless for a in ["-target", install.version] {a},
 			"-params", json.Marshal(_params), "-context", json.Marshal(_context),
-			"-defaults", json.Marshal({release: Release}),
+			if !chartless for a in ["-defaults", json.Marshal({release: Release})] {a},
 		]
 		spec: {
 			type: "task"
@@ -316,7 +322,9 @@ _migrate: {
 			metadata: {name: R, namespace: "vela-system"}
 			if seeded {data: release: Release}
 		}]
-		outputs: [{name: "\(A)-release", valueFrom: "output.data.release"}]
+		if !chartless {
+			outputs: [{name: "\(A)-release", valueFrom: "output.data.release"}]
+		}
 	}
 
 	components: [
@@ -552,7 +560,7 @@ _migrate: {
 		echo "Helm release $ns/$RELEASE revision $rev: its APIs mapped"
 		"""#
 
-	steps: [if run for s in _install.steps {s}]
+	steps: [if run if !chartless for s in _install.steps {s}, if run if chartless for s in _steps {s}]
 	_steps: [for s in guardSteps {s}, for s in before {s}, if !seeded {
 		name: "migrate-record"
 		type: "\(context.metadata.name)-install-check"

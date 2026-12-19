@@ -1,0 +1,2 @@
+kind: detect
+description: Reports 1.0.0 where the 1.x HelmRelease still runs the operator
