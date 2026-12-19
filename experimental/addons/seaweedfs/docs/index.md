@@ -210,6 +210,13 @@ load one, on demand:
 A snapshot holds the filer's metadata: where each file's data is. A restore needs the volume servers' data still
 there.
 
+## Copying buckets in from another store
+
+The `mirror` workflow step copies buckets from any S3-compatible store into a bucket component's bucket, or between
+any two S3 stores, with rclone in a Job, then checks the copy. Each store's key is a Secret named in the step, never
+a value written into it. [Moving off MinIO](/addons/catalog/seaweedfs/moving-from-minio) walks through a whole move
+with it; the [step's page](/addons/catalog/seaweedfs/definitions/seaweedfs-v1alpha1-mirror) has the fields.
+
 ## Disabling
 
 `vela addon disable seaweedfs` uninstalls the operator, and is refused while an Application still uses one of its
