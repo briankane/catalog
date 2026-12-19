@@ -1,0 +1,13 @@
+name: karmada
+version: 1.0.0
+description: Runs a Karmada control plane under KubeVela, registered as one KubeVela cluster, with member clusters joined in pull mode only, so the hub holds no credential of theirs. Gives Applications traits that place, divide and fail over a component's workloads across the members.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/karmada/icon/color/karmada-icon-color.svg
+url: https://karmada.io
+
+tags:
+  - Graduated
+  - Scheduling & Orchestration
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
