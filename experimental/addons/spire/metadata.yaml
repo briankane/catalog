@@ -1,0 +1,13 @@
+name: spire
+version: 1.0.0
+description: Installs SPIRE, which gives each workload a SPIFFE identity as short-lived X.509 and JWT credentials through the Workload API, and gives Applications a trait that mounts the Workload API and components for named identities and federation with other trust domains.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/spire/icon/color/spire-icon-color.svg
+url: https://github.com/spiffe/helm-charts-hardened/tree/main/charts/spire
+
+tags:
+  - Graduated
+  - Key Management
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

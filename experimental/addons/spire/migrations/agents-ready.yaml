@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until the SPIRE server is ready, an agent is ready on every node the agents' DaemonSet schedules on (each attested to the server), and the server has published its trust bundle, then names what isn't, with where to look. It runs after every install, upgrade and parameter change
