@@ -81,9 +81,9 @@ _pool: {
 	}
 }
 
-"runs Vitess 23 on its own images": test.#ComponentRender & _c & {
+"runs Vitess 23 on its own images, with the mysqld-exporter operator 2.16 can configure": test.#ComponentRender & _c & {
 	parameter: version: "23"
-	expect: output: spec: images: {vtgate: "vitess/lite:v23.0.9", vtadmin: "vitess/vtadmin:v23.0.9", mysqld: mysql80Compatible: "vitess/lite:v23.0.9-mysql84"}
+	expect: output: spec: images: {vtgate: "vitess/lite:v23.0.9", vtadmin: "vitess/vtadmin:v23.0.9", mysqld: mysql80Compatible: "vitess/lite:v23.0.9-mysql84", mysqldExporter: "prom/mysqld-exporter:v0.14.0"}
 }
 
 "runs MySQL 8.0 on its image, for a cluster from before 8.4": test.#ComponentRender & _c & {

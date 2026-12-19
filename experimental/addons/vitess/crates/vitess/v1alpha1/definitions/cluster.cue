@@ -167,6 +167,9 @@ template: {
 		"23": "v23.0.9"
 	}
 	let Tag = Releases[parameter.version]
+	// Operator 2.16 configures mysqld-exporter through DATA_SOURCE_NAME, which exporters from 0.15 ignore; 2.17's
+	// my.cnf works with either, so a 23 cluster keeps 0.14 through the operator upgrade and 24 moves to 0.18.
+	let Exporter = {"24": "v0.18.0", "23": "v0.14.0"}[parameter.version]
 	let R = [if parameter.imageRegistry != _|_ {strings.TrimSuffix(parameter.imageRegistry, "/") + "/"}, ""][0]
 	let Lite = "\(R)vitess/lite:\(Tag)"
 	let MysqlFlavour = {"8.4": "mysql84", "8.0": "mysql80"}
@@ -285,7 +288,7 @@ template: {
 				vtorc:    Lite
 				vtadmin:  "\(R)vitess/vtadmin:\(Tag)"
 				mysqld: mysql80Compatible: "\(R)vitess/lite:\(Tag)-\(MysqlFlavour[parameter.mysql])"
-				mysqldExporter: "\(R)prom/mysqld-exporter:v0.18.0"
+				mysqldExporter: "\(R)prom/mysqld-exporter:\(Exporter)"
 			}
 			if parameter.imagePullSecrets != _|_ {imagePullSecrets: [for n in parameter.imagePullSecrets {name: n}]}
 			updateStrategy: type: parameter.updateStrategy

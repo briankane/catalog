@@ -23,7 +23,8 @@ status then warns about it.
 The cluster is protected from deletion: the addon's admission policy refuses deleting a `VitessCluster` labelled
 `vitess.oam.dev/deletion-protection=true`, which the component sets while `deletionProtection` is on, as deleting it
 deletes every tablet's volume. To delete one, set `deletionProtection: false`, apply that on its own, then delete
-it. The same policies refuse changing a keyspace's shard count in place, which would drop its data, and moving
+it; if the Application is already being deleted, label the `VitessCluster` `vitess.oam.dev/deletion-protection=false`
+instead. The same policies refuse changing a keyspace's shard count in place, which would drop its data, and moving
 Vitess more than one major at a time or back.
 
 The component is healthy once the operator has taken up its latest spec, vtgate is available in every cell and every

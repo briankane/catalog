@@ -292,6 +292,13 @@ that drops the component. To delete a cluster:
 1. Set `deletionProtection: false` and apply that on its own.
 2. Delete it, or the Application.
 
+If the Application was deleted first, it waits on the refusal, and KubeVela refuses any change to an Application
+being deleted. Label the cluster itself instead, and the delete finishes on KubeVela's next retry, within a few minutes:
+
+```shell
+kubectl -n <namespace> label vitesscluster <name> vitess.oam.dev/deletion-protection=false --overwrite
+```
+
 ## Disabling
 
 `vela addon disable vitess` is refused while any Vitess cluster or lockserver exists in the namespaces the operator
