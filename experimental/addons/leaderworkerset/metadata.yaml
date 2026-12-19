@@ -1,0 +1,14 @@
+name: leaderworkerset
+version: 1.0.0
+description: Installs LeaderWorkerSet, which runs a group of pods, a leader and its workers, as one unit, such as a model too big for one node served across several, and gives Applications a component for it.
+icon: https://raw.githubusercontent.com/kubernetes-sigs/lws/main/site/static/images/logo.svg
+url: https://lws.sigs.k8s.io
+
+tags:
+  - Non-CNCF
+  - Orchestration and Scheduling
+
+system:
+  vela: ">=1.12.0"
+  # LeaderWorkerSet 1.0 and later need Kubernetes 1.34 (its installation page: "required").
+  kubernetes: ">=1.34.0"

@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where a LeaderWorkerSet controller this addon can't take over already runs, such as one applied from LeaderWorkerSet's manifests or a Helm release under another name, as two controllers would fight over every group and serve the same webhooks. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

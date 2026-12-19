@@ -3,5 +3,6 @@
 alloy: https://grafana.com/oss/alloy-opentelemetry-collector/
 istio: https://istio.io
 knative: https://knative.dev
+leaderworkerset: https://lws.sigs.k8s.io
 secrets-store-csi-driver: https://secrets-store-csi-driver.sigs.k8s.io
 vertical-pod-autoscaler: https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler
