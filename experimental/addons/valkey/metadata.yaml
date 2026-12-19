@@ -1,0 +1,13 @@
+name: valkey
+version: 1.0.0
+description: Valkey, the BSD-licensed fork of Redis, run by hyperspike's valkey-operator, with components for standalone servers and sharded clusters, ACL users, and backups to any S3 store.
+icon: https://avatars.githubusercontent.com/u/164458127?v=4
+url: https://valkey.io
+
+tags:
+  - Non-CNCF
+  - Database
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
