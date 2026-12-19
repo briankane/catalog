@@ -43,6 +43,9 @@ _appAllowlist: [
 		components: "kube-state-metrics-migrations"?: _|_
 		application: spec: {
 			policies: [
+				{type: "take-over", name: "kube-state-metrics-take-over", properties: rules: [
+					{selector: {componentNames: ["kube-state-metrics"], resourceTypes: ["ConfigMap"], resourceNames: ["kube-state-metrics-helm-release"]} @exact()},
+				] @exact()},
 				{type: "override", name: "kube-state-metrics-components", properties: selector: ["kube-state-metrics"]},
 				{type: "topology", name: "deploy-kube-state-metrics", properties: {clusterLabelSelector: {}} @exact()},
 				{type: "garbage-collect", name: "kube-state-metrics-keep-0x", properties: rules: [{selector: componentNames: ["addon-kube-state-metrics-ns"], propagation: "orphan"}]},
