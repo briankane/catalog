@@ -33,7 +33,7 @@ vela addon enable spire trustDomain=prod.example.com
 ```
 
 This installs the `spire-crds` chart `0.6.1`, then the `spire` chart `0.31.1` (SPIRE 1.16), released in `spire-mgmt`.
-The server runs in `spire-server`, the agents, the CSI driver and the OIDC discovery provider in `spire-system`; the
+The server and the OIDC discovery provider run in `spire-server`, the agents and the CSI driver in `spire-system`; the
 chart makes both namespaces, at the Pod Security levels each needs. Check it's running:
 
 ```shell
@@ -126,9 +126,13 @@ can't outlive the CA that signed it.
 ### OIDC discovery
 
 `oidcDiscovery`, on by default, serves the trust domain's OIDC discovery document and JWT signing keys from
-`spire-spiffe-oidc-discovery-provider` in `spire-system`, inside the cluster only. Cloud providers can then accept
+`spire-spiffe-oidc-discovery-provider` in `spire-server`, inside the cluster only. Cloud providers can then accept
 JWT-SVIDs in place of cloud credentials (AWS IAM roles, GCP workload identity federation, Azure workload identities),
-once the document is reachable from them: expose it with an Ingress through `values`.
+once the document is reachable from them: expose it with an Ingress through `values`, under `spire-oidc`.
+
+The provider is a release of its own, `spire-oidc`, of the same `spire` chart, installed after `spire` and removed
+before it. It reads the Workload API through the CSI driver, and a pod whose CSI driver has gone can't finish
+terminating, so the addon removes the provider, pods and all, while the driver still runs.
 
 ### Nodes
 
@@ -189,9 +193,10 @@ Every parameter, with its default, is on the addon's [Parameters](/addons/catalo
 - `persistence` sizes the server's volume; `keepDataOnDisable` keeps it when the addon goes.
 - `monitoring=true` makes PodMonitors for the server and agents, for the prometheus addon.
 - `resources`, `tolerations`, `nodeSelector`, `affinity` and `priorityClassName` place the server.
-- `values` is merged over the charts' values, keyed by chart (`spire-crds`, `spire`), winning over the parameters. It
-  is checked only for credentials it would put in the Application: a database password, an upstream CA key, a KMS
-  credential, another cluster's kubeconfig, or a Secret in `extraManifests`.
+- `values` is merged over the charts' values, keyed by chart (`spire-crds`, `spire`, `spire-oidc`), winning over the
+  parameters. It is checked for credentials it would put in the Application: a database password, an upstream CA key,
+  a KMS credential, another cluster's kubeconfig, or a Secret in `extraManifests`. `spire-oidc` takes
+  `spiffe-oidc-discovery-provider` alone.
 
 ## Giving a workload its identity
 
@@ -244,7 +249,7 @@ Delete the Applications holding the `spiffe-id` and `federation` components, and
 
 The server's namespace goes with its volume: the datastore, and with disk keys the CA. `keepDataOnDisable=true` keeps
 `spire-server` and, with `cloudnativePG`, the database, so enabling the addon again picks up where it was, with the same
-CA and registrations. The CRDs stay either way.
+CA and registrations. The CRDs stay either way, and so does `spire-mgmt`, the Helm releases' namespace, empty.
 
 ## Already running SPIRE?
 

@@ -95,7 +95,7 @@ _a: {
 			name: "spire-keep-crds"
 			properties: {
 				order: "dependency"
-				rules: [{selector: {componentNames: ["spire-crds", "spire"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}] @exact()
+				rules: [{selector: {componentNames: ["spire-crds", "spire", "spire-oidc"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}] @exact()
 			}
 		}] @contains()
 	}
@@ -118,7 +118,7 @@ _a: {
 			type: "override"
 			name: "spire-install"
 			properties: {
-				selector: ["spire-crds", "spire", "spire-in-use-guard", "spire-in-use"] @exact()
+				selector: ["spire-crds", "spire", "spire-oidc", "spire-in-use-guard", "spire-in-use"] @exact()
 			}
 		}] @contains()
 	}
@@ -150,11 +150,17 @@ _a: {
 			{type: "override", name: "spire-values-local", properties: components: [{
 				name: "spire"
 				properties: values: global: spire: {trustDomain: "local.hub.vela.test", clusterName: "local", caSubject: commonName: "local.hub.vela.test"}
-			}]},
+			}, {
+				name: "spire-oidc"
+				properties: values: global: spire: {trustDomain: "local.hub.vela.test", clusterName: "local"}
+			}] @exact()},
 			{type: "override", name: "spire-values-edge-1", properties: components: [{
 				name: "spire"
 				properties: values: global: spire: {trustDomain: "edge-1.hub.vela.test", clusterName: "edge-1", caSubject: commonName: "edge-1.hub.vela.test"}
-			}]},
+			}, {
+				name: "spire-oidc"
+				properties: values: global: spire: {trustDomain: "edge-1.hub.vela.test", clusterName: "edge-1"}
+			}] @exact()},
 		] @contains()
 		workflow: steps: [
 			{name: "install-owners"},
@@ -421,13 +427,66 @@ _a: {
 	expect: error: =~"1d"
 }
 
-"serves OIDC discovery in the cluster by default": test.#AddonRender & _a & {
-	expect: components: spire: properties: values: "spiffe-oidc-discovery-provider": {enabled: true} @exact()
+"serves OIDC discovery in the cluster by default, as a release of its own after spire": test.#AddonRender & _a & {
+	expect: components: {
+		spire: properties: values: {
+			"spiffe-oidc-discovery-provider": {enabled: false} @exact()
+			"spire-server": controllerManager: identities: clusterSPIFFEIDs: "oidc-discovery-provider": {
+				enabled: true
+				podSelector: matchLabels: {release: "spire-oidc"} @exact()
+			}
+		}
+		"spire-oidc": {
+			dependsOn: ["spire"] @exact()
+			properties: {
+				chart: source: "spire"
+				release: {name: "spire-oidc", namespace: "spire-mgmt"}
+				values: {
+					global: spire: {
+						trustDomain: "hub.vela.test"
+						clusterName: "local"
+						namespaces: {create: false} @exact()
+					}
+					"spire-server": {enabled: false} @exact()
+					"spire-agent": {enabled: false} @exact()
+					"spiffe-csi-driver": {enabled: false} @exact()
+					"spiffe-oidc-discovery-provider": {enabled: true, fullnameOverride: "spire-spiffe-oidc-discovery-provider"} @exact()
+				}
+			}
+		}
+	}
+}
+
+"the OIDC provider goes first on disable, its pods gone while the CSI driver it mounts still runs": test.#AddonRender & _a & {
+	expect: application: spec: policies: [{
+		type: "garbage-collect"
+		name: "spire-oidc-first"
+		properties: {rules: [{
+			selector: {componentNames: ["spire-oidc"], resourceTypes: ["Deployment"]} @exact()
+			propagation: "cascading"
+		}] @exact()} @exact()
+	}] @contains()
 }
 
 "oidcDiscovery false turns it off": test.#AddonRender & _a & {
 	parameter: oidcDiscovery: false
-	expect: components: spire: properties: values: "spiffe-oidc-discovery-provider": enabled: false
+	expect: {
+		components: {
+			"spire-oidc"?: _|_
+			spire: properties: values: "spire-server": controllerManager: identities: clusterSPIFFEIDs: "oidc-discovery-provider": enabled: false
+		}
+		application: spec: policies: [{name: "spire-oidc-first"}] @contains() @not()
+	}
+}
+
+"refuses values for the OIDC release beyond its provider": test.#AddonRender & _a & {
+	parameter: values: "spire-oidc": "spire-server": enabled: true
+	expect: error: =~"values.spire-oidc may set spiffe-oidc-discovery-provider alone: the spire-oidc release runs the OIDC discovery provider and nothing else"
+}
+
+"values for the OIDC provider reach its release": test.#AddonRender & _a & {
+	parameter: values: "spire-oidc": "spiffe-oidc-discovery-provider": replicaCount: 2
+	expect: components: "spire-oidc": properties: values: "spiffe-oidc-discovery-provider": replicaCount: 2
 }
 
 "federation opens the bundle endpoint on its port": test.#AddonRender & _a & {
@@ -506,7 +565,7 @@ _a: {
 
 "refuses deleting the in-use marker while a ClusterSPIFFEID of this install's class exists that the chart didn't make": test.#AddonRender & _a & {
 	expect: components: "spire-in-use-guard": {
-		dependsOn: ["spire-crds", "spire"]
+		dependsOn: ["spire-crds", "spire", "spire-oidc"]
 		properties: objects: [{
 			kind: "ValidatingAdmissionPolicy"
 			metadata: name: "spire-in-use-clusterspiffeids"
@@ -537,7 +596,7 @@ _a: {
 
 "the marker goes first on disable: it depends on the policies and the charts": test.#AddonRender & _a & {
 	expect: components: "spire-in-use": {
-		dependsOn: ["spire-in-use-guard", "spire-crds", "spire"] @exact()
+		dependsOn: ["spire-in-use-guard", "spire-crds", "spire", "spire-oidc"] @exact()
 		properties: objects: [{
 			apiVersion: "v1"
 			kind:       "ConfigMap"

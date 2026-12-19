@@ -8,12 +8,16 @@ import (
 )
 
 // SPIRE as its hardened charts lay it out with recommendations on: the spire-crds chart, then the spire umbrella chart
-// (server and controller-manager in spire-server, agents and the SPIFFE CSI driver in spire-system), both released in
-// spire-mgmt. Identities beyond the default one, and federation, are the crate's components, in Applications of their
-// own in vela-system.
+// (server and controller-manager in spire-server, agents and the SPIFFE CSI driver in spire-system), then the same
+// chart again as spire-oidc, with the OIDC discovery provider alone, all released in spire-mgmt. Identities beyond the
+// default one, and federation, are the crate's components, in Applications of their own in vela-system.
 //
-//   guard ◄ spire-crds ◄ spire ◄ spire-in-use-guard ◄ spire-in-use
+//   guard ◄ spire-crds ◄ spire ◄ spire-oidc, spire-in-use-guard ◄ spire-in-use
 //                          ▲ verify (agents ready, the bundle published)
+//
+// The OIDC provider mounts the Workload API through the CSI driver, and a pod whose CSI driver has gone never finishes
+// terminating. The chart's own pre-delete hook deletes the provider first, but the vela installer runs no hooks, so the
+// provider is a release of its own that disabling removes, pods and all, before spire.
 //
 // Disabling deletes spire-in-use first, which an admission policy refuses while any ClusterSPIFFEID,
 // ClusterFederatedTrustDomain or ClusterStaticEntry of this install's class exists that the chart didn't make.
@@ -55,6 +59,7 @@ _certManager: parameter.upstreamAuthority == "certManager"
 // What a user may not set through values: each lands in the Application and the ResourceTracker as written, a password,
 // a root CA key or a credential for another cluster.
 let V = [if parameter.values != _|_ if parameter.values.spire != _|_ {parameter.values.spire}, {}][0]
+let VO = [if parameter.values != _|_ if parameter.values["spire-oidc"] != _|_ {parameter.values["spire-oidc"]}, {}][0]
 let S = [if V["spire-server"] != _|_ {V["spire-server"]}, {}][0]
 _valueProblems: [
 	if S.dataStore != _|_ if S.dataStore.sql != _|_ if S.dataStore.sql.password != _|_ {
@@ -81,6 +86,9 @@ _valueProblems: [
 	},
 	if S.externalControllerManagers != _|_ if S.externalControllerManagers.enabled != _|_ if S.externalControllerManagers.enabled == true {
 		"values.spire.spire-server.externalControllerManagers needs a kubeconfig for each other cluster on this one: give each cluster its own SPIRE and join them with federation components"
+	},
+	for k, _ in VO if k != "spiffe-oidc-discovery-provider" {
+		"values.spire-oidc may set spiffe-oidc-discovery-provider alone: the spire-oidc release runs the OIDC discovery provider and nothing else, and \(k) belongs in values.spire"
 	},
 	if V.extraManifests != _|_ for m in V.extraManifests if m.kind != _|_ if m.kind == "Secret" {
 		"values.spire.extraManifests holds a Secret, which would be recorded in the ResourceTracker as written: make it yourself"
@@ -211,6 +219,11 @@ _spire: {
 					default: enabled: false
 				}
 				"test-keys": enabled: false
+				// The provider runs in the spire-oidc release, whose pods carry its name.
+				"oidc-discovery-provider": {
+					enabled: *parameter.oidcDiscovery | _
+					podSelector: matchLabels: release: "spire-oidc"
+				}
 			}
 			validatingWebhookConfiguration: failurePolicy: "Fail"
 		}
@@ -229,7 +242,8 @@ _spire: {
 	"spiffe-csi-driver": {
 		if parameter.agentTolerations != _|_ {tolerations: *Tolerations | _}
 	}
-	"spiffe-oidc-discovery-provider": enabled: *parameter.oidcDiscovery | _
+	// In the spire-oidc release instead.
+	"spiffe-oidc-discovery-provider": enabled: false
 	// Off, as the plan for this addon has them: a nested upstream server, Tornjak's UI, SPIKE, the identity exchange
 	// and spiffefs are each a product of their own.
 	upstream: enabled:                  false
@@ -261,6 +275,28 @@ _spire: {
 	}
 }
 
+// The spire-oidc release: the chart again with the OIDC discovery provider alone, under the name spire would give it,
+// in the namespaces spire made.
+_oidc: {
+	global: {
+		spire: {
+			trustDomain: *_spire.global.spire.trustDomain | _
+			clusterName: *_spire.global.spire.clusterName | _
+			recommendations: enabled: true
+			namespaces: create: false
+			if _registry != "" {image: registry: *_registry | _}
+		}
+		if parameter.imagePullSecrets != _|_ {imagePullSecrets: *_spire.global.imagePullSecrets | _}
+	}
+	"spire-server": enabled:      false
+	"spire-agent": enabled:       false
+	"spiffe-csi-driver": enabled: false
+	"spiffe-oidc-discovery-provider": {
+		enabled:          true
+		fullnameOverride: "spire-spiffe-oidc-discovery-provider"
+	}
+}
+
 _install: {
 	crdNames: ["clusterfederatedtrustdomains.spire.spiffe.io", "clusterspiffeids.spire.spiffe.io", "clusterstaticentries.spire.spiffe.io"]
 	name:      "spire"
@@ -282,6 +318,11 @@ _install: {
 		name:  "spire"
 		after: ["spire-crds"]
 		values: _spire
+	}, if parameter.oidcDiscovery {
+		name:   "spire-oidc"
+		source: "spire"
+		after: ["spire"]
+		values: _oidc
 	}]
 	topologies: [_topology]
 	// The guard first; then the charts and the in-use guard, in one step per cluster.
@@ -416,12 +457,28 @@ output: {
 						clusterName: c
 						caSubject: commonName: _trustDomain[c]
 					}
+				}, if parameter.oidcDiscovery {
+					name: "spire-oidc"
+					properties: values: global: spire: {
+						trustDomain: _trustDomain[c]
+						clusterName: c
+					}
 				}]
 			},
 			if parameter.chartInstall {
 				type: "override"
 				name: "spire-install"
 				properties: selector: [for c in _install.components {c.name}, for c in _inUse {c.name}]
+			},
+			if parameter.chartInstall && parameter.installWith == "vela" && parameter.oidcDiscovery {
+				// Ordered deletion waits for each component's objects alone; deleting the provider's Deployment in the
+				// foreground holds it until its pods are gone too, while spire's CSI driver still unmounts them.
+				type: "garbage-collect"
+				name: "spire-oidc-first"
+				properties: rules: [{
+					selector: {componentNames: ["spire-oidc"], resourceTypes: ["Deployment"]}
+					propagation: "cascading"
+				}]
 			},
 			if parameter.chartInstall && parameter.installWith == "vela" && parameter.keepDataOnDisable {
 				// The vela installer's clean-up deletes what the chart applied itself, so what Helm and Argo CD keep
