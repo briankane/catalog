@@ -45,10 +45,10 @@ parameter: {
 	// +usage=CPU and memory for the LeaderWorkerSet controller. Default: the chart's, 1 CPU and 1Gi requested
 	// +ui:section=Pods
 	// +ui:label=Resources
-	resources?: {
+	resources?: close({
 		// +usage=What it is guaranteed
 		// +ui:label=Requests
-		requests?: {
+		requests?: close({
 			// +usage=CPU, in cores (0.5) or millicores (500m)
 			// +ui:placeholder=1
 			// +ui:label=CPU
@@ -58,10 +58,10 @@ parameter: {
 			// +ui:placeholder=1Gi
 			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
-		}
+		})
 		// +usage=The most it may use
 		// +ui:label=Limits
-		limits?: {
+		limits?: close({
 			// +usage=CPU, in cores (0.5) or millicores (500m)
 			// +ui:placeholder=500m
 			// +ui:label=CPU
@@ -71,8 +71,8 @@ parameter: {
 			// +ui:placeholder=512Mi
 			// +ui:type=Memory
 			memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
-		}
-	}
+		})
+	})
 	// +usage=Taints the LeaderWorkerSet controller tolerates, so it can run on nodes kept for it
 	// +ui:advanced
 	// +ui:section=Pods

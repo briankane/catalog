@@ -195,6 +195,16 @@ _crds: {
 	}
 }
 
+"refuses a resources key that is neither requests nor limits, which the chart would pass on to the Deployment": test.#AddonRender & _a & {
+	parameter: resources: {cpu: "100m"}
+	expect: error: =~"cpu: field not allowed"
+}
+
+"refuses a resource other than cpu or memory under requests": test.#AddonRender & _a & {
+	parameter: resources: requests: {gpu: "1"}
+	expect: error: =~"gpu: field not allowed"
+}
+
 "lets values win over what the parameters set": test.#AddonRender & _a & {
 	parameter: {replicas: 2, values: {replicaCount: 3, leaderElection: leaseDuration: "60s"}}
 	expect: components: lws: properties: values: {replicaCount: 3, leaderElection: leaseDuration: "60s"}
