@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until the CSI operator has started every driver the parameters turn on, its controller and its node plugin on each node, then names the first that can't, with the reason Kubernetes gives. It runs after every install, upgrade and parameter change
