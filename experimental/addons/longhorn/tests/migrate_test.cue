@@ -64,13 +64,13 @@ import "vela/test"
 	}] @contains()
 }
 
-"the guard knows the namespace, the installer, allowUninstall and Argo CD's namespace": test.#AddonRender & {
+"the guard knows the namespace, the installer, the release, allowUninstall and Argo CD's namespace": test.#AddonRender & {
 	addon: ".."
-	parameter: {installWith: "argo", allowUninstall: true}
+	parameter: {installWith: "argo", allowUninstall: true, releaseName: "storage"}
 	expect: application: spec: components: [{
 		name: =~"^guard-[0-9a-f]{10}$"
 		type: "task"
-		properties: cmd: ["/migrate", "-addon", "longhorn", "-phase", "guard", "-context", =~#""namespace":"longhorn-system""# & =~#""installWith":"argo""# & =~#""allowUninstall":true"# & =~#""argoNamespace":"argocd""#] @exact()
+		properties: cmd: ["/migrate", "-addon", "longhorn", "-phase", "guard", "-context", =~#""namespace":"longhorn-system""# & =~#""installWith":"argo""# & =~#""release":"storage""# & =~#""allowUninstall":true"# & =~#""argoNamespace":"argocd""#] @exact()
 	}] @contains()
 }
 
@@ -86,4 +86,12 @@ import "vela/test"
 	addon: ".."
 	parameter: chartInstall: false
 	expect: application: spec: components: [{name: =~"^(guard|verify)-"}] @contains() @not()
+}
+
+"the guard takes over the release longhorn by default": test.#AddonRender & {
+	addon: ".."
+	expect: application: spec: components: [{
+		name: =~"^guard-[0-9a-f]{10}$"
+		properties: cmd: [_, _, _, _, _, _, =~#""release":"longhorn""#]
+	}] @contains()
 }

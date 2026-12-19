@@ -15,14 +15,14 @@ _managers: kube.#List & {$params: {
 if _managers.$returns != _|_ {
 	let R = _managers.$returns
 	let Items = [if R.err == _|_ if R.values != _|_ if R.values.items != _|_ {R.values.items}, []][0]
-	// The release longhorn in longhorn-system, which Flux upgrades in place and Argo CD applies over: the chart names
-	// it in Helm's annotation and in app.kubernetes.io/instance, which Argo CD's render keeps.
+	// The addon's release in longhorn-system, which Flux upgrades in place and Argo CD applies over: the chart names it
+	// in Helm's annotation and in app.kubernetes.io/instance, which Argo CD's render keeps.
 	let Foreign = [for d in Items
 		let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
 		let L = [if d.metadata.labels != _|_ {d.metadata.labels}, {}][0]
 		let Release = [if A["meta.helm.sh/release-name"] != _|_ {A["meta.helm.sh/release-name"]}, ""][0]
 		let Instance = [if L["app.kubernetes.io/instance"] != _|_ {L["app.kubernetes.io/instance"]}, ""][0]
-		if d.metadata.namespace != context.namespace || (Release != "longhorn" && Instance != "longhorn") {
+		if d.metadata.namespace != context.namespace || (Release != context.release && Instance != context.release) {
 			"DaemonSet \(d.metadata.namespace)/\(d.metadata.name)\([if Release != "" {" (Helm release \(Release))"}, if Instance != "" {" (instance \(Instance))"}, ""][0])"
 		}]
 	if R.err != _|_ {
