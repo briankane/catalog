@@ -38,7 +38,7 @@ template: {
 		// +ui:label=Member Name
 		// +ui:placeholder=eu-west
 		name: =~"^[a-z0-9]([-a-z0-9]{0,46}[a-z0-9])?$"
-		// +usage=Secret in karmada-system on this cluster holding the join token, as copied from the hub's karmada-system/karmada-join-<name>: keys token, ca.crt, server and certificate-ttl. Read once, when the agent has no live certificate
+		// +usage=Secret in karmada-system on this cluster holding the join token, as copied from the hub's karmada-system/karmada-join-NAME, NAME being the member's: keys token, ca.crt, server and certificate-ttl. Read once, when the agent has no live certificate
 		// +ui:label=Join Secret
 		// +ui:placeholder=karmada-join
 		joinSecret: *"karmada-join" | =~"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
