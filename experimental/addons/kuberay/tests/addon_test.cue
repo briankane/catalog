@@ -98,6 +98,9 @@ _values: properties: values: _
 				{name: "crate-kuberay"},
 			] @exact()
 			policies: [
+				{type: "take-over", name: "kuberay-operator-take-over", properties: rules: [
+					{selector: {componentNames: ["kuberay-operator"], resourceTypes: ["ConfigMap"], resourceNames: ["kuberay-operator-helm-release"]} @exact()},
+				] @exact()},
 				{type: "garbage-collect", name: "kuberay-operator-crds-clean-up"},
 				{type: "topology", name: "deploy-kuberay", properties: {clusterLabelSelector: {}} @exact()},
 				{type: "topology", name: "deploy-kuberay-hub", properties: {clusters: ["local"]} @exact()},
