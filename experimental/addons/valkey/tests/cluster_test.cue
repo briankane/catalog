@@ -34,7 +34,7 @@ _own: {podSelector: {}}
 
 "refuses a Valkey minor the operator publishes no image for": test.#ComponentRender & _c & {
 	parameter: version: "7.2"
-	expect: error:      _
+	expect: error:      =~"parameter\\.version"
 }
 
 "imageRegistry pulls the Valkey image from a mirror": test.#ComponentRender & _c & {

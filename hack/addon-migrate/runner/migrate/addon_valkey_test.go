@@ -104,6 +104,11 @@ func TestValkeyExistingInstall(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("the addon's own operator with no Helm release, as Argo CD installs it, is no obstacle", func(t *testing.T) {
+		_, err := runValkey(t, PhaseGuard, nil, valkeyOperator("valkey-system", "valkey-operator-controller-manager", valkeyImage, addonValkey, nil))
+		require.NoError(t, err)
+	})
+
 	t.Run("lets be the release in its namespace that releaseName takes over", func(t *testing.T) {
 		_, err := runValkey(t, PhaseGuard, map[string]interface{}{"release": "valkey-operator"},
 			valkeyOperator("valkey-system", "valkey-operator-controller-manager", valkeyImage, nil, valkeyHelmAnnotations("valkey-operator")))

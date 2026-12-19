@@ -56,3 +56,15 @@ _a: addon: ".."
 	parameter: migration: enabled: true
 	expect: application: spec: components: [{name: =~"^migrate-"}] @contains() @not()
 }
+
+"a migration of your own deploys the namespace, the chart and the in-use marker between its phases": test.#AddonRender & _a & {
+	parameter: migration: attach: ["mine"]
+	expect: application: spec: {
+		policies: [{name: "valkey-install", type: "override", properties: selector: ["valkey-namespace", "valkey", "valkey-crds-access", =~"^valkey-crds-", "valkey-in-use-guard", "valkey-in-use", _] @exact()}] @contains()
+	}
+}
+
+"releaseName tells the guard which release it takes over": test.#AddonRender & _a & {
+	parameter: releaseName: "valkey-operator"
+	expect: application: spec: components: [{name: =~"^guard-", properties: cmd: [_, _, _, _, _, _, #"{"namespace":"valkey-system","installWith":"vela","namespaces":[],"release":"valkey-operator"}"#]}] @contains()
+}

@@ -127,7 +127,7 @@ _guardObjects: {
 			] @exact()
 			policies: [
 				{type: "topology", name: "deploy-valkey", properties: clusters: ["local"] @exact()},
-				{type: "override", name: "valkey-install", properties: selector: ["valkey-namespace", "valkey", "valkey-crds-access", =~"^valkey-crds-", "valkey-in-use-guard", "valkey-in-use"] @exact()},
+				{type: "override", name: "valkey-deploy", properties: selector: ["valkey-namespace", "valkey", "valkey-crds-access", =~"^valkey-crds-", "valkey-in-use-guard", "valkey-in-use"] @exact()},
 				{type: "garbage-collect", name: "valkey-keep", properties: {
 					order: "dependency"
 					rules: [{selector: {componentNames: ["valkey-namespace"], resourceTypes: ["Namespace"]}, strategy: "never"}] @exact()
@@ -139,7 +139,7 @@ _guardObjects: {
 				{name: "install-owners", properties: crdNames: _crdNames @exact()},
 				{name: "guard", type: "deploy"},
 				{name: "guard-clean-up", type: "valkey-install-check"},
-				{name: "deploy", type: "deploy", properties: policies: ["deploy-valkey", "valkey-install"] @exact()},
+				{name: "deploy", type: "deploy", properties: policies: ["deploy-valkey", "valkey-deploy"] @exact()},
 				{name: "verify", type: "deploy"},
 				{name: "verify-clean-up", type: "valkey-install-check"},
 				{name: "crate-valkey"},
@@ -330,11 +330,15 @@ _guardObjects: {
 		components: "valkey-namespace"?:    _|_
 		components: "valkey-in-use"?:       _|_
 		components: "valkey-in-use-guard"?: _|_
-		application: spec: policies: [{name: "valkey-install"}] @contains() @not()
+		application: spec: policies: [{name: "valkey-deploy"}] @contains() @not()
 	}
 }
 
 "named clusters replace the hub": test.#AddonRender & _a & {
 	parameter: clusters: ["spoke-1", "spoke-2"]
 	expect: application: spec: policies: [{type: "topology", name: "deploy-valkey", properties: clusters: ["spoke-1", "spoke-2"] @exact()}] @contains()
+}
+
+"the plan enables neither installer's addon on vela": test.#AddonRender & _a & {
+	expect: plan: dependencies: [{name: "fluxcd"}] @contains() @not()
 }

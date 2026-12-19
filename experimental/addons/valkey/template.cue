@@ -105,7 +105,7 @@ _install: {
 		deploySteps: [for s in _migrate.guardSteps {s}, {
 			name: "deploy"
 			type: "deploy"
-			properties: policies: [_topology, "valkey-install"]
+			properties: policies: [_topology, "valkey-deploy"]
 		}]
 	}
 	// The verify Job then waits for the operator to run.
@@ -202,7 +202,7 @@ output: {
 			},
 			if parameter.chartInstall {
 				type: "override"
-				name: "valkey-install"
+				name: "valkey-deploy"
 				properties: selector: [if _makesValkey {_ns.name}, for c in _install.components {c.name}, for c in _inUse {c.name}]
 			},
 			if parameter.chartInstall {
