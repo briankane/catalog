@@ -91,12 +91,14 @@ type Registrar struct {
 	Namespace    string
 	ControlPlane string
 	Cluster      string
-	// MemberServer is the control plane's address as members reach it, written into each join Secret.
-	MemberServer string
+	// MemberHost is the name or address members reach the control plane at, from its Service's type: the in-cluster
+	// name for ClusterIP, this host and the node port for NodePort, this host and 5443 for LoadBalancer.
+	MemberHost   string
 	KubeVelaTTL  time.Duration
 	AgentTTL     time.Duration
 	Applications bool
 	Connect      func(ctx context.Context, kubeconfig []byte) (*Karmada, error)
+	memberServer string
 	Now          func() time.Time
 	Out          io.Writer
 }
@@ -140,6 +142,9 @@ func (r *Registrar) Sync(ctx context.Context) error {
 	}
 
 	var problems []string
+	if err := r.findMemberServer(ctx); err != nil {
+		problems = append(problems, err.Error())
+	}
 	if err := r.registerWithKubeVela(ctx, k); err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -179,6 +184,28 @@ func (r *Registrar) Sync(ctx context.Context) error {
 		state, msg = "Degraded", problems[0]
 	}
 	r.status(ctx, state, msg, grants, k.NotAfter)
+	return nil
+}
+
+// findMemberServer works out the control plane's address as members reach it, from its Service.
+func (r *Registrar) findMemberServer(ctx context.Context) error {
+	name := ResourceName(r.ControlPlane, "apiserver")
+	svc, err := r.Hub.CoreV1().Services(r.Namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("can't read the control plane's Service %s: %v", name, err)
+	}
+	switch svc.Spec.Type {
+	case corev1.ServiceTypeNodePort:
+		for _, p := range svc.Spec.Ports {
+			if p.NodePort != 0 {
+				r.memberServer = fmt.Sprintf("https://%s:%d", r.MemberHost, p.NodePort)
+			}
+		}
+	case corev1.ServiceTypeLoadBalancer:
+		r.memberServer = fmt.Sprintf("https://%s:5443", r.MemberHost)
+	default:
+		r.memberServer = fmt.Sprintf("https://%s.%s.svc.cluster.local:5443", name, r.Namespace)
+	}
 	return nil
 }
 
@@ -561,7 +588,7 @@ func (r *Registrar) issueToken(ctx context.Context, k *Karmada, member string) (
 	if err := r.writeJoin(ctx, member, map[string][]byte{
 		"token":           []byte(id + "." + secret),
 		"ca.crt":          k.CA,
-		"server":          []byte(r.MemberServer),
+		"server":          []byte(r.memberServer),
 		"certificate-ttl": []byte(r.AgentTTL.String()),
 		"expires-at":      []byte(r.Now().Add(JoinTTL).UTC().Format(time.RFC3339)),
 	}); err != nil {
@@ -714,6 +741,7 @@ func (r *Registrar) status(ctx context.Context, state, msg string, grants []Gran
 	data := map[string]interface{}{"state": state, "message": msg, "updated": r.Now().UTC().Format(time.RFC3339), "members": fmt.Sprint(len(grants))}
 	if !certs.IsZero() {
 		data["certificatesNotAfter"] = certs.UTC().Format(time.RFC3339)
+		data["certificatesDaysLeft"] = fmt.Sprint(int(certs.Sub(r.Now()).Hours() / 24))
 	}
 	b, _ := json.Marshal(map[string]interface{}{"data": data})
 	if _, err := r.Hub.CoreV1().ConfigMaps(r.Namespace).Patch(ctx, "karmada-registrar", types.MergePatchType, b, metav1.PatchOptions{}); err != nil {

@@ -32,7 +32,7 @@ import (
 
 // RegistrarMain runs the registrar until it is stopped, a pass every interval.
 //
-//	migrate karmada-registrar -namespace karmada-system -control-plane karmada -cluster karmada -member-server https://10.0.0.5:5443
+//	migrate karmada-registrar -namespace karmada-system -control-plane karmada -cluster karmada -member-host 10.0.0.5
 func RegistrarMain(args []string) int {
 	fs := flag.NewFlagSet("karmada-registrar", flag.ContinueOnError)
 	r := &Registrar{Now: time.Now, Out: os.Stdout, Connect: Connect}
@@ -40,7 +40,7 @@ func RegistrarMain(args []string) int {
 	fs.StringVar(&r.Namespace, "namespace", "karmada-system", "the control plane's namespace, where the grants and join Secrets are")
 	fs.StringVar(&r.ControlPlane, "control-plane", "karmada", "the Karmada custom resource's name")
 	fs.StringVar(&r.Cluster, "cluster", "karmada", "the KubeVela cluster the control plane is registered as")
-	fs.StringVar(&r.MemberServer, "member-server", "", "the control plane's address as members reach it")
+	fs.StringVar(&r.MemberHost, "member-host", "", "the name or address members reach a NodePort or LoadBalancer control plane at")
 	fs.DurationVar(&r.KubeVelaTTL, "kubevela-token-ttl", time.Hour, "how long KubeVela's token lasts")
 	fs.DurationVar(&r.AgentTTL, "agent-certificate-ttl", 24*time.Hour, "how long an agent's certificate lasts")
 	fs.BoolVar(&r.Applications, "applications", false, "copy the hub's Application CRD into the control plane")

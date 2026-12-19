@@ -71,6 +71,7 @@ func newWorld(t *testing.T, hubObjs ...runtime.Object) *world {
 		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "karmada-admin-config", Namespace: "karmada-system"}, Data: map[string][]byte{"karmada.config": []byte("admin")}},
 		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "karmada", Namespace: "vela-system"}},
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "karmada-registrar", Namespace: "karmada-system"}},
+		&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "karmada-apiserver", Namespace: "karmada-system"}, Spec: corev1.ServiceSpec{Type: corev1.ServiceTypeLoadBalancer}},
 	}
 	w.hub = fake.NewSimpleClientset(append(base, hubObjs...)...)
 	w.hubDyn = dynClient(&unstructured.Unstructured{Object: map[string]interface{}{
@@ -90,7 +91,7 @@ func newWorld(t *testing.T, hubObjs ...runtime.Object) *world {
 	w.dyn = dynClient()
 	w.reg = &Registrar{
 		Hub: w.hub, HubDynamic: w.hubDyn, Namespace: "karmada-system", ControlPlane: "karmada", Cluster: "karmada",
-		MemberServer: "https://172.18.0.2:5443", KubeVelaTTL: time.Hour, AgentTTL: 24 * time.Hour,
+		MemberHost: "172.18.0.2", KubeVelaTTL: time.Hour, AgentTTL: 24 * time.Hour,
 		Connect: func(context.Context, []byte) (*Karmada, error) {
 			return &Karmada{Kube: w.kube, Dynamic: w.dyn, CA: []byte("CA PEM"), NotAfter: w.now.Add(300 * 24 * time.Hour)}, nil
 		},
@@ -367,6 +368,7 @@ func TestRegistrarReportsTheCertificates(t *testing.T) {
 	cm := w.hubConfigMap("karmada-registrar")
 	require.Equal(t, "Ready", cm.Data["state"])
 	require.Equal(t, w.now.Add(300*24*time.Hour).Format(time.RFC3339), cm.Data["certificatesNotAfter"])
+	require.Equal(t, "300", cm.Data["certificatesDaysLeft"])
 }
 
 func TestResourceName(t *testing.T) {
@@ -376,4 +378,26 @@ func TestResourceName(t *testing.T) {
 
 func rbacGroup(name string) rbacv1.Subject {
 	return rbacv1.Subject{APIGroup: "rbac.authorization.k8s.io", Kind: "Group", Name: name}
+}
+
+func TestRegistrarGivesMembersTheServiceAddress(t *testing.T) {
+	for _, tc := range []struct {
+		svc  corev1.ServiceSpec
+		want string
+	}{
+		{corev1.ServiceSpec{Type: corev1.ServiceTypeClusterIP}, "https://karmada-apiserver.karmada-system.svc.cluster.local:5443"},
+		{corev1.ServiceSpec{Type: corev1.ServiceTypeNodePort, Ports: []corev1.ServicePort{{Port: 5443, NodePort: 31443}}}, "https://172.18.0.2:31443"},
+		{corev1.ServiceSpec{Type: corev1.ServiceTypeLoadBalancer}, "https://172.18.0.2:5443"},
+	} {
+		t.Run(string(tc.svc.Type), func(t *testing.T) {
+			w := newWorld(t, grant("m1", nil), joinSecret("m1"))
+			svc, err := w.hub.CoreV1().Services("karmada-system").Get(context.Background(), "karmada-apiserver", metav1.GetOptions{})
+			require.NoError(t, err)
+			svc.Spec = tc.svc
+			_, err = w.hub.CoreV1().Services("karmada-system").Update(context.Background(), svc, metav1.UpdateOptions{})
+			require.NoError(t, err)
+			w.sync()
+			require.Equal(t, tc.want, string(w.hubSecret("karmada-system", "karmada-join-m1").Data["server"]))
+		})
+	}
 }
