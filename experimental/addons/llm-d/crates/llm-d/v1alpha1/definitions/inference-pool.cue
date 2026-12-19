@@ -132,6 +132,9 @@ template: {
 				tag: [if parameter.images.endpointPickerTag != _|_ {parameter.images.endpointPickerTag}, _eppTags[parameter.release]][0]
 			}
 			replicas: parameter.replicas
+			// Every replica active: the chart then rolls the endpoint picker out with a surge rather than Recreate, which
+			// drops the pool's traffic, and no standby stays NotReady.
+			haMode: "all-active"
 			resources: {
 				requests: {cpu: parameter.resources.endpointPicker.cpu, memory: parameter.resources.endpointPicker.memory}
 				limits: memory: parameter.resources.endpointPicker.memory
@@ -263,7 +266,7 @@ template: {
 		// +ui:advanced
 		// +ui:label=llm-d Release
 		release: *"1.1.0" | "1.0.0"
-		// +usage=Endpoint picker replicas. Above 1, one leads and the rest stand by
+		// +usage=Endpoint picker replicas, each active and choosing on its own view of load and prefix cache. Default: 1
 		// +ui:advanced
 		// +ui:label=Replicas
 		replicas: *1 | int & >=1 & <=5

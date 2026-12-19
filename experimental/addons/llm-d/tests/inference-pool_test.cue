@@ -27,6 +27,7 @@ _standalone: router: {
 	epp: {
 		image: {registry: "ghcr.io/llm-d", repository: "llm-d-router-endpoint-picker", tag: "v1.1.0"} @exact()
 		replicas: 1
+		haMode:   "all-active"
 		resources: {requests: {cpu: "500m", memory: "512Mi"} @exact(), limits: {memory: "512Mi"} @exact()}
 		pluginsConfigFile?:   _|_
 		pluginsCustomConfig?: _|_
@@ -300,4 +301,9 @@ _eppReady: {metadata: {name: "qwen-epp", generation: 1}, spec: replicas: 1, stat
 		outputs: "deployment-qwen-epp": _eppReady
 	}
 	expect: {healthy: false, message: "the endpoint picker isn't reachable from the Gateway, InvalidExtensionRef: Service qwen-epp not found"}
+}
+
+"every endpoint picker is active, so a rollout surges and more replicas are all ready": test.#ComponentRender & _pool & {
+	parameter: replicas: 2
+	expect: calls: "vela/helm": "#Render": [{$params: values: router: epp: {replicas: 2, haMode: "all-active"}}]
 }
