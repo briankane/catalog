@@ -168,8 +168,8 @@ _qwen: huggingFace: id: "Qwen/Qwen2.5-0.5B-Instruct"
 		args: ["Qwen/Qwen2.5-0.5B-Instruct", "--port=8000", "--served-model-name=Qwen/Qwen2.5-0.5B-Instruct", "--disable-access-log-for-endpoints=/health,/metrics,/v1/models"] @exact()
 		env: [{name: "HF_HOME"}, {name: "VLLM_CPU_KVCACHE_SPACE", value: "2"}] @exact()
 		resources: {
-			requests: {cpu: "2", memory: "6Gi"} @exact()
-			limits: {memory: "6Gi"} @exact()
+			requests: {cpu: "2", memory: "8Gi"} @exact()
+			limits: {memory: "8Gi"} @exact()
 		}
 	}]
 }

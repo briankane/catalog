@@ -199,7 +199,7 @@ template: {
 				let R = [if parameter.resources != _|_ {parameter.resources}, {}][0]
 				let Defaults = {
 					vllm: {cpu: "4", memory: "16Gi"}
-					"vllm-cpu": {cpu: "2", memory: "6Gi"}
+					"vllm-cpu": {cpu: "2", memory: "8Gi"}
 					simulator: {cpu: "100m", memory: "128Mi"}
 				}[parameter.engine]
 				let G = [
@@ -541,7 +541,7 @@ template: {
 		// +ui:advanced
 		// +ui:label=Image Pull Secrets
 		imagePullSecrets?: [...string]
-		// +usage=CPU and memory each pod requests (memory as its limit too). Default: 4 CPUs and 16Gi on vllm, 2 and 6Gi on vllm-cpu, 100m and 128Mi on the simulator
+		// +usage=CPU and memory each pod requests (memory as its limit too). Default: 4 CPUs and 16Gi on vllm, 2 and 8Gi on vllm-cpu (Qwen2.5-0.5B with its 2 GiB KV cache peaks at about 7 GiB), 100m and 128Mi on the simulator
 		// +ui:advanced
 		// +ui:section=Pods
 		// +ui:label=Resources
