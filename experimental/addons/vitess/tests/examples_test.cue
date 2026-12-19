@@ -162,7 +162,7 @@ _backupPage: yaml.Unmarshal(#"""
 	          location:
 	            s3:
 	              bucket: vitess-backups
-	              endpoint: seaweedfs-s3.storage.svc:8333
+	              endpoint: http://seaweedfs-s3.storage.svc:8333
 	              pathStyle: true
 	              credentials:
 	                secret: orders-s3
@@ -314,7 +314,7 @@ _stepOf: {
 
 "the backup page's cluster backs up to SeaweedFS": test.#ComponentRender & _comp & {
 	_page: _backupPage
-	expect: output: spec: backup: locations: [{s3: {bucket: "vitess-backups", endpoint: "seaweedfs-s3.storage.svc:8333", forcePathStyle: true, authSecret: name: "orders-s3"}}]
+	expect: output: spec: backup: locations: [{s3: {bucket: "vitess-backups", endpoint: "http://seaweedfs-s3.storage.svc:8333", forcePathStyle: true, authSecret: name: "orders-s3"}}]
 }
 
 "the backup page's step backs up commerce": test.#WorkflowStepExec & _stepOf & {

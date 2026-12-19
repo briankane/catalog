@@ -770,10 +770,10 @@ template: {
 					// +ui:label=Bucket
 					// +ui:placeholder=vitess-backups
 					bucket: string
-					// +usage=The store's host:port, for a store other than AWS. Default: AWS's endpoint for region
+					// +usage=The store's URL, with its scheme, for a store other than AWS, such as http://seaweedfs-s3.storage.svc:8333. Default: AWS's endpoint for region
 					// +ui:label=Endpoint
-					// +ui:placeholder=seaweedfs-s3.storage.svc:8333
-					endpoint?: =~"^[^/\\s:]+:[0-9]+$"
+					// +ui:placeholder=http://seaweedfs-s3.storage.svc:8333
+					endpoint?: =~"^https?://[^/\\s]+$"
 					// +usage=The bucket's region. Default: us-east-1
 					// +ui:label=Region
 					region: *"us-east-1" | string

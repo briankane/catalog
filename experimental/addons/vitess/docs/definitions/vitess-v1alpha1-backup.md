@@ -29,7 +29,7 @@ spec:
           location:
             s3:
               bucket: vitess-backups
-              endpoint: seaweedfs-s3.storage.svc:8333
+              endpoint: http://seaweedfs-s3.storage.svc:8333
               pathStyle: true
               credentials:
                 secret: orders-s3

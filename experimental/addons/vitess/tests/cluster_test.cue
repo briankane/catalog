@@ -357,8 +357,13 @@ _pool: {
 
 // --- backups ---
 
+"refuses an S3 endpoint with no scheme, which Vitess's S3 client can't resolve": test.#ComponentRender & _c & {
+	parameter: backup: location: s3: {bucket: "vitess-backups", endpoint: "seaweedfs-s3.storage.svc:8333", credentials: secret: "orders-s3"}
+	expect: error: _
+}
+
 "backs up to S3 by a credentials Secret, under an account of the cluster's own": test.#ComponentRender & _c & {
-	parameter: backup: location: s3: {bucket: "vitess-backups", endpoint: "seaweedfs-s3.storage.svc:8333", pathStyle: true, prefix: "orders", credentials: secret: "orders-s3"}
+	parameter: backup: location: s3: {bucket: "vitess-backups", endpoint: "http://seaweedfs-s3.storage.svc:8333", pathStyle: true, prefix: "orders", credentials: secret: "orders-s3"}
 	expect: {
 		output: spec: {
 			backup: {
@@ -367,7 +372,7 @@ _pool: {
 				locations: [{s3: {
 					bucket:         "vitess-backups"
 					region:         "us-east-1"
-					endpoint:       "seaweedfs-s3.storage.svc:8333"
+					endpoint:       "http://seaweedfs-s3.storage.svc:8333"
 					forcePathStyle: true
 					keyPrefix:      "orders"
 					authSecret: {name: "orders-s3", key: "credentials"} @exact()
