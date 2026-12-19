@@ -134,10 +134,12 @@ disable:
 kubectl get leaderworkersets,disaggregatedsets -A
 ```
 
-The CRDs stay, as the Job applied them outside the Helm release. Once you won't enable the addon again:
+The CRDs stay, as the Job applied them outside the Helm release, and so does the `lws-system` namespace, empty, since
+Helm never deletes a namespace it created. Once you won't enable the addon again:
 
 ```shell
 kubectl delete crd leaderworkersets.leaderworkerset.x-k8s.io disaggregatedsets.disaggregatedset.x-k8s.io disaggregatedsetrolescalers.disaggregatedset.x-k8s.io
+kubectl delete namespace lws-system
 ```
 
 ## Already running leaderworkerset?
