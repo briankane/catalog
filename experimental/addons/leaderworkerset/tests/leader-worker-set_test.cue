@@ -269,3 +269,35 @@ _g: {
 	expect: details: service: "llama.ml-team.svc:8000"
 }
 
+
+"not healthy short of groups even while LeaderWorkerSet still calls it available": test.#ComponentStatus & _g & {
+	parameter: replicas: 3
+	observed: output: {
+		metadata: generation: 1
+		spec: replicas:       3
+		status: {observedGeneration: 1, readyReplicas: 2, conditions: [{type: "Available", status: "True"}]}
+	}
+	expect: {healthy: false, message: "2/3 groups ready, 2 pods each"}
+}
+
+"not healthy until LeaderWorkerSet says Available": test.#ComponentStatus & _g & {
+	observed: output: {
+		metadata: generation: 1
+		spec: replicas:       1
+		status: {observedGeneration: 1, readyReplicas: 1, conditions: [{type: "Available", status: "False"}]}
+	}
+	expect: healthy: false
+}
+
+"a leader that changes only its environment keeps the workers' command and args": test.#ComponentRender & _g & {
+	parameter: {
+		command: ["sh", "-c"]
+		args: ["serve"]
+		leader: env: [{name: "ROLE", value: "leader"}]
+	}
+	expect: output: spec: leaderWorkerTemplate: leaderTemplate: spec: containers: [{
+		command: ["sh", "-c"]
+		args: ["serve"]
+		env: [{name: "ROLE", value: "leader"}]
+	}]
+}
