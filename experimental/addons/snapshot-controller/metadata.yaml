@@ -1,0 +1,13 @@
+name: snapshot-controller
+version: 1.0.0
+description: Installs the Kubernetes VolumeSnapshot CRDs and the one snapshot controller a cluster needs, so CSI drivers such as Rook's can take and restore volume snapshots.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubernetes/icon/color/kubernetes-icon-color.svg
+url: https://github.com/piraeusdatastore/helm-charts
+
+tags:
+  - Non-CNCF
+  - Cloud Native Storage
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
