@@ -104,6 +104,11 @@ func TestVitessExistingInstall(t *testing.T) {
 		require.ErrorContains(t, err, "Deployment db/mysql-operator.")
 	})
 
+	t.Run("finds an operator by its name, whatever its image", func(t *testing.T) {
+		_, err := runVitess(t, PhaseGuard, nil, vitessOperator("db", "vitess-operator", "registry.example.com/ps/operator:v2.17.2", nil))
+		require.ErrorContains(t, err, "Deployment db/vitess-operator.")
+	})
+
 	t.Run("looks only at vitess-operator", func(t *testing.T) {
 		_, err := runVitess(t, PhaseGuard, nil, vitessOperator("db", "vitess-operator-docs", "nginx:1.29", nil))
 		require.NoError(t, err)
@@ -189,6 +194,11 @@ func TestVitessOperatorReady(t *testing.T) {
 	t.Run("waits for a pod that is still starting, without blaming the image", func(t *testing.T) {
 		_, err := runVitess(t, PhaseVerify, nil, crd("vitessclusters.planetscale.com", true), crd("etcdlockservers.planetscale.com", true), readyOperator(0), operatorPod("ContainerCreating"))
 		require.ErrorContains(t, err, "operator 0 of 1 ready, pod vitess-operator-abc ContainerCreating: waiting for it")
+	})
+
+	t.Run("waits for the operator with no pod yet", func(t *testing.T) {
+		_, err := runVitess(t, PhaseVerify, nil, crd("vitessclusters.planetscale.com", true), crd("etcdlockservers.planetscale.com", true), readyOperator(0), operatorLock)
+		require.ErrorContains(t, err, "vitess-operator isn't running yet: operator 0 of 1 ready: waiting for it")
 	})
 
 	t.Run("waits for the leader lock", func(t *testing.T) {

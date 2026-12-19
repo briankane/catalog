@@ -71,7 +71,8 @@ _failed: {
 				template: {
 					metadata: labels: "vitess.oam.dev/step": "orders"
 					spec: {
-						restartPolicy: "Never"
+						restartPolicy:                "Never"
+						automountServiceAccountToken: false
 						imagePullSecrets: [{name: "mirror"}]
 						securityContext: {runAsNonRoot: true, runAsUser: 999}
 						containers: [{
@@ -159,7 +160,8 @@ _failed: {
 				{name: "ACTION", value: "create"},
 				{name: "MAX_LAG", value: "30s"},
 				{name: "CREATE_FLAGS", value: "--source-keyspace=commerce --all-tables"},
-			] @exact()}]}
+			] @exact()
+			}]}
 		}]
 	}
 }
