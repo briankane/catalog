@@ -12,6 +12,19 @@ _web: {
 		}
 	}
 }
+// Another component of the same Application, in the same namespace, whose scans are not web's.
+_api: {
+	apiVersion: "apps/v1"
+	kind:       "Deployment"
+	metadata: {name: "api", namespace: "shop", labels: {"app.oam.dev/name": "shop", "app.oam.dev/component": "api"}}
+	spec: {
+		selector: matchLabels: app: "api"
+		template: {
+			metadata: labels: app: "api"
+			spec: containers: [{name: "api", image: "nginx:1.21.0"}]
+		}
+	}
+}
 _postureOf: {
 	#name: string
 	#severities: {...}
@@ -64,6 +77,9 @@ _f: {
 		_vulnsOf & {#name: "web", #severities: {critical: 27, high: 148, medium: 190, low: 35, negligible: 118, unknown: 4}},
 		_vulnsOf & {#name: "web", #context: "filtered", #severities: {critical: 1}},
 		_postureOf & {#name: "other", #severities: {critical: 5}, #failed: ["C-0001"]},
+		_api,
+		_postureOf & {#name: "api", #severities: {critical: 3}, #failed: ["C-0002"]},
+		_vulnsOf & {#name: "api", #severities: {critical: 40}},
 	]
 	expect: output: {
 		scanned: 1
