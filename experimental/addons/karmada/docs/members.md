@@ -27,6 +27,10 @@ the new one. Nothing needs copying. An agent that's been down longer than its ce
 registrar issues one into `karmada-join-<member>` on the hub when it sees no live certificate, and the member's status
 says to copy it.
 
+An agent renews for as long as its current certificate lasts. After lowering `agentCertificateTTL`, the registrar
+refuses each agent's next renewal as too long, and the agent carries on until its certificate runs out; the registrar
+then issues a new token, which joins it on the new lifetime. Copy the token in, as for a first join.
+
 ## Removing a member
 
 Delete the member's `member-grant` component. The registrar removes its Cluster from the control plane, its RBAC and

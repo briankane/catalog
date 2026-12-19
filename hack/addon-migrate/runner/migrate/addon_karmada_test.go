@@ -234,6 +234,7 @@ func TestKarmadaGuardrailsJoinRequests(t *testing.T) {
 	require.Empty(t, p.admit(t, "system:bootstrap:abc123", csr("karmada-agent-m1-abc123", "kubernetes.io/kube-apiserver-client"), nil))
 	require.Empty(t, p.admit(t, "system:karmada:agent:m1", csr("m1-x7k2q", "kubernetes.io/kube-apiserver-client"), nil), "a renewal is the registrar's to judge")
 	require.Contains(t, p.admit(t, "system:bootstrap:abc123", csr("rbac-generator", "kubernetes.io/kube-apiserver-client"), nil), "rbac-generator refused")
+	require.Contains(t, p.admit(t, "system:bootstrap:abc123", csr("intruder-abc123", "kubernetes.io/kube-apiserver-client"), nil), "refused", "a name ending in the token's id alone")
 	require.Contains(t, p.admit(t, "system:bootstrap:abc123", csr("karmada-agent-m1-zzz999", "kubernetes.io/kube-apiserver-client"), nil), "refused")
 	require.Contains(t, p.admit(t, "system:bootstrap:abc123", csr("karmada-agent-m1-abc123", "kubernetes.io/kubelet-serving"), nil), "refused")
 }

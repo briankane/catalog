@@ -22,8 +22,8 @@ vela addon enable karmada
 
 That installs the Karmada operator (chart v1.19.0, in `karmada-system`), a control plane named `karmada` at Karmada
 1.19.2 with its etcd on an 8Gi claim, and the addon's registrar, which registers the control plane with KubeVela and
-joins members. It needs KubeVela 1.12 or later and Kubernetes 1.33 or later on the hub. Karmada 1.18 and 1.19 are
-supported; set `version` for 1.18.
+joins members. It needs KubeVela 1.12 or later and Kubernetes 1.33 or later on the hub. Karmada 1.17, 1.18 and 1.19
+are supported; set `version` for an older one.
 
 Once `vela addon status karmada` shows it running, the control plane is a KubeVela cluster:
 
@@ -157,7 +157,7 @@ Enable it with `chartInstall=false` for the definitions alone, or remove the oth
 
 ## Upgrade
 
-Set `version` one minor at a time: 1.18 to 1.19, never 1.17 to 1.19 and never down. The addon applies the new
+Set `version` one minor at a time: 1.17 to 1.18 to 1.19, never 1.17 to 1.19 and never down. The addon applies the new
 operator CRDs, then the chart, then moves the control plane to the new images.
 
 The operator makes the control plane's certificates once, valid for a year, and never renews them. The addon's checks

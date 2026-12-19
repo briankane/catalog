@@ -139,6 +139,9 @@ func TestDecideRefuses(t *testing.T) {
 		{"no expiry asked for", func(c *certv1.CertificateSigningRequest) {
 			c.Spec.ExpirationSeconds = nil
 		}, "sets no expirationSeconds"},
+		{"twice the lifetime", func(c *certv1.CertificateSigningRequest) {
+			c.Spec.ExpirationSeconds = secs(48 * time.Hour)
+		}, "asks for 48h0m0s"},
 		{"a year's certificate", func(c *certv1.CertificateSigningRequest) {
 			c.Spec.ExpirationSeconds = secs(365 * 24 * time.Hour)
 		}, "asks for 8760h0m0s"},

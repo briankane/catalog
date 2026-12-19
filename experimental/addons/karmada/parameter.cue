@@ -1,5 +1,5 @@
 parameter: {
-	// +usage=Karmada version, exact, such as 1.19.2: the tag of the operator's and the control plane's images, and of the CRDs the addon applies. Karmada 1.18 and 1.19 are supported; an upgrade moves one minor at a time
+	// +usage=Karmada version, exact, such as 1.19.2: the tag of the operator's and the control plane's images, and of the CRDs the addon applies. Karmada 1.17, 1.18 and 1.19 are supported; an upgrade moves one minor at a time
 	// +ui:label=Karmada Version
 	// +ui:placeholder=1.19.2
 	version: *"1.19.2" | =~"^[0-9]+\\.[0-9]+\\.[0-9]+$"
