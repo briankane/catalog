@@ -15,7 +15,7 @@ if _deployments.$returns != _|_ {
 	// The addon's own operator, and the release in its namespace the shared install takes over in place.
 	let Foreign = [for d in Items
 		let Images = [for c in d.spec.template.spec.containers {c.image}]
-		if len([for i in Images if i =~ "(^|/)valkey-operator[:@]" {i}]) > 0
+		if d.metadata.name =~ "valkey-operator" || len([for i in Images if i =~ "(^|/)valkey-operator[:@]" {i}]) > 0
 		let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
 		let L = [if d.metadata.labels != _|_ {d.metadata.labels}, {}][0]
 		let Ours = [if L["app.oam.dev/name"] != _|_ {L["app.oam.dev/name"] == "addon-valkey"}, false][0]

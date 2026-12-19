@@ -24,7 +24,7 @@ _migrate: entries: {
 		  	// The addon's own operator, and the release in its namespace the shared install takes over in place.
 		  	let Foreign = [for d in Items
 		  		let Images = [for c in d.spec.template.spec.containers {c.image}]
-		  		if len([for i in Images if i =~ "(^|/)valkey-operator[:@]" {i}]) > 0
+		  		if d.metadata.name =~ "valkey-operator" || len([for i in Images if i =~ "(^|/)valkey-operator[:@]" {i}]) > 0
 		  		let A = [if d.metadata.annotations != _|_ {d.metadata.annotations}, {}][0]
 		  		let L = [if d.metadata.labels != _|_ {d.metadata.labels}, {}][0]
 		  		let Ours = [if L["app.oam.dev/name"] != _|_ {L["app.oam.dev/name"] == "addon-valkey"}, false][0]
@@ -85,7 +85,7 @@ _migrate: entries: {
 		  _deployment: kube.#Read & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: context.deployment, namespace: NS}}}
 		  _pods: kube.#List & {$params: {
 		  	resource: {apiVersion: "v1", kind: "Pod"}
-		  	filter: {namespace: NS, matchingLabels: "control-plane": "controller-manager"}
+		  	filter: {namespace: NS, matchingLabels: {"control-plane": "controller-manager", "app.kubernetes.io/name": "valkey-operator"}}
 		  }}
 		  _crds: {for i, n in context.crds {"\(i)": kube.#Read & {$params: value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: n}}}}
 

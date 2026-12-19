@@ -11,7 +11,7 @@ let NS = context.namespace
 _deployment: kube.#Read & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: context.deployment, namespace: NS}}}
 _pods: kube.#List & {$params: {
 	resource: {apiVersion: "v1", kind: "Pod"}
-	filter: {namespace: NS, matchingLabels: "control-plane": "controller-manager"}
+	filter: {namespace: NS, matchingLabels: {"control-plane": "controller-manager", "app.kubernetes.io/name": "valkey-operator"}}
 }}
 _crds: {for i, n in context.crds {"\(i)": kube.#Read & {$params: value: {apiVersion: "apiextensions.k8s.io/v1", kind: "CustomResourceDefinition", metadata: name: n}}}}
 

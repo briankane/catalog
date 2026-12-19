@@ -161,51 +161,15 @@ _migrate: {
 	deploy: [if _makesValkey {_ns.name}, for c in _install.components {c.name}, for c in _inUse {c.name}]
 }
 
-// _inUse refuses the disable while the operator has work: an admission policy over deleting its marker ConfigMap, a
-// policy per kind with every object of that kind as a parameter, so it fails once per object found and passes when
-// there are none. A binding reads one namespace, so there is one per namespace and kind, and none for an operator
-// working in every namespace. KubeVela deletes the marker first, and nothing it depends on until the marker is gone.
+// _inUse refuses the disable while the operator has work, through #InUse's admission policies over deleting its
+// marker ConfigMap. A binding reads one namespace, so an operator working in every namespace has none. KubeVela
+// deletes the marker first, and nothing it depends on until the marker is gone.
 _marker: "valkey-in-use"
-_guarded: [{kind: "Valkey", plural: "valkeys"}, {kind: "ValkeyUser", plural: "valkeyusers"}]
-// Why goes inside a CEL string in single quotes, so it holds none itself.
-let Why = "the valkey addon runs the operator that manages it, and only the operator finalizes it. Delete the Valkey components first, then disable again"
 _inUse: [if parameter.chartInstall if !_everywhere {
 	name: "\(_marker)-guard"
 	type: "k8s-objects"
 	dependsOn: [for c in _install.components {c.name}]
-	properties: objects: [
-		for g in _guarded {
-			apiVersion: "admissionregistration.k8s.io/v1"
-			kind:       "ValidatingAdmissionPolicy"
-			metadata: name: "\(_marker)-\(g.plural)"
-			spec: {
-				failurePolicy: "Fail"
-				paramKind: {apiVersion: "hyperspike.io/v1", kind: g.kind}
-				matchConstraints: resourceRules: [{
-					apiGroups: [""]
-					apiVersions: ["v1"]
-					resources: ["configmaps"]
-					operations: ["DELETE"]
-					resourceNames: [_marker]
-				}]
-				validations: [{
-					expression:        "false"
-					messageExpression: "'\(g.kind) ' + params.metadata.namespace + '/' + params.metadata.name + ' exists: \(Why)'"
-				}]
-			}
-		},
-		for g in _guarded for ns in _watched {
-			apiVersion: "admissionregistration.k8s.io/v1"
-			kind:       "ValidatingAdmissionPolicyBinding"
-			metadata: name: "\(_marker)-\(g.plural)-\(ns)"
-			spec: {
-				policyName: "\(_marker)-\(g.plural)"
-				validationActions: ["Deny"]
-				paramRef: {namespace: ns, selector: {}, parameterNotFoundAction: "Allow"}
-				matchResources: namespaceSelector: matchLabels: "kubernetes.io/metadata.name": _namespace
-			}
-		},
-	]
+	properties: objects: (#InUse & {marker: _marker, namespace: _namespace, namespaces: _watched}).out
 }, if parameter.chartInstall {
 	name: _marker
 	type: "k8s-objects"
