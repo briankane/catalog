@@ -504,3 +504,30 @@ _qwen: huggingFace: id: "Qwen/Qwen2.5-0.5B-Instruct"
 		spec: leaderWorkerTemplate: workerTemplate: spec: initContainers: [{image: "ghcr.io/llm-d/llm-d-router-disagg-sidecar:v1.0.0"}]
 	}]
 }
+
+"a LeaderWorkerSet done rolling out is healthy, though LWS reports Progressing False": test.#ComponentStatus & _ms & {
+	parameter: {pool: "big", engine: "simulator", servedName: "big-model", nodes: 3, replicas: 2}
+	observed: output: {
+		metadata: {generation: 1, annotations: "llm-d.ai/served-name": "big-model"}
+		spec: replicas: 2
+		status: {observedGeneration: 1, readyReplicas: 2, conditions: [
+			{type: "Progressing", status: "False", message: "Replicas are progressing"},
+			{type: "Degraded", status: "False", message: "No replica has exhausted its restart budget"},
+			{type: "Available", status: "True", message: "All replicas are ready"},
+		]}
+	}
+	expect: {healthy: true, message: "2/2 ready, serving big-model", details: kind: "LeaderWorkerSet"}
+}
+
+"a degraded LeaderWorkerSet says why": test.#ComponentStatus & _ms & {
+	parameter: {pool: "big", engine: "simulator", nodes: 3, replicas: 2}
+	observed: output: {
+		metadata: generation: 1
+		spec: replicas: 2
+		status: {observedGeneration: 1, readyReplicas: 1, conditions: [
+			{type: "Progressing", status: "True", message: "Replicas are progressing"},
+			{type: "Degraded", status: "True", message: "Replica 1 has exhausted its restart budget"},
+		]}
+	}
+	expect: {healthy: false, message: "1/2 ready: Replica 1 has exhausted its restart budget"}
+}

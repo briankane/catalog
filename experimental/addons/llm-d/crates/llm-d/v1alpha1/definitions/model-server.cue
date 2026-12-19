@@ -25,7 +25,13 @@ import "strings"
 				_labels: *context.output.metadata.labels | {}
 				_served: *context.output.metadata.annotations["llm-d.ai/served-name"] | context.name
 				_kind: context.output.kind
-				_failing: [for c in *context.output.status.conditions | [] if c.status == "False" if c.message != _|_ if c.type == "Available" || c.type == "Progressing" || c.type == "ReplicaFailure" {c.message}]
+				// A Deployment's Progressing False is a missed deadline; a LeaderWorkerSet reports Progressing False once it has
+				// rolled out, and Degraded True when a group has used up its restarts.
+				_conditions: *context.output.status.conditions | []
+				_failing: [
+					for c in _conditions if c.message != _|_ if _kind == "LeaderWorkerSet" if c.type == "Degraded" && c.status == "True" {c.message},
+					for c in _conditions if c.message != _|_ if c.status == "False" if c.type == "Available" || (_kind != "LeaderWorkerSet" && (c.type == "Progressing" || c.type == "ReplicaFailure")) {c.message},
+				]
 				message: [
 					if _labels["kueue.x-k8s.io/queue-name"] != _|_ {"Kueue's queue-name label is on this model server, so Kueue may hold or evict it mid-traffic: a model server isn't a job. Remove the kueue/v1alpha1/queued trait or the label"},
 					if _kind == "DisaggregatedSet" {
