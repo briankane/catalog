@@ -55,6 +55,9 @@ _deploy: {
 		components: "node-exporter-crds"?: _|_
 		application: spec: {
 			policies: [
+				{type: "take-over", name: "node-exporter-take-over", properties: rules: [
+					{selector: {componentNames: ["node-exporter"], resourceTypes: ["ConfigMap"], resourceNames: ["node-exporter-helm-release"]} @exact()},
+				] @exact()},
 				{type: "override", name: "node-exporter-guard", properties: selector: ["node-exporter-guard-access", "node-exporter-migrations", =~"^guard-[0-9a-f]{10}$"]},
 				{type: "apply-once", name: "node-exporter-guard-once"},
 				{type: "topology", name: "deploy-node-exporter", properties: {clusterLabelSelector: {}} @exact()},
