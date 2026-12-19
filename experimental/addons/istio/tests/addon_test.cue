@@ -201,6 +201,9 @@ _crate: {name: "crate-istio", type: "apply-component"}
 					order: "dependency"
 					rules: [{selector: {componentNames: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"], resourceTypes: ["CustomResourceDefinition"]}, strategy: "never"}]
 				}},
+				{type: "take-over", name: "istio-take-over", properties: rules: [
+					{selector: {componentNames: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"], resourceTypes: ["ConfigMap"], resourceNames: ["istio-base-helm-release", "istiod-1-32-helm-release", "istio-cni-helm-release", "ztunnel-helm-release"]} @exact()},
+				] @exact()},
 				{type: "topology", name: "deploy-istio", properties: {clusterLabelSelector: {}} @exact()},
 				{type: "override", name: "istio-charts", properties: {
 					selector: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"] @exact()
@@ -332,7 +335,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 		application: spec: {
 			components: [{name: "istio-base"}, {name: "istiod-1-32"}, {name: "istio-cni"}, {name: "ztunnel"}, {name: "istio-revision-tags"}, {name: "crate-istio"}] @exact()
 			// ztunnel, the CNI agent, istiod, then base, on disable.
-			policies: [{name: "istio-gc-order", properties: order: "dependency"}, {name: "deploy-istio"}, {name: "istio-charts", properties: {
+			policies: [{name: "istio-gc-order", properties: order: "dependency"}, {name: "istio-installed-crds", type: "read-only"}, {name: "deploy-istio"}, {name: "istio-charts", properties: {
 				selector: ["istio-base", "istiod-1-32", "istio-cni", "ztunnel"] @exact()
 			}}, {name: "istio-mesh-config"}] @exact()
 			workflow: {
@@ -451,7 +454,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 				}] @exact()
 			}
 		}
-		application: spec: policies: [_, _, _, {name: "istio-mesh-config", properties: {
+		application: spec: policies: [_, _, _, _, {name: "istio-mesh-config", properties: {
 			selector: ["istio-revision-tags", "istio-mesh-mtls"] @exact()
 		}}]
 	}
@@ -535,7 +538,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 				}] @exact()
 			}
 		}
-		application: spec: policies: [_, _, _, {name: "istio-mesh-config", properties: {
+		application: spec: policies: [_, _, _, _, {name: "istio-mesh-config", properties: {
 			selector: ["istio-revision-tags", "istio-monitoring"] @exact()
 		}}]
 	}
@@ -553,7 +556,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 	addon: ".."
 	parameter: keepCRDs: false
 	expect: application: spec: {
-		policies: [{type: "garbage-collect", name: "istio-gc-order", properties: {order: "dependency", rules?: _|_}}, _, _, _] @exact()
+		policies: [{type: "garbage-collect", name: "istio-gc-order", properties: {order: "dependency", rules?: _|_}}, _, _, _, _] @exact()
 	}
 }
 
@@ -630,7 +633,7 @@ _crate: {name: "crate-istio", type: "apply-component"}
 "clusters place Istio on those clusters alone": test.#AddonRender & {
 	addon: ".."
 	parameter: clusters: ["eu-1"]
-	expect: application: spec: policies: [_, {type: "topology", name: "deploy-istio", properties: {clusters: ["eu-1"]} @exact()}, _, _]
+	expect: application: spec: policies: [_, _, {type: "topology", name: "deploy-istio", properties: {clusters: ["eu-1"]} @exact()}, _, _]
 }
 
 "ships 1.0.2's traits deprecated, beside the check steps": test.#AddonRender & {

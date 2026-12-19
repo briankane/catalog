@@ -181,7 +181,7 @@ _upgrade: {
 	addon:           ".."
 	previousVersion: "1.0.2"
 	expect: application: spec: {
-		policies: [_, _, _, _, {
+		policies: [_, _, _, _, _, {
 			type: "garbage-collect"
 			name: "istio-keep-1x"
 			properties: {rules: [{selector: {componentNames: ["ns-istio-system"]} @exact(), propagation: "orphan"}] @exact()} @exact()
@@ -193,6 +193,6 @@ _upgrade: {
 "no keep rule for 1.0.2's namespace on a 2.x upgrade": test.#AddonRender & _upgrade & {
 	previousParameters: replicas: 2
 	expect: application: spec: {
-		policies: [_, _, _, _] @exact()
+		policies: [_, _, _, _, _] @exact()
 	}
 }
