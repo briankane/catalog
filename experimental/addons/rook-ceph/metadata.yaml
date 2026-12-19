@@ -1,0 +1,13 @@
+name: rook-ceph
+version: 1.0.0
+description: Installs the Rook operator and the Ceph CSI drivers, and gives Applications components for a Ceph cluster on the nodes' own disks and the block pools, shared filesystems, S3 object stores and buckets it serves.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/rook/icon/color/rook-icon-color.svg
+url: https://rook.io
+
+tags:
+  - Graduated
+  - Cloud Native Storage
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
