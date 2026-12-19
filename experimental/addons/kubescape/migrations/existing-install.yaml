@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses a cluster where a Kubescape operator or storage the addon didn't install already runs, or another release serves Kubescape's storage API

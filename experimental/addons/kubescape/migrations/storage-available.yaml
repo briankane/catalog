@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until Kubescape's storage serves its API, which every scan writes its results through and the cluster's discovery reads
