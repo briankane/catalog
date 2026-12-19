@@ -23,6 +23,11 @@ limitations under the License.
 //	migrate -addon crossplane -phase pre -target 2.0.8 [-params '{"enabled": true}'] [-context '{...}'] [-defaults '{"release": "crossplane"}']
 //	migrate -addon node-exporter -phase guard [-context '{...}']
 //	migrate -addon kubevirt -phase verify [-context '{...}']
+//
+// It also carries the karmada addon's registrar and the register step its members run:
+//
+//	migrate karmada-registrar [flags]
+//	migrate karmada-register -cluster <member> [flags]
 package main
 
 import (
@@ -36,11 +41,20 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/kubevela/catalog/hack/addon-migrate/runner/karmada"
 	"github.com/kubevela/catalog/hack/addon-migrate/runner/migrate"
 	"github.com/kubevela/workflow/pkg/providers"
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "karmada-registrar":
+			os.Exit(karmada.RegistrarMain(os.Args[2:]))
+		case "karmada-register":
+			os.Exit(karmada.RegisterMain(os.Args[2:]))
+		}
+	}
 	o := migrate.Options{Out: os.Stdout}
 	var phase, params, extra, defaults string
 	flag.StringVar(&o.Addon, "addon", "", "the addon (required)")

@@ -6,6 +6,7 @@ RUN go mod download
 
 COPY main.go ./
 COPY migrate/ migrate/
+COPY karmada/ karmada/
 
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w" -o migrate-runner .
