@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses allowUninstall=true while any Longhorn volume exists, naming up to five, since with it set disabling the addon deletes every volume and its data. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

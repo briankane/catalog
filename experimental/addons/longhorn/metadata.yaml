@@ -1,0 +1,13 @@
+name: longhorn
+version: 1.0.0
+description: Installs Longhorn, replicated block storage on the nodes' own disks, through Flux or Argo CD, and gives Applications components for its StorageClasses, recurring snapshots and backups and backup targets, with traits that mount Longhorn volumes into a workload and put its claims under a backup schedule.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/longhorn/icon/color/longhorn-icon-color.svg
+url: https://github.com/longhorn/longhorn
+
+tags:
+  - Incubating
+  - Cloud Native Storage
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

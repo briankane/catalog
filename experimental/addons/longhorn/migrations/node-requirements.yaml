@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until Longhorn's manager runs on every node it should and each Longhorn node is ready, then names the first node that isn't and what it lacks, such as open-iscsi, iscsid or the iscsi_tcp module, as Longhorn reports them. It runs after every install, upgrade and parameter change
