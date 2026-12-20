@@ -1,0 +1,13 @@
+name: sigstore
+version: 1.0.0
+description: Installs Sigstore's policy-controller, an admission webhook that refuses pods whose images lack the signatures and attestations an image policy asks for, keyless or by public key, and gives Applications components for image policies and trust roots, a trait and an application policy that opt components in, and a workflow step that checks images before they deploy.
+icon: https://raw.githubusercontent.com/cncf/landscape/master/hosted_logos/sigstore.svg
+url: https://github.com/sigstore/policy-controller
+
+tags:
+  - Non-CNCF
+  - Security & Compliance
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where a policy-controller this addon can't take over already answers admission, such as one applied from the project's release manifests or a Helm release under another name or namespace, as two would check every pod twice and fight over the webhooks. A plain helm install of policy-controller in cosign-system is taken over in place. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

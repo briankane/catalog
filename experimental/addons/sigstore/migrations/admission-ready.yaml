@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until every webhook replica is ready, the webhook Service has a ready endpoint, and the controller has written its CA into the pod webhook, so the API server can call it, then names what isn't, with where to look. It runs after every install, upgrade and parameter change
