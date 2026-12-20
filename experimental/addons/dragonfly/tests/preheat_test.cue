@@ -141,3 +141,10 @@ _url: {
 	parameter: {images: ["nginx"], timeout: "soon"}
 	expect: phase: "failed"
 }
+
+// A NetworkPolicy controller can admit a new pod's address a moment after it starts, so the first calls may be
+// refused; a call that fails must fail the Job, not post an empty job ID.
+"the Job retries refused connections and fails on any failed call": test.#WorkflowStepExec & _s & {
+	parameter: images: ["nginx:1.27"]
+	expect: resources: [_r & {spec: template: spec: containers: [{command: ["sh", "-c", =~"set -euo pipefail" & =~"--retry-connrefused" & =~#"\[ -n "\$id" \] && \[ "\$id" != null \]"#]}]}]
+}

@@ -129,18 +129,21 @@ template: {
 	}
 
 	#Script: """
-		set -eu
+		set -euo pipefail
+		# A NetworkPolicy controller can admit a new pod's address a moment after it starts: retry refused calls.
+		call() { curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -H "Authorization: $AUTH" "$@"; }
 		printf '%s\\n' "$BODIES" >/tmp/bodies
 		: >/tmp/ids
 		while IFS= read -r body; do
-			id=$(curl -fsS -X POST "$MANAGER/oapi/v1/jobs" -H "Authorization: $AUTH" -H 'Content-Type: application/json' -d "$body" | jq -r .id)
+			id=$(call -X POST "$MANAGER/oapi/v1/jobs" -H 'Content-Type: application/json' -d "$body" | jq -r .id)
+			[ -n "$id" ] && [ "$id" != null ] || { echo "the manager made no preheat job for $(printf '%s' "$body" | jq -c .args)"; exit 1; }
 			echo "preheat job $id: $(printf '%s' "$body" | jq -c .args)"
 			echo "$id" >>/tmp/ids
 		done </tmp/bodies
 		deadline=$(($(date +%s) + TIMEOUT))
 		while read -r id; do
 			while :; do
-				job=$(curl -fsS "$MANAGER/oapi/v1/jobs/$id" -H "Authorization: $AUTH")
+				job=$(call "$MANAGER/oapi/v1/jobs/$id")
 				state=$(printf '%s' "$job" | jq -r .state)
 				case $state in
 				SUCCESS) echo "preheat job $id: done"; break ;;

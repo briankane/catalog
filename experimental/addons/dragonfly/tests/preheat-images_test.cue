@@ -112,3 +112,7 @@ _obj: {metadata: {name: "api-preheat-84091cb7cf", namespace: "shop"}}
 	observed: {}
 	expect: {healthy: false, message: "Preheating the images to all-seed-peers"}
 }
+
+"the trait's Job retries refused connections and fails on any failed call": test.#TraitRender & _t & _deployment & {
+	expect: outputs: preheat: spec: template: spec: containers: [{command: ["sh", "-c", =~"set -euo pipefail" & =~"--retry-connrefused" & =~#"\[ -n "\$id" \] && \[ "\$id" != null \]"#]}]
+}
