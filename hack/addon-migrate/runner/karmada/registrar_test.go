@@ -485,17 +485,25 @@ func TestRegistrarRemovesClustersPushedIn(t *testing.T) {
 		require.NoError(t, err)
 	}
 	cluster("m1", "Pull", nil)
-	cluster("m2", "Push", map[string]interface{}{"apiEndpoint": "https://m2:6443"})
+	cluster("m2", "Push", map[string]interface{}{"apiEndpoint": "https://m2:6443", "impersonatorSecretRef": map[string]interface{}{"namespace": "karmada-cluster", "name": "m2"}})
 	cluster("pushed", "Push", map[string]interface{}{"secretRef": map[string]interface{}{"namespace": "karmada-cluster", "name": "pushed"}})
 	cluster("ungranted", "Pull", nil)
 	w.sync()
 
 	_, err := w.dyn.Resource(clustersGVR).Get(ctx, "m1", metav1.GetOptions{})
 	require.NoError(t, err, "a granted member in Pull mode stays")
-	for _, gone := range []string{"m2", "pushed", "ungranted"} {
+	// A granted member switched to push mode goes back to pull: deleting it would wait for ever on its Works, which
+	// only its agent can remove.
+	m2, err := w.dyn.Resource(clustersGVR).Get(ctx, "m2", metav1.GetOptions{})
+	require.NoError(t, err)
+	mode, _, _ := unstructured.NestedString(m2.Object, "spec", "syncMode")
+	require.Equal(t, "Pull", mode)
+	for _, gone := range []string{"pushed", "ungranted"} {
 		_, err := w.dyn.Resource(clustersGVR).Get(ctx, gone, metav1.GetOptions{})
 		require.True(t, apierrors.IsNotFound(err), "Cluster %s should be gone", gone)
 	}
-	require.Contains(t, w.out.String(), "removed Cluster m2: it is in Push mode")
+	_, hasRef, _ := unstructured.NestedMap(m2.Object, "spec", "impersonatorSecretRef")
+	require.False(t, hasRef)
+	require.Contains(t, w.out.String(), "put Cluster m2 back in Pull mode: it was in Push mode")
 	require.Contains(t, w.out.String(), "removed Cluster ungranted: no member-grant names it")
 }

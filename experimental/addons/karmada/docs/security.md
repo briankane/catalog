@@ -14,8 +14,9 @@ credentials, and the hub holds nothing of the member's.
 
 Push mode needs the member's credentials in a Secret in `karmada-cluster`, and the control plane refuses every Secret
 there. The agent runs with `--report-secrets=None`, so it reports none either. Karmada serves Clusters from its own
-API server, which runs no admission policies, so the registrar removes any Cluster that is in push mode, names a
-Secret, or isn't granted, within its next pass, every 15 seconds or so, and logs why.
+API server, which runs no admission policies, so the registrar holds them to it instead, within its next pass,
+every 15 seconds or so, and logs why: it removes a Cluster no grant names, and puts a granted member's Cluster back in
+pull mode, dropping any Secret it names.
 
 An agent's RBAC lets it change and delete only its own Cluster: `system:karmada:agent:eu-west` can't touch `us-east`.
 A Cluster it makes under another name has no grant, so the registrar removes it.
