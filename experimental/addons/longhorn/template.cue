@@ -141,6 +141,7 @@ _install: {
 				if parameter.imagePullSecret != _|_ {imagePullSecrets: *[parameter.imagePullSecret] | _}
 			}
 		}
+
 		// The pods longhorn-manager starts itself pull through the private registry setting.
 		if _registry != "" || parameter.imagePullSecret != _|_ {
 			privateRegistry: {
@@ -182,6 +183,7 @@ _install: {
 			properties: policies: [_topology, "longhorn-install"]
 		}]
 	}
+
 	// The verify Job then waits for every node to be ready for volumes.
 	ready: after: [for s in _migrate.verifySteps {s}]
 }
@@ -232,18 +234,21 @@ _migrate: {
 	// No earlier version of this addon exists, so no upgrade migrates anything.
 	from: major: 0
 	access: []
-	// existing-install lists DaemonSets in every namespace, for a Longhorn manager under any name; allow-uninstall lists
-	// the volumes when allowUninstall is set; argo-version reads Argo CD's application controller on argo.
+	// existing-install lists DaemonSets in every namespace, for a Longhorn manager under any name; kept-version reads the
+	// version Longhorn's settings record; allow-uninstall lists the volumes when allowUninstall is set; argo-version reads
+	// Argo CD's application controller on argo.
 	guard: {
 		access: [
 			{apiGroups: ["apps"], resources: ["daemonsets"], verbs: ["list"]},
+			{apiGroups: ["longhorn.io"], resources: ["settings"], resourceNames: ["current-longhorn-version"], verbs: ["get"]},
 			if parameter.allowUninstall {apiGroups: ["longhorn.io"], resources: ["volumes"], verbs: ["list"]},
 			if parameter.installWith == "argo" {apiGroups: ["apps"], resources: ["statefulsets"], resourceNames: ["argocd-application-controller"], verbs: ["get"]},
 		]
 		context: {
-			release:        [if parameter.releaseName != _|_ {parameter.releaseName}, "longhorn"][0]
+			release: [if parameter.releaseName != _|_ {parameter.releaseName}, "longhorn"][0]
 			allowUninstall: parameter.allowUninstall
 			argoNamespace:  "argocd"
+			version:        parameter.version
 		}
 	}
 	// node-requirements reads the manager DaemonSet by name, and Longhorn's nodes.

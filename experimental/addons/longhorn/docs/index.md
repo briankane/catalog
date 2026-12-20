@@ -120,6 +120,8 @@ every install, upgrade and parameter change. They read, and never write.
   [Already running longhorn?](#already-running-longhorn).
 - With `allowUninstall=true`, a check refuses while any Longhorn volume exists, naming the first five.
 - With `installWith=argo`, a check refuses Argo CD older than 3.3.
+- A check refuses a version older than the one Longhorn's settings record. They outlive a disable, so after one the
+  addon can only come back at that version or later: longhorn-manager won't start on an older one.
 - After the deploy, the node check above.
 
 A check that refuses keeps retrying, so the addon waits, unhealthy, until what it found is put right.
@@ -257,7 +259,7 @@ who isn't signed in goes.
 ## Upgrading
 
 Longhorn upgrades one minor at a time, and never goes back: the addon refuses a version older than the last, a skipped
-minor and a new major. Its engine image moves with the managers, and each volume's engine is upgraded live by Longhorn,
+minor and a new major, and, after a disable, a version older than Longhorn's kept settings record. Its engine image moves with the managers, and each volume's engine is upgraded live by Longhorn,
 or when it next attaches, as its `Concurrent Automatic Engine Upgrade Per Node Limit` setting says.
 
 ## Disabling

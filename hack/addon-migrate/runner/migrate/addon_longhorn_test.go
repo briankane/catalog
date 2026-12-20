@@ -39,7 +39,7 @@ func runLonghorn(t *testing.T, phase Phase, ctx map[string]interface{}, objs ...
 	cli := fakeClient(append([]client.Object{migrations(OwnName("longhorn"), "longhorn", Format, addonEntries(t, "longhorn"))}, objs...)...)
 	singleton.KubeClient.Set(cli)
 	out := &bytes.Buffer{}
-	c := map[string]interface{}{"namespace": "longhorn-system", "installWith": "flux", "release": "longhorn", "allowUninstall": false, "argoNamespace": "argocd"}
+	c := map[string]interface{}{"namespace": "longhorn-system", "installWith": "flux", "release": "longhorn", "allowUninstall": false, "argoNamespace": "argocd", "version": "1.13.1"}
 	for k, v := range ctx {
 		c[k] = v
 	}
@@ -109,8 +109,9 @@ func TestLonghornExistingInstall(t *testing.T) {
 }
 
 var (
-	longhornVolumeGVK = schema.GroupVersionKind{Group: "longhorn.io", Version: "v1beta2", Kind: "Volume"}
-	longhornNodeGVK   = schema.GroupVersionKind{Group: "longhorn.io", Version: "v1beta2", Kind: "Node"}
+	longhornVolumeGVK  = schema.GroupVersionKind{Group: "longhorn.io", Version: "v1beta2", Kind: "Volume"}
+	longhornNodeGVK    = schema.GroupVersionKind{Group: "longhorn.io", Version: "v1beta2", Kind: "Node"}
+	longhornSettingGVK = schema.GroupVersionKind{Group: "longhorn.io", Version: "v1beta2", Kind: "Setting"}
 )
 
 func longhornObject(gvk schema.GroupVersionKind, namespace, name string) *unstructured.Unstructured {
@@ -238,6 +239,54 @@ func managerStatus(desired, ready int32) *appsv1.DaemonSet {
 	ds := longhornManager("longhorn-system", nil, longhornRelease)
 	ds.Status = appsv1.DaemonSetStatus{DesiredNumberScheduled: desired, NumberReady: ready}
 	return ds
+}
+
+// keptVersion is the Setting an earlier install leaves behind, as its uninstall keeps Longhorn's settings.
+func keptVersion(v string) *unstructured.Unstructured {
+	u := longhornObject(longhornSettingGVK, "longhorn-system", "current-longhorn-version")
+	u.Object["value"] = v
+	return u
+}
+
+// TestLonghornKeptVersion runs the kept-version guard, which reads the version an earlier install left in Longhorn's settings.
+func TestLonghornKeptVersion(t *testing.T) {
+	at := func(v string) map[string]interface{} { return map[string]interface{}{"version": v} }
+
+	t.Run("a first install, with no settings kept, passes", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.12.2"))
+		require.NoError(t, err)
+	})
+
+	t.Run("the kept version again passes", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.13.1"), keptVersion("v1.13.1"))
+		require.NoError(t, err)
+	})
+
+	t.Run("a newer version passes", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.13.1"), keptVersion("v1.12.2"))
+		require.NoError(t, err)
+	})
+
+	t.Run("compares each part as a number", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.13.10"), keptVersion("v1.13.9"))
+		require.NoError(t, err)
+	})
+
+	t.Run("an empty kept value passes", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.12.2"), keptVersion(""))
+		require.NoError(t, err)
+	})
+
+	t.Run("refuses an older version than the settings kept, naming both", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.12.2"), keptVersion("v1.13.1"))
+		require.EqualError(t, err, "kept-version refused: Longhorn's settings in longhorn-system record v1.13.1, kept from an earlier install, "+
+			"and 1.12.2 is older: longhorn-manager refuses to downgrade and would not start. Nothing was changed. Install 1.13.1 or later")
+	})
+
+	t.Run("refuses an older patch", func(t *testing.T) {
+		_, err := runLonghorn(t, PhaseGuard, at("1.13.0"), keptVersion("v1.13.1"))
+		require.ErrorContains(t, err, "record v1.13.1")
+	})
 }
 
 // TestLonghornNodeRequirements runs the node-requirements check, after the deploy.

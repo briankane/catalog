@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses a version older than the one Longhorn's settings record, which outlive an uninstall, since longhorn-manager refuses to downgrade and would not start. It reads the current-longhorn-version Setting, and runs on every install, upgrade and parameter change, ahead of anything else
