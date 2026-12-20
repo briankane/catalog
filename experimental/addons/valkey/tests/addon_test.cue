@@ -89,7 +89,7 @@ _guardObjects: {
 						imagePullSecrets?: _|_
 					}
 					monitoring: enabled: false
-					config?: _|_
+					config: {exporterImage: "ghcr.io/hyperspike/valkey-sidecar:v0.5.4"} @exact()
 				} @exact()
 			}
 		}
@@ -280,11 +280,15 @@ _guardObjects: {
 	expect: error: _
 }
 
+"the sidecar, which runs backups, matches the operator's version, not the chart's stale default": test.#AddonRender & _a & {
+	expect: components: "valkey": properties: values: config: {exporterImage: "ghcr.io/hyperspike/valkey-sidecar:v0.5.4"} @exact()
+}
+
 "imageRegistry prefixes the operator, its metrics sidecar and its default Valkey": test.#AddonRender & _a & {
 	parameter: imageRegistry: "registry.example.com/"
 	expect: components: "valkey": properties: values: {
 		controllerManager: manager: image: {repository: "registry.example.com/hyperspike/valkey-operator"} @exact()
-		config: {exporterImage: "registry.example.com/hyperspike/valkey-sidecar:v0.0.51", valkeyImage: "registry.example.com/hyperspike/valkey:9.2.1"} @exact()
+		config: {exporterImage: "registry.example.com/hyperspike/valkey-sidecar:v0.5.4", valkeyImage: "registry.example.com/hyperspike/valkey:9.2.1"} @exact()
 	}
 }
 

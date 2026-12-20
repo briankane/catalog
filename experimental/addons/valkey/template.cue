@@ -28,8 +28,8 @@ _watched: [for n in parameter.namespaces if n != "*" {n}]
 // The addon makes valkey, the default, itself; every other namespace is the user's.
 _makesValkey: list.Contains(_watched, "valkey")
 
-// The images each chart version's operator config names, which a mirror's registry prefixes.
-_images: "0.5": {sidecar: "hyperspike/valkey-sidecar:v0.0.51", valkey: "hyperspike/valkey:9.2.1"}
+// The default Valkey image each chart version's operator config names, which a mirror's registry prefixes.
+_images: "0.5": valkey: "hyperspike/valkey:9.2.1"
 
 // _mm is the version's major and minor, where it has them.
 _mm: [if parameter.version =~ "^[0-9]+\\.[0-9]+\\." {[for x in strings.Split(parameter.version, ".")[0:2] {strconv.Atoi(x)}]}, [0, 0]][0]
@@ -90,11 +90,11 @@ _install: {
 			if parameter.imagePullSecrets != _|_ {imagePullSecrets: *[for n in parameter.imagePullSecrets {name: n}] | _}
 		}
 		monitoring: enabled: *parameter.monitoring | _
+		// The sidecar runs the backup Jobs too, and only its own release has the backup command: the chart's
+		// values name an older one.
+		config: exporterImage: *"\([if _registry != "" {_registry}, "ghcr.io/"][0])hyperspike/valkey-sidecar:v\(parameter.version)" | _
 		if _registry != "" if _images[_minor] != _|_ {
-			config: {
-				exporterImage: *"\(_registry)\(_images[_minor].sidecar)" | _
-				valkeyImage:   *"\(_registry)\(_images[_minor].valkey)" | _
-			}
+			config: valkeyImage: *"\(_registry)\(_images[_minor].valkey)" | _
 		}
 	}
 	// The chart's Role in valkey needs the namespace first.
