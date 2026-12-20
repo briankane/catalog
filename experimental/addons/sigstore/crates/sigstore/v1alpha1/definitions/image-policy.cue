@@ -22,6 +22,7 @@ import "strings"
 				import "strings"
 
 				$ready: [for c in *context.output.status.conditions | [] if c.type == "Ready" {c}]
+				$st: [for c in $ready {*c.status | "Unknown"}, "Unknown"][0]
 				$v: parameter.verify
 				$globs: strings.Join(parameter.images, ", ")
 				$how: [
@@ -33,8 +34,8 @@ import "strings"
 				][0]
 				$verb: [if (*parameter.mode | "enforce") == "warn" {"Warns on images without"}, "Enforces"][0]
 				message: [
-					if len($ready) == 0 {"Waiting for policy-controller to accept it"},
-					if len($ready) > 0 if $ready[0].status != "True" {"Not accepted: \([if $ready[0].message != _|_ {$ready[0].message}, if $ready[0].reason != _|_ {$ready[0].reason}, "no reason given"][0])"},
+					if $st == "Unknown" {"Waiting for policy-controller to accept it"},
+					if $st == "False" {"Not accepted: \([if $ready[0].message != _|_ {$ready[0].message}, if $ready[0].reason != _|_ {$ready[0].reason}, "no reason given"][0])"},
 					if $v.allow != _|_ {"Admits \($globs) unchecked"},
 					if $v.deny != _|_ {"Refuses \($globs)"},
 					"\($verb) \($how) on \($globs)",

@@ -259,3 +259,9 @@ _pub: "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample\n
 		] @exact()
 	}
 }
+
+"still waiting while the controller's Ready condition is Unknown": test.#ComponentStatus & _p & {
+	parameter: _keyless
+	observed: output: status: conditions: [{type: "Ready", status: "Unknown"}]
+	expect: {healthy: false, message: "Waiting for policy-controller to accept it"}
+}

@@ -104,3 +104,9 @@ _root: "{\"signed\": {\"_type\": \"root\"}}"
 	observed: output: {}
 	expect: {healthy: false, message: "Waiting for policy-controller to load it"}
 }
+
+"still loading while the controller's Ready condition is Unknown": test.#ComponentStatus & _t & {
+	parameter: source: mirror: {url: "https://tuf.internal", root: _root}
+	observed: output: status: conditions: [{type: "KeysInlined", status: "True"}, {type: "Ready", status: "Unknown"}]
+	expect: {healthy: false, message: "Waiting for policy-controller to load it"}
+}

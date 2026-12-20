@@ -23,10 +23,11 @@ import (
 				"""#
 			customStatus: #"""
 				$ready: [for c in *context.output.status.conditions | [] if c.type == "Ready" {c}]
+				$st: [for c in $ready {*c.status | "Unknown"}, "Unknown"][0]
 				$s: parameter.source
 				message: [
-					if len($ready) == 0 {"Waiting for policy-controller to load it"},
-					if len($ready) > 0 if $ready[0].status != "True" {"Not loaded: \([if $ready[0].message != _|_ {$ready[0].message}, if $ready[0].reason != _|_ {$ready[0].reason}, "no reason given"][0])"},
+					if $st == "Unknown" {"Waiting for policy-controller to load it"},
+					if $st == "False" {"Not loaded: \([if $ready[0].message != _|_ {$ready[0].message}, if $ready[0].reason != _|_ {$ready[0].reason}, "no reason given"][0])"},
 					if $s.mirror != _|_ {"Trusts the TUF mirror \($s.mirror.url)"},
 					if $s.repository != _|_ {"Trusts the TUF repository copied in"},
 					"Trusts the keys given",

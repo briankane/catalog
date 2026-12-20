@@ -34,6 +34,10 @@ spec:
 Fetch it once from a machine with access, `curl -fsSL https://tuf-repo-cdn.sigstore.dev/1.root.json`, and check it
 against Sigstore's published root before trusting it.
 
+policy-controller `v0.15.1` can't load Sigstore's public trust root as it stands: the root now lists a log key that
+isn't ECDSA, and the trust root's status says `public key 1 is not ecdsa.PublicKey`. A mirror of the public instance
+waits on a later controller; a mirror of a private Sigstore whose keys are all ECDSA is what it loads.
+
 ## A repository copied in
 
 For a cluster with no route to any mirror, `source.repository` copies the whole TUF repository into the TrustRoot, as
