@@ -290,6 +290,11 @@ The step waits until the backup is stored, then reports the ValkeyBackup's name,
 trait keeps the latest seven as objects in the cluster (`keep`); older ones go from the cluster, while their files stay
 in the bucket for its lifecycle rules to expire.
 
+A backup runs as a Job in the Valkey's namespace, which connects as soon as it starts. Where the network policy
+controller lets a new pod in only some seconds after it starts, as k3s's does, the isolation policy refuses the Job's
+connection and the backup fails with `connection refused`. On such a cluster, a Valkey you back up needs `isolation`
+off until the operator retries the connection.
+
 A new Valkey loads a backup before it starts, through `restore`. It needs as many shards as the backup: one for a
 standalone server.
 
