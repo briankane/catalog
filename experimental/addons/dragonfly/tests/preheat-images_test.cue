@@ -10,7 +10,7 @@ _deployment: workload: {
 	kind:       "Deployment"
 	metadata: name: "api"
 	spec: template: spec: {
-		initContainers: [{name: "migrate", image: "ghcr.io/acme/api:1.4.0"}]
+		initContainers: [{name: "migrate", image: "ghcr.io/acme/migrate:1.4.0"}, {name: "warm", image: "ghcr.io/acme/api:1.4.0"}]
 		containers: [{name: "api", image: "ghcr.io/acme/api:1.4.0"}, {name: "proxy", image: "envoyproxy/envoy:v1.31"}]
 	}
 }
@@ -25,7 +25,7 @@ _n: =~"^api-preheat-[0-9a-f]{10}$"
 			apiVersion: "batch/v1"
 			kind:       "Job"
 			metadata: {
-				name: "api-preheat-84091cb7cf"
+				name: _n
 				labels: "dragonfly.oam.dev/preheat": "true"
 				finalizers: ["foregroundDeletion"]
 			}
@@ -44,7 +44,7 @@ _n: =~"^api-preheat-[0-9a-f]{10}$"
 							command: ["sh", "-c", =~"/oapi/v1/jobs"]
 							env: [
 								{name: "MANAGER", value: "http://dragonfly-manager.dragonfly-system.svc:8080"},
-								{name: "BODIES", value: "{\"type\":\"preheat\",\"args\":{\"type\":\"image\",\"url\":\"https://ghcr.io/v2/acme/api/manifests/1.4.0\",\"scope\":\"all_seed_peers\"}}\n{\"type\":\"preheat\",\"args\":{\"type\":\"image\",\"url\":\"https://registry-1.docker.io/v2/envoyproxy/envoy/manifests/v1.31\",\"scope\":\"all_seed_peers\"}}"},
+								{name: "BODIES", value: "{\"type\":\"preheat\",\"args\":{\"type\":\"image\",\"url\":\"https://ghcr.io/v2/acme/migrate/manifests/1.4.0\",\"scope\":\"all_seed_peers\"}}\n{\"type\":\"preheat\",\"args\":{\"type\":\"image\",\"url\":\"https://ghcr.io/v2/acme/api/manifests/1.4.0\",\"scope\":\"all_seed_peers\"}}\n{\"type\":\"preheat\",\"args\":{\"type\":\"image\",\"url\":\"https://registry-1.docker.io/v2/envoyproxy/envoy/manifests/v1.31\",\"scope\":\"all_seed_peers\"}}"},
 								{name: "TIMEOUT", value: "1800"},
 								{name: "AUTH", valueFrom: secretKeyRef: {name: "dragonfly-preheat", key: "authorization"}},
 							] @exact()
@@ -65,7 +65,7 @@ _n: =~"^api-preheat-[0-9a-f]{10}$"
 "every node, a platform and a timeout": test.#TraitRender & _t & _deployment & {
 	parameter: {scope: "all-peers", platform: "linux/arm64", timeout: "10m"}
 	expect: outputs: preheat: {
-		metadata: name: _n & !="api-preheat-84091cb7cf"
+		metadata: name: _n & !="api-preheat-86d6a2c088"
 		spec: {
 			activeDeadlineSeconds: 660
 			template: spec: containers: [{env: [{}, {value: =~"\"scope\":\"all_peers\",\"platform\":\"linux/arm64\""}, {value: "600"}, {}]}]
@@ -75,7 +75,7 @@ _n: =~"^api-preheat-[0-9a-f]{10}$"
 
 "another image is another Job": test.#TraitRender & _t & {
 	workload: {apiVersion: "apps/v1", kind: "Deployment", metadata: name: "api", spec: template: spec: containers: [{name: "api", image: "ghcr.io/acme/api:1.5.0"}]}
-	expect: outputs: preheat: metadata: name: _n & !="api-preheat-84091cb7cf"
+	expect: outputs: preheat: metadata: name: _n & !="api-preheat-86d6a2c088"
 }
 
 "refuses a scope it doesn't know": test.#TraitRender & _t & _deployment & {
@@ -84,14 +84,14 @@ _n: =~"^api-preheat-[0-9a-f]{10}$"
 }
 
 _status: test.#TraitStatus & _t & _deployment & {parameter: scope: "all-seed-peers"}
-_obj: {metadata: {name: "api-preheat-84091cb7cf", namespace: "shop"}}
+_obj: {metadata: {name: "api-preheat-86d6a2c088", namespace: "shop"}}
 
 "healthy once the Job has succeeded": _status & {
 	observed: outputs: preheat: _obj & {status: succeeded: 1}
 	expect: {
 		healthy: true
 		message: "Images preheated to all-seed-peers"
-		details: {job: "api-preheat-84091cb7cf", scope: "all-seed-peers"}
+		details: {job: "api-preheat-86d6a2c088", scope: "all-seed-peers"}
 	}
 }
 
@@ -104,7 +104,7 @@ _obj: {metadata: {name: "api-preheat-84091cb7cf", namespace: "shop"}}
 	observed: outputs: preheat: _obj & {status: conditions: [{type: "Failed", status: "True", reason: "DeadlineExceeded"}]}
 	expect: {
 		healthy: false
-		message: "Preheating failed (DeadlineExceeded): kubectl -n shop logs job/api-preheat-84091cb7cf. A Job that never starts lacks the Secret dragonfly-preheat in shop"
+		message: "Preheating failed (DeadlineExceeded): kubectl -n shop logs job/api-preheat-86d6a2c088. A Job that never starts lacks the Secret dragonfly-preheat in shop"
 	}
 }
 

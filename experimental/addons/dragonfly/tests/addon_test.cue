@@ -675,3 +675,13 @@ _preheatLine: {
 "a first install in p2p is no change of mode": test.#AddonRender & _p2p & {
 	expect: components: dragonfly: properties: values: manager: enable: false
 }
+
+// The trait's Job must run, and succeed, before KubeVela applies the component.
+"the preheat-images trait runs before the component": test.#AddonRender & _a & {
+	expect: components: "crate-dragonfly": properties: objects: [{
+		spec: components: [{properties: objects: [{
+			metadata: name: "dragonfly-v1alpha1-preheat-images"
+			spec: stage: "PreDispatch"
+		}, {}]}]
+	}]
+}
