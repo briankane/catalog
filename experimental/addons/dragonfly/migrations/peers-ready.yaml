@@ -1,0 +1,3 @@
+kind: guard
+phase: verify
+description: Waits until the scheduler and the seed peers are ready, the client is ready on every node its DaemonSet schedules on, and in managed mode the manager, then names what isn't, with the node and the command to read why. It runs after every install, upgrade and parameter change

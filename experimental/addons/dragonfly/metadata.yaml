@@ -1,0 +1,13 @@
+name: dragonfly
+version: 1.0.0
+description: Installs CNCF Dragonfly, which spreads container images and files across a cluster's nodes peer to peer, so each layer leaves its registry once per cluster, with a console and a preheat step and trait that fetch images and files onto the seed peers before a rollout needs them.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/dragonfly/icon/color/dragonfly-icon-color.svg
+url: https://d7y.io/
+
+tags:
+  - Graduated
+  - Container Registry
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
