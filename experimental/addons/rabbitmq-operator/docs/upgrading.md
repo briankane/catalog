@@ -30,6 +30,8 @@ namespace stays, in case a broker runs there.
 
 `migration.pause-legacy=false` and `migration.legacy-images=false` turn those steps off, for clusters you've moved
 already. `clusters` keeps its 1.x meaning, so `clusters='{local,spoke-1}'` keeps the operator where 1.x had it.
+An upgrade keeps the parameters an earlier try set, so after a try with one of them off, turn it back on by name:
+`vela addon upgrade rabbitmq-operator migration.enabled=true migration.pause-legacy=true`.
 
 ## Moving a paused cluster to RabbitMQ 4.4
 
@@ -67,12 +69,13 @@ instead, beside it: RabbitMQ's own blue/green path.
    Or declare them as `vhost`, `queue`, `exchange` and `user` components on the new cluster.
 
 3. Make a Secret holding both brokers' AMQP URIs, `srcUri` for the old and `destUri` for the new, by hand so neither
-   password passes through an Application:
+   password passes through an Application, and label it for the topology operator, which refuses any other:
 
    ```shell
    kubectl create secret generic move-events-uris -n rabbitmq \
      --from-literal=srcUri="amqp://$OLD_USER:$OLD_PASSWORD@events.rabbitmq.svc" \
      --from-literal=destUri="amqp://$NEW_USER:$NEW_PASSWORD@events-44.rabbitmq.svc"
+   kubectl label secret move-events-uris -n rabbitmq rabbitmq.com/topology-operator=true
    ```
 
 4. Point the publishers at the new cluster, then shovel what's left in each old queue across:

@@ -200,7 +200,8 @@ its `deletionPolicy` is `delete`.
 
 The topology operator generates `orders-api`'s password and writes the username and password to the Secret
 `orders-api-user-credentials`, which the service reads by name; nothing in the Application carries it. To set a
-password yourself, make a Secret with `username` and `password` keys and name it in `password.secret`. A user gets
+password yourself, make a Secret with `username` and `password` keys, label it `rabbitmq.com/topology-operator=true`
+(the topology operator refuses any other), and name it in `password.secret`. A user gets
 the `administrator` tag only with `allowAdmin`.
 
 ## Deletion protection

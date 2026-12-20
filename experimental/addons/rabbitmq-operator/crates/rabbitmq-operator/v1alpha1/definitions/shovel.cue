@@ -84,7 +84,7 @@ template: {
 		// +usage=The shovel's name on the broker. Default: the component's
 		// +ui:label=Shovel Name
 		name?: string & !=""
-		// +usage=Name of a Secret in the Application's namespace holding srcUri and destUri, each one or more AMQP URIs such as amqp://user:password@old-broker.rabbitmq.svc, separated by commas
+		// +usage=Name of a Secret in the Application's namespace holding srcUri and destUri, each one or more AMQP URIs such as amqp://user:password@old-broker.rabbitmq.svc, separated by commas, labelled rabbitmq.com/topology-operator=true
 		// +ui:label=URI Secret
 		// +ui:type=SecretSelect
 		uriSecret: string & !=""

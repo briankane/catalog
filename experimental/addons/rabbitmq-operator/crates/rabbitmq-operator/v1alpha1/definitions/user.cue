@@ -100,7 +100,7 @@ template: {
 		// +usage=Takes the username and password from a Secret you made. Left out, the topology operator generates a password, with the component's name as the username
 		// +ui:label=Password
 		password?: {
-			// +usage=Name of a Secret in the Application's namespace holding the keys username and password
+			// +usage=Name of a Secret in the Application's namespace holding the keys username and password, labelled rabbitmq.com/topology-operator=true
 			// +ui:label=Secret
 			// +ui:type=SecretSelect
 			secret: string & !=""
