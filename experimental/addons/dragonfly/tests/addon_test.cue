@@ -663,3 +663,15 @@ _preheatLine: {
 		limits: {memory: "16Gi"} @exact()
 	} @exact()
 }
+
+// KubeVela records only the parameters typed, so a managed install left at the default records no mode.
+"refuses p2p after a managed install that took the default": test.#AddonRender & _a & {
+	previousVersion: "1.0.0"
+	previousParameters: containerdConfig: _k3s
+	parameter: mode: "p2p"
+	expect: error: =~"mode can't change from managed to p2p"
+}
+
+"a first install in p2p is no change of mode": test.#AddonRender & _p2p & {
+	expect: components: dragonfly: properties: values: manager: enable: false
+}

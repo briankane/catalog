@@ -105,8 +105,11 @@ _valueProblems: [
 
 // Addon templates take no errs, so a refusal is a conflict whose path is the message.
 let Previous = [if context.addon.previousParameters != _|_ {context.addon.previousParameters}, {}][0]
+// KubeVela records only the parameters typed, so an install with no mode recorded took the default, managed.
+let Installed = context.addon.previousParameters != _|_ || context.addon.previousVersion != _|_
+let PreviousMode = [if Previous.mode != _|_ {Previous.mode}, if Installed {"managed"}, ""][0]
 _problems: [
-	if Previous.mode != _|_ if Previous.mode == "managed" if parameter.mode == "p2p" {
+	if PreviousMode == "managed" if parameter.mode == "p2p" {
 		"mode can't change from managed to p2p on a running install: the manager's database, its console users, tokens and preheat history would go with it. Disable the addon and enable it again with mode p2p"
 	},
 	if parameter.runtime == "none" if parameter.restartRuntime {
