@@ -244,7 +244,7 @@ _pub: "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample\n
 // policy-controller matches globs against the reference as it normalises it, so Docker Hub is index.docker.io.
 "Docker Hub globs are written as policy-controller matches them": test.#ComponentRender & _p & {
 	parameter: {
-		images: ["docker.io/oamdev/vela-core**", "oamdev/vela-cli**", "nginx*", "index.docker.io/library/redis*", "ghcr.io/acme/**", "localhost:5000/app*", "registry.internal/team/**"]
+		images: ["docker.io/oamdev/vela-core**", "oamdev/vela-cli**", "nginx*", "index.docker.io/library/redis*", "ghcr.io/acme/**", "localhost:5000/app*", "localhost/tools/**", "registry.internal/team/**"]
 		verify: allow: {}
 	}
 	expect: output: spec: {
@@ -255,6 +255,7 @@ _pub: "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample\n
 			{glob: "index.docker.io/library/redis*"},
 			{glob: "ghcr.io/acme/**"},
 			{glob: "localhost:5000/app*"},
+			{glob: "localhost/tools/**"},
 			{glob: "registry.internal/team/**"},
 		] @exact()
 	}
