@@ -58,3 +58,11 @@ _o: {
 	parameter: rules: [{name: "west-mirror", clusters: ["eu-west"], image: registry: "m"}, {name: "canary", clusters: ["m2"], replicas: 1}]
 	expect: message: "Overridden on 2 rules: west-mirror, canary"
 }
+
+"overrides a workload its component renders unnamed, by the component's name": test.#TraitRender & {
+	definition: "karmada/v1alpha1/override"
+	context: {name: "web", namespace: "team-a", appName: "shop", appNamespace: "team-a"}
+	workload: {apiVersion: "apps/v1", kind: "Deployment"}
+	parameter: rules: [{name: "r", clusters: ["m1"], replicas: 1}]
+	expect: outputs: "karmada-override": spec: resourceSelectors: [{apiVersion: "apps/v1", kind: "Deployment", name: "web"}] @exact()
+}

@@ -101,7 +101,13 @@ template: {
 	]
 
 	// The component's own objects, the workload first, and the objects the traits before this one rendered.
-	let Selected = [context.output, for _, o in *context.outputs | {} if o.apiVersion !~ "^policy\\.karmada\\.io/" {o}]
+	// KubeVela names the workload after the component when the definition leaves it unnamed, as webservice does.
+	let Workload = {
+		apiVersion: context.output.apiVersion
+		kind:       context.output.kind
+		metadata: name: [if context.output.metadata.name != _|_ {context.output.metadata.name}, context.name][0]
+	}
+	let Selected = [Workload, for _, o in *context.outputs | {} if o.apiVersion !~ "^policy\\.karmada\\.io/" {o}]
 	outputs: "karmada-propagation": {
 		apiVersion: "policy.karmada.io/v1alpha1"
 		kind:       "PropagationPolicy"

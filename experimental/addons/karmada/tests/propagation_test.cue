@@ -115,3 +115,11 @@ _p: {
 	parameter: {clusters: ["m1", "m2"], replicas: mode: "divided"}
 	expect: message: "Placed through Karmada onto m1, m2, divided"
 }
+
+// webservice leaves its Deployment's name for KubeVela to set, as the component's.
+"places a workload its component renders unnamed, by the component's name": test.#TraitRender & _p & {
+	_workload: {apiVersion: "apps/v1", kind: "Deployment", spec: replicas: 1}
+	parameter: clusters: ["m1"]
+	expect: outputs: "karmada-propagation": spec: resourceSelectors: [{apiVersion: "apps/v1", kind: "Deployment", name: "web"}] @exact()
+}
+

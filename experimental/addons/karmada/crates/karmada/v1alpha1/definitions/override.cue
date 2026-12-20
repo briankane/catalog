@@ -65,7 +65,7 @@ template: {
 		kind:       "OverridePolicy"
 		metadata: name: context.name
 		spec: {
-			resourceSelectors: [{apiVersion: context.output.apiVersion, kind: context.output.kind, name: context.output.metadata.name}]
+			resourceSelectors: [{apiVersion: context.output.apiVersion, kind: context.output.kind, name: [if context.output.metadata.name != _|_ {context.output.metadata.name}, context.name][0]}]
 			overrideRules: [for r in parameter.rules {
 				targetCluster: clusterNames: r.clusters
 				overriders: {
