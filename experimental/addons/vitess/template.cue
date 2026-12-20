@@ -77,7 +77,9 @@ _deployment: {
 			spec: {
 				for k, v in S if k != "containers" && k != "priorityClassName" {(k): v}
 				priorityClassName: [if parameter.priorityClassName != _|_ {parameter.priorityClassName}, S.priorityClassName][0]
-				securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: type: "RuntimeDefault"}
+				// vitess's group (999): the backup subcontroller, forked from this pod, reads a backup volume's files,
+				// which Vitess writes readable by that group only.
+				securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, supplementalGroups: [999], seccompProfile: type: "RuntimeDefault"}
 				if parameter.nodeSelector != _|_ {nodeSelector: parameter.nodeSelector}
 				if parameter.tolerations != _|_ {tolerations: parameter.tolerations}
 				if parameter.affinity != _|_ {affinity: parameter.affinity}

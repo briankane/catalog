@@ -111,7 +111,8 @@ _watching: {
 				template: spec: {
 					serviceAccountName: "vitess-operator"
 					priorityClassName:  "vitess-operator-control-plane"
-					securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: type: "RuntimeDefault"} @exact()
+					// vitess's group, for the backup subcontroller forked from this pod to read a backup volume's files.
+					securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, supplementalGroups: [999] @exact(), seccompProfile: type: "RuntimeDefault"} @exact()
 					volumes: [{name: "tmp", emptyDir: {}}] @exact()
 					containers: [{
 						image: "planetscale/vitess-operator:v2.17.2"

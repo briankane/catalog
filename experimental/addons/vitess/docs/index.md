@@ -239,8 +239,15 @@ latest backup, so a cluster that scales or replaces a tablet needs one.
               schedule: "0 2 * * *"
 ```
 
-The `vitess/v1alpha1/backup` step takes one now. The backups stay when the cluster goes: they're in the bucket, not
-in Kubernetes. Schedules need Vitess 24 and operator 2.17.
+The `vitess/v1alpha1/backup` step takes one now. The operator lists each backup in the location as a VitessBackup
+in the cluster's namespace:
+
+```shell
+kubectl get vitessbackups -n vitess
+```
+
+The backups stay when the cluster goes: they're in the bucket or the volume, not in Kubernetes, and a cluster made
+again with the same name and location restores from the latest. Schedules need Vitess 24 and operator 2.17.
 
 ### An external lockserver
 
