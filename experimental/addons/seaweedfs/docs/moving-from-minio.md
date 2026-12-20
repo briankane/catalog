@@ -73,7 +73,8 @@ The step waits for the copy, then checks it: every object on the Tenant must be 
 size and checksum. Its message says what it carried, such as `1 buckets, 1000 objects (52428800 bytes): 1000 copied,
 verified, no differences`, and any difference fails the step, naming the first. A large bucket can take a while: the
 Job runs for six hours by default, and `timeout` gives it longer. A run that stops part way can be run again (restart
-the workflow), and copies only what isn't there yet.
+the workflow), and copies only what isn't there yet. Any change to the Application restarts its workflow too, so
+every mirror step in it runs again each time, copying only what changed.
 
 To move every bucket to a store that makes them by name, leave `buckets` out (it means every bucket the key can
 list) and name a store in `destination.s3`.

@@ -14,7 +14,8 @@ records. The Job has no service account token, as it never talks to the Kubernet
 
 `copy`, the default, adds and updates objects and deletes nothing, so it's safe to run while the source is still in
 use. `sync` also deletes anything at the destination that the source doesn't have: use it for the last pass of a
-move, once nothing else writes there. A step that runs again (a workflow restart) copies only what changed since.
+move, once nothing else writes there. Any change to the Application restarts its workflow, so every mirror step in
+it runs again, copying only what changed since.
 
 ## Examples
 
@@ -83,8 +84,8 @@ spec:
               bucket: photos
 ```
 
-For the final pass, change `copy` to `sync` (and the step's name, so it runs again) once the clients write to the
-new store.
+For the final pass, change `copy` to `sync` once the clients write to the new store. The change restarts the
+workflow, so the step runs again.
 
 ## Reading the result
 
