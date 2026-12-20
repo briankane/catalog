@@ -50,23 +50,8 @@ _namedClusters: """
 _granted: "(has(params.data) && has(params.data.clusters) && params.data.clusters != '' ? params.data.clusters.split(',') : [])"
 
 _policies: [
-	// Members join by pulling, with nothing of theirs on the hub: a Cluster in push mode, or naming a Secret of the
-	// member's, is refused, and an agent writes only its own Cluster.
-	#VAP & {
-		name: "karmada-pull-only"
-		rules: [{apiGroups: ["cluster.karmada.io"], apiVersions: ["*"], resources: ["clusters"], operations: _writes}]
-		validations: [{
-			expression:        "object.spec.syncMode == 'Pull'"
-			messageExpression: "'Cluster ' + object.metadata.name + ' is in ' + object.spec.syncMode + ' mode: this control plane takes members in Pull mode only, joined by the karmada addon\\'s member component, so the hub holds no credential of theirs'"
-		}, {
-			expression:        "!has(object.spec.secretRef) && !has(object.spec.impersonatorSecretRef)"
-			messageExpression: "'Cluster ' + object.metadata.name + ' names a Secret of the member\\'s: this control plane keeps no member credential'"
-		}, {
-			expression:        "!request.userInfo.username.startsWith('system:karmada:agent:') || request.userInfo.username == 'system:karmada:agent:' + object.metadata.name"
-			messageExpression: "request.userInfo.username + ' may write only its own Cluster, not ' + object.metadata.name"
-		}]
-	},
-	// A member's credentials would be kept here, in push mode or by an agent reporting them.
+	// A member's credentials would be kept here, in push mode or by an agent reporting them. Clusters themselves are
+	// served by Karmada's aggregated API server, which runs no admission: the registrar removes any in push mode.
 	#VAP & {
 		name: "karmada-no-member-secrets"
 		rules: [{apiGroups: [""], apiVersions: ["v1"], resources: ["secrets"], operations: _writes}]

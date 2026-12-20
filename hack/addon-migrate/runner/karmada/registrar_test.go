@@ -26,6 +26,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"math/big"
 	"strings"
 	"testing"
@@ -466,4 +467,35 @@ func TestRegistrarAppliesTheGuardrailsFirst(t *testing.T) {
 		require.Empty(t, w.joinTokens())
 		require.Contains(t, w.hubConfigMap("karmada-registrar").Data["message"], "no kind the registrar applies")
 	})
+}
+
+// The control plane's Clusters are served by Karmada's aggregated API server, which runs no admission, so the
+// registrar holds them to the rules instead.
+func TestRegistrarRemovesClustersPushedIn(t *testing.T) {
+	w := newWorld(t, grant("m1", nil, "team-a"), joinSecret("m1"), grant("m2", nil), joinSecret("m2"))
+	ctx := context.Background()
+	cluster := func(name, mode string, spec map[string]interface{}) {
+		s := map[string]interface{}{"syncMode": mode}
+		for k, v := range spec {
+			s[k] = v
+		}
+		_, err := w.dyn.Resource(clustersGVR).Create(ctx, &unstructured.Unstructured{Object: map[string]interface{}{
+			"apiVersion": "cluster.karmada.io/v1alpha1", "kind": "Cluster", "metadata": map[string]interface{}{"name": name}, "spec": s,
+		}}, metav1.CreateOptions{})
+		require.NoError(t, err)
+	}
+	cluster("m1", "Pull", nil)
+	cluster("m2", "Push", map[string]interface{}{"apiEndpoint": "https://m2:6443"})
+	cluster("pushed", "Push", map[string]interface{}{"secretRef": map[string]interface{}{"namespace": "karmada-cluster", "name": "pushed"}})
+	cluster("ungranted", "Pull", nil)
+	w.sync()
+
+	_, err := w.dyn.Resource(clustersGVR).Get(ctx, "m1", metav1.GetOptions{})
+	require.NoError(t, err, "a granted member in Pull mode stays")
+	for _, gone := range []string{"m2", "pushed", "ungranted"} {
+		_, err := w.dyn.Resource(clustersGVR).Get(ctx, gone, metav1.GetOptions{})
+		require.True(t, apierrors.IsNotFound(err), "Cluster %s should be gone", gone)
+	}
+	require.Contains(t, w.out.String(), "removed Cluster m2: it is in Push mode")
+	require.Contains(t, w.out.String(), "removed Cluster ungranted: no member-grant names it")
 }

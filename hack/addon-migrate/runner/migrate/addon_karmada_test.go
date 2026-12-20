@@ -156,26 +156,6 @@ func placement(clusters string) map[string]interface{} {
 	return map[string]interface{}{"metadata": map[string]interface{}{"name": "karmada-placement"}, "data": map[string]interface{}{"clusters": clusters}}
 }
 
-func TestKarmadaGuardrailsPullOnly(t *testing.T) {
-	p := karmadaPolicy(t, "karmada-pull-only")
-	require.ElementsMatch(t, []string{"CREATE", "UPDATE"}, p.ops)
-	require.Equal(t, []string{"clusters"}, p.resources)
-	cluster := func(name, mode string, extra map[string]interface{}) map[string]interface{} {
-		spec := map[string]interface{}{"syncMode": mode}
-		for k, v := range extra {
-			spec[k] = v
-		}
-		return map[string]interface{}{"metadata": map[string]interface{}{"name": name}, "spec": spec}
-	}
-
-	require.Empty(t, p.admit(t, "system:karmada:agent:m1", cluster("m1", "Pull", nil), nil), "an agent registering itself")
-	require.Empty(t, p.admit(t, "system:admin", cluster("m1", "Pull", nil), nil), "the registrar setting labels")
-	require.Contains(t, p.admit(t, "system:admin", cluster("m1", "Push", nil), nil), "Cluster m1 is in Push mode: this control plane takes members in Pull mode only")
-	require.Contains(t, p.admit(t, "system:admin", cluster("m1", "Pull", map[string]interface{}{"secretRef": map[string]interface{}{"name": "m1"}}), nil), "names a Secret of the member's")
-	require.Contains(t, p.admit(t, "system:admin", cluster("m1", "Pull", map[string]interface{}{"impersonatorSecretRef": map[string]interface{}{"name": "m1"}}), nil), "names a Secret of the member's")
-	require.Equal(t, "system:karmada:agent:m1 may write only its own Cluster, not m2", p.admit(t, "system:karmada:agent:m1", cluster("m2", "Pull", nil), nil))
-}
-
 func TestKarmadaGuardrailsNoMemberSecrets(t *testing.T) {
 	p := karmadaPolicy(t, "karmada-no-member-secrets")
 	require.ElementsMatch(t, []string{"CREATE", "UPDATE"}, p.ops)

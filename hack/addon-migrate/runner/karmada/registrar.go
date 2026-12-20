@@ -681,22 +681,42 @@ func (r *Registrar) placement(ctx context.Context, k *Karmada, grants []Grant) e
 
 // forget removes what the registrar made for members no grant names any more: their Clusters, which takes Karmada's
 // Works for them, their RBAC and their join tokens.
+// clusterRefused says why a Cluster has no place in the control plane: a member no grant names, one in push mode,
+// or one naming a Secret of the member's. "" when it may stay.
+func clusterRefused(c map[string]interface{}, granted map[string]bool) string {
+	name, _, _ := unstructured.NestedString(c, "metadata", "name")
+	mode, _, _ := unstructured.NestedString(c, "spec", "syncMode")
+	_, secret, _ := unstructured.NestedMap(c, "spec", "secretRef")
+	_, impersonator, _ := unstructured.NestedMap(c, "spec", "impersonatorSecretRef")
+	switch {
+	case !granted[name]:
+		return "no member-grant names it"
+	case mode != "Pull":
+		return fmt.Sprintf("it is in %s mode, and this control plane takes members in Pull mode only", mode)
+	case secret || impersonator:
+		return "it names a Secret of the member's, and this control plane keeps no member credential"
+	}
+	return ""
+}
+
 func (r *Registrar) forget(ctx context.Context, k *Karmada, granted map[string]bool) error {
 	sel := metav1.ListOptions{LabelSelector: ManagedLabel + "=" + managedBy}
 	gone := func(labels map[string]string) bool {
 		m, ok := labels[MemberLabel]
 		return ok && !granted[m]
 	}
-	clusters, err := k.Dynamic.Resource(clustersGVR).List(ctx, sel)
+	// Karmada's aggregated API server serves Clusters with no admission, so no policy can refuse one: every Cluster
+	// is held to the rules here, whoever made it.
+	clusters, err := k.Dynamic.Resource(clustersGVR).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return fmt.Errorf("can't list the Clusters: %w", err)
 	}
 	for _, c := range clusters.Items {
-		if !granted[c.GetName()] {
+		if why := clusterRefused(c.Object, granted); why != "" {
 			if err := k.Dynamic.Resource(clustersGVR).Delete(ctx, c.GetName(), metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 				return err
 			}
-			r.logf("removed member %s: no member-grant names it", c.GetName())
+			r.logf("removed Cluster %s: %s", c.GetName(), why)
 		}
 	}
 	crbs, err := k.Kube.RbacV1().ClusterRoleBindings().List(ctx, sel)

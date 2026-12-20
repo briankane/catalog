@@ -9,14 +9,16 @@ refusals name the rule.
 ## Members join in pull mode only
 
 In push mode the control plane holds a kubeconfig for each member and writes to it directly, so whoever controls the
-control plane controls every member. The addon refuses a Cluster in push mode, and refuses a Cluster that names a
-Secret of the member's (`secretRef` or `impersonatorSecretRef`). In pull mode, the agent on the member pulls its own
-work, with the member's own credentials, and the hub holds nothing of the member's.
+control plane controls every member. Here the agent on each member pulls its own work, with the member's own
+credentials, and the hub holds nothing of the member's.
 
-The agent runs with `--report-secrets=None`, so it reports no credentials back either, and Secrets in
-`karmada-cluster`, where push mode keeps member credentials, are refused outright.
+Push mode needs the member's credentials in a Secret in `karmada-cluster`, and the control plane refuses every Secret
+there. The agent runs with `--report-secrets=None`, so it reports none either. Karmada serves Clusters from its own
+API server, which runs no admission policies, so the registrar removes any Cluster that is in push mode, names a
+Secret, or isn't granted, within its next pass, every 15 seconds or so, and logs why.
 
-An agent may write only its own Cluster: `system:karmada:agent:eu-west` can't change `us-east`.
+An agent's RBAC lets it change and delete only its own Cluster: `system:karmada:agent:eu-west` can't touch `us-east`.
+A Cluster it makes under another name has no grant, so the registrar removes it.
 
 ## Joining
 
