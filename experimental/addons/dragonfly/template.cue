@@ -554,6 +554,13 @@ output: {
 				name: "dragonfly-install"
 				properties: selector: [for c in _own {c.name}, for c in _install.components {c.name}]
 			},
+			// A plain helm install --create-namespace leaves the namespace owned by no Application; the guard has
+			// already refused any other installer's.
+			if parameter.chartInstall {
+				type: "take-over"
+				name: "dragonfly-namespace-take-over"
+				properties: rules: [{selector: {componentNames: [_base.name], resourceTypes: ["Namespace"]}}]
+			},
 			if parameter.chartInstall && _managed {
 				// Deleting a Job orphans its pods unless told otherwise. By type: the Job being replaced is an
 				// earlier version's.

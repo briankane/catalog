@@ -685,3 +685,16 @@ _preheatLine: {
 		}, {}]}]
 	}]
 }
+
+// A plain helm install --create-namespace leaves dragonfly-system owned by no Application.
+"takes over the dragonfly-system Namespace a plain Helm install made": test.#AddonRender & _a & {
+	expect: application: spec: policies: [{
+		type: "take-over"
+		properties: rules: [{selector: {componentNames: ["dragonfly-namespace"], resourceTypes: ["Namespace"]} @exact()}] @exact()
+	}] @contains()
+}
+
+"takes over no Namespace without the chart install": test.#AddonRender & _a & {
+	parameter: chartInstall: false
+	expect: application: spec: policies: [{properties: rules: [{selector: componentNames: ["dragonfly-namespace"]}]}] @contains() @not()
+}
