@@ -20,6 +20,10 @@ KubeVela's records: treat it as known, and change it at the end of the move.
 
 ## Before you start
 
+- The RedisFailover is already running. The addon's operator, Spotahome's v1.1.0, can't create a RedisFailover on
+  Kubernetes 1.25 or later, where the PodDisruptionBudget API it writes is gone, so a new one never starts and an
+  old one is no longer reconciled. Its Redis pods still serve, which is all the move needs.
+
 - The `valkey` addon is enabled, and works in the namespace the new Valkey will run in.
 - The RedisFailover runs Redis 7.2 or earlier. A Redis 7.4 or later writes an RDB that Valkey may not load: move
   through an export instead.
@@ -77,10 +81,12 @@ kubectl -n redis exec deploy/rfs-cache -- redis-cli -p 26379 sentinel get-master
 ```
 
 Then make the Valkey a replica of it. The operator gives each Valkey pod its password as `REDISCLI_AUTH`, so
-`valkey-cli` there signs in by itself, and the Valkey authenticates to the master with its own password, which is the
-master's too:
+`valkey-cli` there signs in by itself. A Valkey signs in to its master as the operator's `_replication` user, which
+the old Redis doesn't have, so clear `masteruser` and have it sign in with its own password, which is the master's
+too:
 
 ```shell
+kubectl -n valkey exec cache-0 -- valkey-cli config set masteruser ""
 kubectl -n valkey exec cache-0 -- sh -c 'valkey-cli config set masterauth "$VALKEY_PASSWORD"'
 kubectl -n valkey exec cache-0 -- valkey-cli replicaof <master IP> 6379
 ```
@@ -116,7 +122,9 @@ writers for the moment it takes, or switch the readers first. Then promote the V
 kubectl -n valkey exec cache-0 -- valkey-cli replicaof no one
 ```
 
-From here the Valkey takes the writes and the RedisFailover is a copy that no longer changes. Clients still pointed
+From here the Valkey takes the writes and the RedisFailover is a copy that no longer changes. The `masteruser` and
+`masterauth` set in step 2 last until the pod restarts, when the operator's own come back; a standalone server never
+uses them. Clients still pointed
 at the RedisFailover's Sentinels get the old master: switch them before the promotion, or they write where nobody
 reads.
 
