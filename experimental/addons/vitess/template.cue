@@ -59,6 +59,10 @@ _crdJob: #CRDJob & {
 
 _rbac: "rbac.authorization.k8s.io"
 
+// Empty watches every namespace. A list names the operator's own too: its backup storage controller reads its own Pod
+// there, through its cache, to start a subcontroller in each cluster's namespace.
+_watchNamespace: [if _everywhere {""}, strings.Join([_namespace, for n in _watched {n}], ",")][0]
+
 // The operator's Deployment as upstream ships it, with our image, namespaces, placement and hardening.
 _deployment: {
 	let D = _release.deployment
@@ -84,9 +88,7 @@ _deployment: {
 					image: "\(_registry)planetscale/vitess-operator:v\(parameter.version)"
 					env: [for e in c.env {
 						if e.name != "WATCH_NAMESPACE" {e}
-
-						// Empty watches every namespace.
-						if e.name == "WATCH_NAMESPACE" {name: e.name, value: strings.Join(_watched, ",")}
+						if e.name == "WATCH_NAMESPACE" {name: e.name, value: _watchNamespace}
 					}]
 					resources: [if parameter.resources != _|_ {parameter.resources}, c.resources][0]
 					ports: [{name: "metrics", containerPort: 8383}]

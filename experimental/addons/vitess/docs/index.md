@@ -56,7 +56,10 @@ An image pull that fails on an arm64 node reports `no match for platform in mani
 
 The operator runs clusters only in the namespaces `namespaces` lists, `vitess` by default, through a RoleBinding of
 its ClusterRole in each: it never holds cluster-wide rights over Secrets, Pods and volume claims. The addon makes
-`vitess`; any other namespace is yours to make first, and the addon refuses one that doesn't exist.
+`vitess`; any other namespace is yours to make first, and the addon refuses one that doesn't exist. The operator
+watches its own namespace, `vitess-system`, as well: its backup controller finds its own Pod there to start the
+subcontroller that lists each cluster's backups as VitessBackup objects. Clusters don't run there, and the addon
+refuses `vitess-system` in `namespaces`.
 
 ```shell
 vela addon enable vitess namespaces='{payments,orders}'

@@ -95,7 +95,7 @@ _watching: {
 	}] @contains()
 }
 
-"runs the operator hardened, watching the vitess namespace alone, bound there and in its own namespace": test.#AddonRender & _a & {
+"runs the operator hardened, watching its own namespace and vitess, bound in both": test.#AddonRender & _a & {
 	expect: components: "vitess-operator": properties: objects: [
 		{kind: "ServiceAccount", metadata: {name: "vitess-operator", namespace: "vitess-system"}},
 		{kind: "ClusterRole", metadata: name: "vitess-operator"},
@@ -115,7 +115,8 @@ _watching: {
 					volumes: [{name: "tmp", emptyDir: {}}] @exact()
 					containers: [{
 						image: "planetscale/vitess-operator:v2.17.2"
-						env: [{name: "WATCH_NAMESPACE", value: "vitess"}] @contains()
+						// Its own namespace too: the backup storage controller reads its own Pod there.
+						env: [{name: "WATCH_NAMESPACE", value: "vitess-system,vitess"}] @contains()
 						ports: [{name: "metrics", containerPort: 8383}] @exact()
 						securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]} @exact()
 						volumeMounts: [{name: "tmp", mountPath: "/tmp"}] @exact()
@@ -131,13 +132,13 @@ _watching: {
 	expect: components: "vitess-operator": properties: objects: [{kind: "ClusterRoleBinding"}] @contains() @not()
 }
 
-"watches the namespaces listed, the user's own, binding the operator in each and making none of them": test.#AddonRender & _a & {
+"watches the namespaces listed, the user's own, and its own, binding the operator in each and making none of them": test.#AddonRender & _a & {
 	parameter: namespaces: ["payments", "orders"]
 	expect: {
 		components: "vitess-namespace"?: _|_
 		components: "vitess-operator": {
 			dependsOn: [=~"^vitess-crds-", "vitess-system-namespace"] @exact()
-			properties: objects: [(#Binding & {ns: "vitess-system"}).out, (#Binding & {ns: "payments"}).out, (#Binding & {ns: "orders"}).out, (_watching & {ns: "payments,orders"}).out[0]] @contains()
+			properties: objects: [(#Binding & {ns: "vitess-system"}).out, (#Binding & {ns: "payments"}).out, (#Binding & {ns: "orders"}).out, (_watching & {ns: "vitess-system,payments,orders"}).out[0]] @contains()
 		}
 		application: spec: policies: [{name: "vitess-take-over"}] @contains() @not()
 	}
