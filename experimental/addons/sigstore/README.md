@@ -25,6 +25,5 @@ runs two replicas with a PodDisruptionBudget.
 vela addon disable sigstore
 ```
 
-Refused while any image policy or trust root exists. The webhooks go before the controller, so pods never meet a
-webhook with nothing behind it, and the CRDs go last. See the [guide](https://kubevela.io/addons/catalog/sigstore/guide)
-for the details.
+Refused while any image policy or trust root exists. The chart's release goes in one uninstall, webhooks, controller
+and CRDs together. See the [guide](https://kubevela.io/addons/catalog/sigstore/guide) for the details.

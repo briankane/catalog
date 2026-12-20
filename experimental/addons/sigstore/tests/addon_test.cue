@@ -248,7 +248,7 @@ _selector: {matchExpressions: [
 						failurePolicy: "Fail"
 						paramKind: {apiVersion: "policy.sigstore.dev/v1alpha1", kind: "ClusterImagePolicy"} @exact()
 						matchConstraints: resourceRules: [{operations: ["DELETE"], resources: ["configmaps"], resourceNames: ["sigstore-in-use"]}]
-						validations: [{expression: "false", messageExpression: =~"^'ClusterImagePolicy ' \\+ params.metadata.name \\+ ' exists: "}] @exact()
+						validations: [{expression: "false", messageExpression: =~"^'ClusterImagePolicy ' \\+ params.metadata.name \\+ ' exists: .* Delete it, and the disable finishes on its own'$"}] @exact()
 					}
 				}, {
 					kind: "ValidatingAdmissionPolicyBinding"

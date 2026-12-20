@@ -200,7 +200,7 @@ _guarded: [
 	{kind: "TrustRoot", plural: "trustroots"},
 ]
 // Why goes inside a CEL string in single quotes, so it holds none itself.
-let Why = "the sigstore addon still enforces it, and disabling deletes the CRDs and every policy with them. Delete it first, then disable again"
+let Why = "the sigstore addon still enforces it, and disabling deletes the CRDs and every policy with them. Delete it, and the disable finishes on its own"
 _policies: [for g in _guarded {
 	let Name = "\(_guardName)-\(g.plural)"
 	objects: [{

@@ -227,10 +227,11 @@ ValidatingAdmissionPolicy 'sigstore-in-use-clusterimagepolicies' with binding 's
 denied request: ClusterImagePolicy kubevela-images exists: the sigstore addon still enforces it ...
 ```
 
-Delete the Applications holding the policies, and the disable finishes on its own. The webhooks go before the
-controller, so no pod meets a webhook with nothing behind it, and then the CRDs go with `cosign-system`. Unlike most
-addons, the CRDs don't stay: the ClusterImagePolicy CRD converts between versions through the controller's webhook, so
-left behind it would fail every read.
+Delete the Applications holding the policies, or the policies themselves, and the disable finishes on its own once
+KubeVela next retries, which can take a few minutes. The chart's release then goes in one uninstall: the webhooks, the
+controller and the CRDs together, and `cosign-system` after them. Unlike most addons, the CRDs don't stay: the
+ClusterImagePolicy CRD converts between versions through the controller's webhook, so left behind it would fail every
+read.
 
 ## Already running policy-controller?
 
