@@ -383,8 +383,9 @@ func runKarmada(t *testing.T, phase Phase, objs ...client.Object) (string, error
 func karmadaDeployment(namespace, name, image string, annotations map[string]string, owner string) *appsv1.Deployment {
 	d := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace, Annotations: annotations}}
 	d.Spec.Template.Spec.Containers = []corev1.Container{{Name: "c", Image: image}}
+	// The operator marks what it makes with labels, not owner references.
 	if owner != "" {
-		d.OwnerReferences = []metav1.OwnerReference{{APIVersion: "operator.karmada.io/v1alpha1", Kind: "Karmada", Name: owner, UID: "u"}}
+		d.Labels = map[string]string{"app.kubernetes.io/managed-by": "karmada-operator", "app.kubernetes.io/instance": owner}
 	}
 	return d
 }
