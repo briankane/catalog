@@ -14,12 +14,15 @@ _pods: kube.#List & {$params: {
 	resource: {apiVersion: "v1", kind: "Pod"}
 	filter: {namespace: NS, matchingLabels: component: "client"}
 }}
-if context.managed {
-	_manager: kube.#Read & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "dragonfly-manager", namespace: NS}}}
+// Only in managed mode: p2p runs no manager, and its check may not read one.
+_manager: {
+	if context.managed {
+		read: kube.#Read & {$params: value: {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "dragonfly-manager", namespace: NS}}}
+	}
 }
 
 // Every read has run.
-if _client.$returns != _|_ if _scheduler.$returns != _|_ if _seed.$returns != _|_ if _pods.$returns != _|_ if (!context.managed || _manager.$returns != _|_) {
+if _client.$returns != _|_ if _scheduler.$returns != _|_ if _seed.$returns != _|_ if _pods.$returns != _|_ if (!context.managed || _manager.read.$returns != _|_) {
 	let C = _client.$returns
 	let CS = [if C.err == _|_ if C.value.status != _|_ {C.value.status}, {}][0]
 	let Desired = [if CS.desiredNumberScheduled != _|_ {CS.desiredNumberScheduled}, 0][0]
@@ -32,7 +35,7 @@ if _client.$returns != _|_ if _scheduler.$returns != _|_ if _seed.$returns != _|
 	}
 	let S = #Ready & {r: _scheduler.$returns}
 	let P = #Ready & {r: _seed.$returns}
-	let M = [if context.managed {#Ready & {r: _manager.$returns}}, {want: 0, ready: 0}][0]
+	let M = [if context.managed {#Ready & {r: _manager.read.$returns}}, {want: 0, ready: 0}][0]
 	// A client pod held in an init container names its node, and dfinit's log says why.
 	let Pods = [if _pods.$returns.err == _|_ if _pods.$returns.values.items != _|_ for p in _pods.$returns.values.items {p}]
 	let Stuck = [for p in Pods
