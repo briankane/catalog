@@ -465,6 +465,10 @@ func (r *Registrar) agentRBAC(ctx context.Context, k *Karmada, member string) er
 	}); err != nil {
 		return err
 	}
+	// The agent checks karmada-cluster is there, and may only read namespaces.
+	if _, err := k.Kube.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "karmada-cluster"}}, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+		return fmt.Errorf("can't make karmada-cluster: %w", err)
+	}
 	es := "karmada-es-" + member
 	if _, err := k.Kube.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: es}}, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
 		return fmt.Errorf("can't make %s: %w", es, err)

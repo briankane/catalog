@@ -214,6 +214,9 @@ func TestRegistrarJoinsAGrantedMember(t *testing.T) {
 	work, err := w.kube.RbacV1().RoleBindings("karmada-es-m1").Get(ctx, "system:karmada:m1:agent-work", metav1.GetOptions{})
 	require.NoError(t, err)
 	require.Equal(t, "system:karmada:agent:m1", work.Subjects[0].Name)
+	// The agent only reads karmada-cluster, which it can't create.
+	_, err = w.kube.CoreV1().Namespaces().Get(ctx, "karmada-cluster", metav1.GetOptions{})
+	require.NoError(t, err)
 	join, err := w.kube.RbacV1().ClusterRoles().Get(ctx, "karmada:join:m1", metav1.GetOptions{})
 	require.NoError(t, err)
 	require.Equal(t, []string{"certificatesigningrequests"}, join.Rules[0].Resources)
