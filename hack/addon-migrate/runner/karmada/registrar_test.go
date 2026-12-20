@@ -254,7 +254,7 @@ func TestRegistrarJoinsAGrantedMember(t *testing.T) {
 		require.Len(t, w.joinTokens(), 1)
 	})
 
-	t.Run("approves the member's join and drops its token", func(t *testing.T) {
+	t.Run("approves the member's join, keeping its token for the register step to read the certificate with", func(t *testing.T) {
 		csr := joinCSR(t)
 		csr.Name = "karmada-agent-m1-" + id
 		csr.Spec.Username = "system:bootstrap:" + id
@@ -264,8 +264,7 @@ func TestRegistrarJoinsAGrantedMember(t *testing.T) {
 		got, err := w.kube.CertificatesV1().CertificateSigningRequests().Get(ctx, csr.Name, metav1.GetOptions{})
 		require.NoError(t, err)
 		require.Equal(t, certv1.CertificateApproved, got.Status.Conditions[0].Type)
-		require.Empty(t, w.joinTokens())
-		require.Empty(t, w.hubSecret("karmada-system", "karmada-join-m1").Data["token"])
+		require.Len(t, w.joinTokens(), 1)
 
 		// The signer issues it; the registrar notes when it runs out, and issues no token until then.
 		issue(t, got, w.now, 24*time.Hour)
@@ -275,7 +274,7 @@ func TestRegistrarJoinsAGrantedMember(t *testing.T) {
 		cm := w.hubConfigMap("karmada-member-m1")
 		require.Equal(t, "Joined", cm.Annotations[StateAnnotation])
 		require.Equal(t, w.now.Add(24*time.Hour).Format(time.RFC3339), cm.Annotations[NotAfterAnnotation])
-		require.Empty(t, w.joinTokens())
+		require.Len(t, w.joinTokens(), 1, "no second token while the first waits for the agent")
 	})
 
 	t.Run("sets the grant's labels on the member's Cluster, keeping Karmada's own taints", func(t *testing.T) {
@@ -295,6 +294,10 @@ func TestRegistrarJoinsAGrantedMember(t *testing.T) {
 		taints, _, _ := unstructured.NestedSlice(c.Object, "spec", "taints")
 		require.Len(t, taints, 1)
 		require.Equal(t, "cluster.karmada.io/not-ready", taints[0].(map[string]interface{})["key"])
+
+		// The agent is in on its certificate, so the token goes.
+		require.Empty(t, w.joinTokens())
+		require.Empty(t, w.hubSecret("karmada-system", "karmada-join-m1").Data["token"])
 	})
 
 	t.Run("issues a fresh token once the agent's certificate has run out", func(t *testing.T) {

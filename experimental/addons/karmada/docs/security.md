@@ -32,8 +32,8 @@ It denies anything else that asks for an agent identity, with the reason, and le
 with agents alone. A join token can't create a request under any other name, so it can't be used to ask for an admin
 certificate.
 
-Join tokens last an hour and are used once: the registrar deletes the token and clears the join Secret on the hub as
-soon as its request is approved. Agent certificates last 24 hours by default (`agentCertificateTTL`), and the agent
+Join tokens last an hour and are used once: a request's name carries its token's id, so a token can ask only once,
+and the registrar deletes the token and clears the join Secret on the hub as soon as the agent has registered. Agent certificates last 24 hours by default (`agentCertificateTTL`), and the agent
 renews its own before a fifth is left; the control plane's signer refuses to issue anything longer.
 
 ## Placement

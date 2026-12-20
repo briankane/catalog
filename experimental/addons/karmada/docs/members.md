@@ -10,8 +10,8 @@ title: Members
 | 2 | Hub | The registrar issues a one-hour join token into `karmada-system/karmada-join-<member>`. |
 | 3 | You | Copy that Secret to the member as `karmada-system/karmada-join`. |
 | 4 | Member | A `member` component runs `karmada-agent`. Its register step asks for a certificate with the token. |
-| 5 | Hub | The registrar checks the request against the grant and approves it, then deletes the token. |
-| 6 | Member | The agent registers its Cluster and pulls its work. |
+| 5 | Hub | The registrar checks the request against the grant and approves it. |
+| 6 | Member | The agent registers its Cluster and pulls its work; the registrar then deletes the token. |
 
 The grant's status says where it is: `WaitingForMember` while the token waits, `Joined` once the agent has its
 certificate, with the date the certificate runs to.

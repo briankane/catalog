@@ -331,10 +331,6 @@ func (r *Registrar) review(ctx context.Context, k *Karmada, grants []Grant, gran
 				return fmt.Errorf("can't approve %s: %w", csr.Name, err)
 			}
 			r.logf("approved %s for %s", csr.Name, v.Member)
-			// A join token has done its work once its CSR is approved.
-			if strings.HasPrefix(csr.Spec.Username, BootstrapUserPrefix) {
-				r.dropToken(ctx, k, strings.TrimPrefix(csr.Spec.Username, BootstrapUserPrefix), v.Member)
-			}
 		case v.Deny:
 			csr.Status.Conditions = append(csr.Status.Conditions, certv1.CertificateSigningRequestCondition{
 				Type: certv1.CertificateDenied, Status: corev1.ConditionTrue, Reason: "KarmadaAddonRegistrar", Message: v.Reason,
@@ -343,6 +339,19 @@ func (r *Registrar) review(ctx context.Context, k *Karmada, grants []Grant, gran
 				return fmt.Errorf("can't deny %s: %w", csr.Name, err)
 			}
 			r.logf("denied %s: %s", csr.Name, v.Reason)
+		}
+	}
+	// A join token has done its work once its agent has registered: the register step reads its certificate back
+	// with the token, so it stays until then. Its CSR's name, which the token's id is part of, can't be asked for twice.
+	for i := range list.Items {
+		csr := &list.Items[i]
+		id := strings.TrimPrefix(csr.Spec.Username, BootstrapUserPrefix)
+		member, live := tokens[id]
+		if id == csr.Spec.Username || !live || len(csr.Status.Certificate) == 0 {
+			continue
+		}
+		if _, err := k.Dynamic.Resource(clustersGVR).Get(ctx, member, metav1.GetOptions{}); err == nil {
+			r.dropToken(ctx, k, id, member)
 		}
 	}
 	// Issued certificates tell when each member next needs a join token.

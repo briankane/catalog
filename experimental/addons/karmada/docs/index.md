@@ -92,7 +92,7 @@ spec:
 ```
 
 The agent's register step trades the token for a 24 hour certificate, which the agent renews itself. The token is
-used once and then deleted. [Members](/addons/catalog/karmada/members) covers the rest: renewing, rejoining and
+used once, and deleted once the agent has registered. [Members](/addons/catalog/karmada/members) covers the rest: renewing, rejoining and
 removing a member.
 
 ## Place an application
