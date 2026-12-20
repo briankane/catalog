@@ -348,6 +348,13 @@ func TestLonghornNodeRequirements(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("a failing condition whose message lists nothing still holds it", func(t *testing.T) {
+		n := longhornNode("node-a", [3]string{"Ready", "False", "manager not running"}, [3]string{"MountPropagation", "True", ""},
+			[3]string{"RequiredPackages", "True", ""}, [3]string{"KernelModulesLoaded", "True", ""}, [3]string{"Schedulable", "True", ""})
+		_, err := runLonghorn(t, PhaseVerify, nil, managerStatus(1, 1), n)
+		require.ErrorContains(t, err, "first node node-a (Ready: manager not running)")
+	})
+
 	t.Run("a module volumes need still holds it, beside dm_crypt", func(t *testing.T) {
 		n := longhornNode("node-a", [3]string{"Ready", "True", ""}, [3]string{"MountPropagation", "True", ""}, [3]string{"RequiredPackages", "True", ""},
 			[3]string{"KernelModulesLoaded", "False", "Kernel modules [dm_crypt iscsi_tcp] are not loaded"}, [3]string{"Schedulable", "True", ""})

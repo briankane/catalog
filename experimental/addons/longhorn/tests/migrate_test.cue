@@ -81,15 +81,15 @@ import ( "vela/test"
 	}
 }
 
-"the guard knows the namespace, the installer, the release, allowUninstall and Argo CD's namespace": test.#AddonRender & {
+"the guard knows the namespace, the installer, the release, allowUninstall, Argo CD's namespace and the version": test.#AddonRender & {
 	addon: ".."
-	parameter: {installWith: "argo", allowUninstall: true, releaseName: "storage"}
+	parameter: {installWith: "argo", allowUninstall: true, releaseName: "storage", version: "1.12.2"}
 	expect: application: spec: {
 		components: [{
 			name: =~"^guard-[0-9a-f]{10}$"
 			type: "task"
 			properties: {
-				cmd: ["/migrate", "-addon", "longhorn", "-phase", "guard", "-context", =~#""namespace":"longhorn-system""# & =~#""installWith":"argo""# & =~#""release":"storage""# & =~#""allowUninstall":true"# & =~#""argoNamespace":"argocd""#] @exact()
+				cmd: ["/migrate", "-addon", "longhorn", "-phase", "guard", "-context", =~#""namespace":"longhorn-system""# & =~#""installWith":"argo""# & =~#""release":"storage""# & =~#""allowUninstall":true"# & =~#""argoNamespace":"argocd""# & =~#""version":"1.12.2""#] @exact()
 			}
 		}] @contains()
 	}
