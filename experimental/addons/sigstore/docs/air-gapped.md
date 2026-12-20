@@ -36,7 +36,7 @@ against Sigstore's published root before trusting it.
 
 policy-controller `v0.15.1` can't load Sigstore's public trust root as it stands: the root now lists a log key that
 isn't ECDSA, and the trust root's status says `public key 1 is not ecdsa.PublicKey`. A mirror of the public instance
-waits on a later controller; a mirror of a private Sigstore whose keys are all ECDSA is what it loads.
+waits on a later controller.
 
 ## A repository copied in
 
