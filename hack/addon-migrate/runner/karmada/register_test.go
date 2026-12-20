@@ -191,3 +191,27 @@ func TestWatchRestartsThePodOnARenewedCertificate(t *testing.T) {
 	_, err = m.member.CoreV1().Pods("karmada-system").Get(context.Background(), "karmada-agent-abc", metav1.GetOptions{})
 	require.Error(t, err)
 }
+
+// An agent down past its certificate's end crashes on Unauthorized, and a container restart never runs the register
+// step again: the watcher restarts the pod, so the step asks with whatever token is there.
+func TestWatchRestartsThePodOnAnExpiredCertificate(t *testing.T) {
+	m := newMember(t, joinFiles, approve(t))
+	require.NoError(t, m.reg.Run(context.Background()))
+	_, err := m.member.CoreV1().Pods("karmada-system").Create(context.Background(), &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "karmada-agent-abc", Namespace: "karmada-system"}}, metav1.CreateOptions{})
+	require.NoError(t, err)
+	m.now = m.now.Add(24*time.Hour + time.Minute)
+
+	done := make(chan error)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { done <- m.reg.Watch(ctx, "karmada-agent-abc", 10*time.Millisecond) }()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("Watch never restarted the pod")
+	}
+	_, err = m.member.CoreV1().Pods("karmada-system").Get(context.Background(), "karmada-agent-abc", metav1.GetOptions{})
+	require.Error(t, err)
+	require.Contains(t, m.reg.Out.(*bytes.Buffer).String(), "the agent's certificate ran out")
+}

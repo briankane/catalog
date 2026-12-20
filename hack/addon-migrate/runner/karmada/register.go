@@ -190,11 +190,19 @@ func (r *Register) Watch(ctx context.Context, pod string, every time.Duration) e
 		cur, err := r.Member.CoreV1().Secrets(r.Namespace).Get(ctx, KubeconfigSecret, metav1.GetOptions{})
 		if err == nil {
 			serial := certificateSerial(cur.Data[KubeconfigSecret], user)
+			until, live := agentCertificate(cur.Data[KubeconfigSecret], user)
+			why := ""
 			switch {
+			case live && !r.Now().Before(until):
+				// A container restart never runs the register step again; a new pod does.
+				why = fmt.Sprintf("the agent's certificate ran out at %s: restarting pod %s to join again", until.UTC().Format(time.RFC3339), pod)
 			case started == "":
 				started = serial
 			case serial != "" && serial != started:
-				fmt.Fprintf(r.Out, "the agent renewed its certificate: restarting pod %s on it\n", pod)
+				why = fmt.Sprintf("the agent renewed its certificate: restarting pod %s on it", pod)
+			}
+			if why != "" {
+				fmt.Fprintln(r.Out, why)
 				if err := r.Member.CoreV1().Pods(r.Namespace).Delete(ctx, pod, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 					fmt.Fprintf(r.Out, "can't delete pod %s: %v\n", pod, err)
 				} else {
