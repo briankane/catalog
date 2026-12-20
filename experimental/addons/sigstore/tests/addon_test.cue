@@ -11,12 +11,12 @@ _selector: {matchExpressions: [
 
 // --- the chart ---
 
-"installs the chart in cosign-system, with the CRDs from the Job and the paired controller by digest": test.#AddonRender & _a & {
+"installs the chart in cosign-system, its CRDs with it, and the paired controller by digest": test.#AddonRender & _a & {
 	expect: components: "policy-controller": properties: {
 		chart: {source: "policy-controller", repoURL: "https://sigstore.github.io/helm-charts", version: "0.10.8"}
 		release: {name: "policy-controller", namespace: "cosign-system"}
 		values: {
-			installCRDs: false
+			installCRDs?: _|_
 			webhook: {
 				image: {
 					repository: "ghcr.io/sigstore/policy-controller/policy-controller"
@@ -149,11 +149,6 @@ _selector: {matchExpressions: [
 	expect: error: =~"values.webhook.image would run a controller other than the one this addon pairs"
 }
 
-"refuses the chart's own CRDs through values": test.#AddonRender & _a & {
-	parameter: values: installCRDs: true
-	expect: error: =~"values.installCRDs would put the CRDs in the Helm release"
-}
-
 "refuses renamed webhooks through values": test.#AddonRender & _a & {
 	parameter: values: cosign: webhookName: "policy.example.com"
 	expect: error: =~"rename the webhooks this addon's checks and disable read by name"
@@ -176,43 +171,20 @@ _selector: {matchExpressions: [
 	expect: error:      =~"0.10.5"
 }
 
-"refuses a version range, which the CRDs Job can't pair": test.#AddonRender & _a & {
+"refuses a version range, which can't be paired with a controller": test.#AddonRender & _a & {
 	parameter: version: "~0.10.8"
-	expect: error:      =~"~0.10.8"
+	expect: error:      =~"version ~0.10.8 is a range: give an exact chart version, as this addon pairs each with the controller it runs"
 }
 
 // --- the CRDs, the namespace and the order ---
 
-"the CRDs Job applies both CRDs from the paired tag, then gives them to the namespace": test.#AddonRender & _a & {
-	expect: components: {
-		"policy-controller-crds-access": properties: objects: [_, {
-			kind: "ClusterRole"
-			rules: [
-				{apiGroups: ["apiextensions.k8s.io"], resources: ["customresourcedefinitions"]},
-				{apiGroups: [""], resources: ["namespaces"], resourceNames: ["cosign-system"], verbs: ["get"]},
-			] @exact()
-		}, _]
-	}
-	expect: application: spec: {
-		components: [{
-			name: =~"^policy-controller-crds-[0-9a-f]{10}$"
-			type: "task"
-			properties: env: [_, {
-				name:  "CRDS"
-				value: "https://raw.githubusercontent.com/sigstore/policy-controller/v0.15.1/config/300-clusterimagepolicy.yaml https://raw.githubusercontent.com/sigstore/policy-controller/v0.15.1/config/300-trustroot.yaml"
-			}, _]
-			properties: cmd: [_, _, =~#"for crd in clusterimagepolicies.policy.sigstore.dev trustroots.policy.sigstore.dev; do\n\tkubectl patch crd "\$crd" --type=merge -p .*"kind\\":\\"Namespace\\",\\"name\\":\\"cosign-system\\",\\"uid\\":\\"\$uid\\""#]
-		}] @contains()
-	}
-}
-
-"crdsURL moves the CRDs Job to a mirror": test.#AddonRender & _a & {
-	parameter: crdsURL: "https://mirror.example.com/policy-controller"
-	expect: application: spec: {
-		components: [{
-			name: =~"^policy-controller-crds-"
-			properties: env: [_, {name: "CRDS", value: =~"^https://mirror.example.com/policy-controller/v0.15.1/config/300-clusterimagepolicy.yaml "}, _]
-		}] @contains()
+"the chart installs its own CRDs, which it templates whatever installCRDs says, and disabling deletes them": test.#AddonRender & _a & {
+	expect: {
+		components: "policy-controller": properties: options?: _|_
+		application: spec: {
+			components: [{name: =~"crds"}] @contains() @not()
+			policies: [{name: "policy-controller-keep-crds"}] @contains() @not()
+		}
 	}
 }
 
@@ -224,7 +196,9 @@ _selector: {matchExpressions: [
 				objects: [{apiVersion: "v1", kind: "Namespace", metadata: {name: "cosign-system"} @exact()}] @exact()
 			}
 		}
-		"policy-controller": dependsOn: [=~"^policy-controller-crds-", "sigstore-namespace"]
+		"policy-controller": {
+			dependsOn: ["sigstore-namespace"] @exact()
+		}
 	}
 	expect: application: spec: {
 		policies: [{
@@ -264,7 +238,7 @@ _selector: {matchExpressions: [
 "the in-use guard refuses deleting its marker while a ClusterImagePolicy or TrustRoot exists": test.#AddonRender & _a & {
 	expect: components: {
 		"sigstore-in-use-guard": {
-			dependsOn: ["policy-controller", "policy-controller-crds-access", =~"^policy-controller-crds-[0-9a-f]{10}$"] @exact()
+			dependsOn: ["policy-controller"] @exact()
 			properties: {
 				objects: [{
 					kind: "ValidatingAdmissionPolicy"
@@ -292,7 +266,7 @@ _selector: {matchExpressions: [
 			}
 		}
 		"sigstore-in-use": {
-			dependsOn: ["sigstore-in-use-guard", "policy-controller", "policy-controller-crds-access", =~"^policy-controller-crds-[0-9a-f]{10}$"] @exact()
+			dependsOn: ["sigstore-in-use-guard", "policy-controller"] @exact()
 			properties: objects: [{kind: "ConfigMap", metadata: {name: "sigstore-in-use", namespace: "cosign-system"}}]
 		}
 	}
@@ -308,7 +282,9 @@ _selector: {matchExpressions: [
 			kind: "HelmRelease"
 			spec: {
 				chart: spec: version: "0.10.8"
-				install: crds: "Skip"
+				install: crds: "CreateReplace"
+				// Disabling deletes the templated CRDs, as on vela.
+				postRenderers?: _|_
 				values: webhook: failurePolicy: "Fail"
 			}
 		}]
@@ -320,7 +296,7 @@ _selector: {matchExpressions: [
 	expect: components: "policy-controller": properties: objects: [{
 		kind: "Application"
 		spec: {
-			source: helm: {skipCrds: true, values: =~"no-match-policy: allow"}
+			source: helm: {skipCrds?: _|_, values: =~"no-match-policy: allow"}
 			ignoreDifferences: [
 				{group: "admissionregistration.k8s.io", kind: "MutatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig", ".webhooks[]?.rules"]},
 				{group: "admissionregistration.k8s.io", kind: "ValidatingWebhookConfiguration", jqPathExpressions: [".webhooks[]?.clientConfig", ".webhooks[]?.rules"]},
@@ -368,6 +344,6 @@ _selector: {matchExpressions: [
 "the readers wait for the CRDs, and go with the install's override": test.#AddonRender & {
 	addon: ".."
 	expect: components: "sigstore-policy-readers": {
-		dependsOn: ["policy-controller", "policy-controller-crds-access", =~"^policy-controller-crds-[0-9a-f]{10}$"] @exact()
+		dependsOn: ["policy-controller"] @exact()
 	}
 }

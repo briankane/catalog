@@ -1,5 +1,5 @@
 parameter: {
-	// +usage=policy-controller Helm chart version, from the sigstore/helm-charts repository, exact: the CRDs Job applies the CRDs of the controller paired with it. This addon runs controller v0.15.1 on chart 0.10.8 (the chart's own image is v0.13.1, which predates cosign v3 signatures and the public TUF root's delegations), paired by digest; a chart version it hasn't paired is refused. The next pairing comes with a new version of this addon
+	// +usage=policy-controller Helm chart version, from the sigstore/helm-charts repository, exact, as each is paired with a controller. This addon runs controller v0.15.1 on chart 0.10.8 (the chart's own image is v0.13.1, which predates cosign v3 signatures and the public TUF root's delegations), paired by digest; a chart version it hasn't paired is refused. The next pairing comes with a new version of this addon
 	// +ui:label=policy-controller Chart Version
 	// +ui:placeholder=0.10.8
 	// +ui:optionsFrom=chart:https://sigstore.github.io/helm-charts/policy-controller
@@ -53,11 +53,6 @@ parameter: {
 	// +ui:label=Monitoring
 	// +ui:requiresAddon=prometheus
 	monitoring: *false | bool
-	// +usage=Where the CRDs Job downloads the ClusterImagePolicy and TrustRoot CRDs from, laid out as the policy-controller repository is (v0.15.1/config/300-clusterimagepolicy.yaml under it). Default: GitHub
-	// +ui:advanced
-	// +ui:label=CRDs URL
-	// +ui:placeholder=https://raw.githubusercontent.com/sigstore/policy-controller
-	crdsURL: *"https://raw.githubusercontent.com/sigstore/policy-controller" | =~"^https?://[^\\s]+[^/\\s]$"
 	// +usage=Clusters to install policy-controller on, each its own webhook. Default: the hub alone. Image policies go to the clusters of the Application that holds them
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters

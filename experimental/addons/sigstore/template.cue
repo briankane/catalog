@@ -6,22 +6,24 @@ import (
 )
 
 // Sigstore's policy-controller as its chart installs it, in cosign-system, with the controller image of a later
-// release paired by digest and its two CRDs applied from that release by the shared CRDs Job. Image policies and
-// trust roots are the crate's components, in Applications of their own in vela-system.
+// release paired by digest. Image policies and trust roots are the crate's components, in Applications of their own
+// in vela-system.
 //
-//   guard ◄ sigstore-namespace, CRDs Job ◄ policy-controller ◄ sigstore-in-use-guard ◄ sigstore-in-use
-//                                              ▲ verify (the webhook answers)
+//   guard ◄ sigstore-namespace ◄ policy-controller (CRDs too) ◄ sigstore-in-use-guard ◄ sigstore-in-use
+//                                     ▲ verify (the webhook answers)
 //
 // Disabling deletes sigstore-in-use first, which an admission policy refuses while any ClusterImagePolicy or
-// TrustRoot exists; then the chart, then the namespace. The CRDs Job makes the namespace the CRDs' owner, so they
-// go with it: a kept ClusterImagePolicy CRD would name a conversion webhook that no longer runs.
+// TrustRoot exists; then the chart with its CRDs, then the namespace. The chart templates the CRDs whatever
+// installCRDs says, and the CRDs are not kept: a kept ClusterImagePolicy CRD would name a conversion webhook that no
+// longer runs.
 
 _topology: "deploy-sigstore"
 
 // The CRDs' conversion webhook names the Service webhook in cosign-system, as every upstream manifest does.
 _namespace: "cosign-system"
 
-// The controller each chart version runs here, by digest, and the tag its CRDs are read from.
+// The controller each chart version runs here, by digest. Its CRDs are the chart's: v0.15.1's are the same as 0.10.8's
+// but for the conversion webhook's namespace, which the chart templates.
 _pairs: {
 	"0.10.8": {tag: "v0.15.1", digest: "sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128"}
 }
@@ -51,10 +53,7 @@ _valueProblems: [
 		"values.webhook.namespaceSelector would replace the namespaces the addon keeps out of scope (\(strings.Join(_fixedExclusions, ", "))), so a webhook that can't answer could stop KubeVela or the cluster starting pods: set scope and excludeNamespaces"
 	},
 	if VW.image != _|_ {
-		"values.webhook.image would run a controller other than the one this addon pairs with chart \(parameter.version) (\(_pair.tag)) and reads its CRDs for: set imageRegistry to pull the same digest from a mirror"
-	},
-	if V.installCRDs != _|_ if V.installCRDs == true {
-		"values.installCRDs would put the CRDs in the Helm release, so switching installer or disabling would delete every image policy with them: the CRDs Job installs them"
+		"values.webhook.image would run a controller other than the one this addon pairs with chart \(parameter.version) (\(_pair.tag)): set imageRegistry to pull the same digest from a mirror"
 	},
 	if VC.webhookName != _|_ || VW.webhookNames != _|_ {
 		"values.cosign.webhookName and values.webhook.webhookNames rename the webhooks this addon's checks and disable read by name: leave them"
@@ -63,7 +62,10 @@ _valueProblems: [
 
 // Addon templates take no errs, so a refusal is a conflict whose path is the message.
 _problems: [
-	// A version that is not exact, or below the oldest, is the shared install's to refuse.
+	// A version below the oldest is the shared install's to refuse.
+	if parameter.chartInstall if parameter.version !~ "^[0-9]+\\.[0-9]+\\.[0-9]+$" {
+		"version \(parameter.version) is a range: give an exact chart version, as this addon pairs each with the controller it runs"
+	},
 	if parameter.chartInstall if parameter.version =~ "^[0-9]+\\.[0-9]+\\.[0-9]+$" if _pairs[parameter.version] == _|_ {
 		"version \(parameter.version) is not a policy-controller chart this addon pairs a controller with: it knows \(strings.Join([for k, _ in _pairs {k}], ", ")). A later chart comes with a later addon"
 	},
@@ -81,8 +83,6 @@ let Webhooks = ["policy.sigstore.dev", "defaulting.clusterimagepolicy.sigstore.d
 let CRDs = ["clusterimagepolicies.policy.sigstore.dev", "trustroots.policy.sigstore.dev"]
 
 _values: {
-	// The CRDs Job installs them.
-	installCRDs: false
 	cosign: {
 		// A public key the chart would trust for every policy: image policies name their own keys instead.
 		cosignPub: ""
@@ -94,7 +94,7 @@ _values: {
 			repository: "\(_registry)/sigstore/policy-controller/policy-controller"
 			version:    _pair.digest
 		}
-		failurePolicy: *parameter.failurePolicy | _
+		failurePolicy:     *parameter.failurePolicy | _
 		namespaceSelector: _namespaceSelector
 		configData: "no-match-policy": *parameter.noMatch | _
 		podDisruptionBudget: {enabled: *parameter.highAvailability | _, minAvailable: *1 | _}
@@ -104,7 +104,7 @@ _values: {
 		if parameter.affinity != _|_ {affinity: *parameter.affinity | _}
 		if parameter.priorityClassName != _|_ {priorityClass: *parameter.priorityClassName | _}
 	}
-	// Helm's post-delete hook, which Flux runs: the chart's floating image pinned, as the CRDs Job pins it.
+	// Helm's post-delete hook, which Flux runs: the chart's floating image pinned, as the verify step pins it.
 	leasescleanup: image: {
 		repository: *"alpine/k8s" | _
 		version:    *"sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5" | _
@@ -134,22 +134,12 @@ _install: {
 		]
 	}
 	values: _values
-	// The namespace first: the CRDs Job makes it their owner.
+	// The namespace first, as the chart doesn't make it.
 	chartsAfter: [_ns.name]
-	crdJob: {
-		urls: [for f in ["300-clusterimagepolicy.yaml", "300-trustroot.yaml"] {"\(parameter.crdsURL)/\(_pair.tag)/config/\(f)"}]
-		// The CRDs go when the namespace does, on disable.
-		script: """
-			uid=$(kubectl get namespace \(_namespace) -o jsonpath='{.metadata.uid}')
-			[ -n "$uid" ] || { echo "namespace \(_namespace) not there yet"; exit 1; }
-			for crd in \(strings.Join(CRDs, " ")); do
-				kubectl patch crd "$crd" --type=merge -p "{\\"metadata\\":{\\"ownerReferences\\":[{\\"apiVersion\\":\\"v1\\",\\"kind\\":\\"Namespace\\",\\"name\\":\\"\(_namespace)\\",\\"uid\\":\\"$uid\\"}]}}"
-			done
-			"""
-		rules: [{apiGroups: [""], resources: ["namespaces"], resourceNames: [_namespace], verbs: ["get"]}]
-	}
+	// Disabling deletes the CRDs with the chart.
+	keepCRDs: false
 	topologies: [_topology]
-	// The guard first; then the namespace, the CRDs, the chart and the in-use guard, in one step.
+	// The guard first; then the namespace, the chart and the in-use guard, in one step.
 	if !_migrate.run {
 		deploySteps: [for s in _migrate.guardSteps {s}, {
 			name: "deploy"
@@ -157,6 +147,7 @@ _install: {
 			properties: policies: [_topology, "sigstore-install"]
 		}]
 	}
+
 	// The verify Job then waits for the webhook to answer.
 	ready: after: [for s in _migrate.verifySteps {s}]
 }

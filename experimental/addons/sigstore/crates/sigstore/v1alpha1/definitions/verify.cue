@@ -91,7 +91,7 @@ template: {
 				securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}
 				containers: [{
 					name: "verify"
-					// Pinned by digest: kubectl, curl and sha256sum, as the CRDs Job's.
+					// Pinned by digest: kubectl, curl and sha256sum.
 					image: "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
 					command: ["sh", "-c", Script]
 					env: [
