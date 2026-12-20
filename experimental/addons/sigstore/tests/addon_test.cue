@@ -2,10 +2,11 @@ import "vela/test"
 
 _a: addon: ".."
 
+// In the order the controller leaves it: its own expression first, which Argo CD would otherwise see as a change.
 _selector: {matchExpressions: [
+	{key: "webhooks.knative.dev/exclude", operator: "DoesNotExist"},
 	{key: "policy.sigstore.dev/exclude", operator: "DoesNotExist"},
 	{key: "kubernetes.io/metadata.name", operator: "NotIn", values: ["kube-system", "kube-public", "kube-node-lease", "vela-system", "cosign-system"]},
-	{key: "webhooks.knative.dev/exclude", operator: "DoesNotExist"},
 ] @exact()
 }
 
@@ -54,19 +55,19 @@ _selector: {matchExpressions: [
 "labelledNamespaces checks only namespaces labelled for it, never the system ones": test.#AddonRender & _a & {
 	parameter: scope: "labelledNamespaces"
 	expect: components: "policy-controller": properties: values: webhook: namespaceSelector: {matchExpressions: [
+		{key: "webhooks.knative.dev/exclude", operator: "DoesNotExist"},
 		{key: "policy.sigstore.dev/include", operator: "In", values: ["true"]},
 		{key: "policy.sigstore.dev/exclude", operator: "DoesNotExist"},
 		{key: "kubernetes.io/metadata.name", operator: "NotIn", values: ["kube-system", "kube-public", "kube-node-lease", "vela-system", "cosign-system"]},
-		{key: "webhooks.knative.dev/exclude", operator: "DoesNotExist"},
 	] @exact()
 	}
 }
 
 "excludeNamespaces adds to the system ones, once each": test.#AddonRender & _a & {
 	parameter: excludeNamespaces: ["monitoring", "vela-system", "flux-system"]
-	expect: components: "policy-controller": properties: values: webhook: namespaceSelector: matchExpressions: [_, {
+	expect: components: "policy-controller": properties: values: webhook: namespaceSelector: matchExpressions: [_, _, {
 		values: ["kube-system", "kube-public", "kube-node-lease", "vela-system", "cosign-system", "monitoring", "flux-system"] @exact()
-	}, _]
+	}]
 }
 
 "noMatch and failurePolicy reach the controller": test.#AddonRender & _a & {

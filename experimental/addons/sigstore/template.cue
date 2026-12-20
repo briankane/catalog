@@ -35,13 +35,13 @@ _registry: [if parameter.imageRegistry != _|_ {strings.TrimSuffix(parameter.imag
 _fixedExclusions: ["kube-system", "kube-public", "kube-node-lease", "vela-system", _namespace]
 _excluded: list.Concat([_fixedExclusions, [for n in [if parameter.excludeNamespaces != _|_ {parameter.excludeNamespaces}, []][0] if !list.Contains(_fixedExclusions, n) {n}]])
 
-// The pod webhook's namespaces. The controller adds webhooks.knative.dev/exclude to it when it reconciles the
-// webhook, so it is written here too and the chart's copy matches the live one.
+// The pod webhook's namespaces. The controller puts webhooks.knative.dev/exclude first when it reconciles the webhook,
+// so it is written first here too and the chart's copy matches the live one.
 _namespaceSelector: matchExpressions: [
+	{key: "webhooks.knative.dev/exclude", operator: "DoesNotExist"},
 	if parameter.scope == "labelledNamespaces" {key: "policy.sigstore.dev/include", operator: "In", values: ["true"]},
 	{key: "policy.sigstore.dev/exclude", operator: "DoesNotExist"},
 	{key: "kubernetes.io/metadata.name", operator: "NotIn", values: _excluded},
-	{key: "webhooks.knative.dev/exclude", operator: "DoesNotExist"},
 ]
 
 // What a user may not set through values, each for the reason it names.
