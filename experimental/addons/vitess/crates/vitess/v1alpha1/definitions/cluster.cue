@@ -450,6 +450,11 @@ template: {
 					apiGroups: ["planetscale.com"]
 					resources: ["vitessshards", "vitessshards/status", "vitessshards/finalizers", "vitessbackups", "vitessbackups/status", "vitessbackups/finalizers", "vitessbackupstorages", "vitessbackupstorages/status", "vitessbackupstorages/finalizers"]
 					verbs: ["*"]
+				}, {
+					// The events it records on the VitessBackupStorage.
+					apiGroups: [""]
+					resources: ["events"]
+					verbs: ["create", "patch"]
 				}]
 			}
 			"backup-binding": {

@@ -383,7 +383,7 @@ _pool: {
 		}
 		outputs: {
 			"backup-account": {kind: "ServiceAccount", metadata: name: "orders-vitess-backup"}
-			"backup-role": {kind: "Role", rules: [{apiGroups: ["planetscale.com"]}] @exact()}
+			"backup-role": {kind: "Role", rules: [{apiGroups: ["planetscale.com"]}, {apiGroups: [""], resources: ["events"], verbs: ["create", "patch"] @exact()}] @exact()}
 			"backup-binding": {
 				roleRef: {kind: "Role", name: "orders-vitess-backup"}
 				subjects: [{kind: "ServiceAccount", name: "orders-vitess-backup", namespace: "vitess"}] @exact()
