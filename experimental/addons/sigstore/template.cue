@@ -89,6 +89,9 @@ _values: {
 		webhookTimeoutSeconds: {mutating: *Timeout | _, validating: *Timeout | _}
 	}
 	webhook: {
+		// The webhook resolves every image in scope to a digest, through the ECR credential helper for *.ecr.aws, which
+		// asks the instance metadata service for credentials first.
+		if !parameter.ecrNodeCredentials {env: AWS_EC2_METADATA_DISABLED: *"true" | _}
 		replicaCount: *parameter.replicas | _
 		image: {
 			repository: "\(_registry)/sigstore/policy-controller/policy-controller"

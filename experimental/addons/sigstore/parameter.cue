@@ -53,6 +53,10 @@ parameter: {
 	// +ui:label=Monitoring
 	// +ui:requiresAddon=prometheus
 	monitoring: *false | bool
+	// +usage=Let the webhook read AWS credentials from the node's instance metadata, for private ECR images pulled by the node's role on EC2. Off by default: off AWS that lookup waits until the API server gives up, so every pod with a public.ecr.aws image by tag is refused. IRSA and EKS Pod Identity need no metadata and work either way
+	// +ui:advanced
+	// +ui:label=ECR Node Credentials
+	ecrNodeCredentials: *false | bool
 	// +usage=Clusters to install policy-controller on, each its own webhook. Default: the hub alone. Image policies go to the clusters of the Application that holds them
 	// +ui:optionsFrom=clusters
 	// +ui:label=Clusters

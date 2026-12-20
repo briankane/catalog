@@ -347,3 +347,16 @@ _selector: {matchExpressions: [
 		dependsOn: ["policy-controller"] @exact()
 	}
 }
+
+// Off AWS, the webhook's ECR credential lookup waits on instance metadata until the API server gives up, so every pod
+// with a public.ecr.aws image by tag is refused.
+"the webhook skips AWS instance metadata unless told to read it": test.#AddonRender & _a & {
+	expect: components: "policy-controller": properties: values: webhook: {
+		env: {AWS_EC2_METADATA_DISABLED: "true"} @exact()
+	}
+}
+
+"ecrNodeCredentials lets it read the node role, for private ECR on EC2": test.#AddonRender & _a & {
+	parameter: ecrNodeCredentials: true
+	expect: components: "policy-controller": properties: values: webhook: env?: _|_
+}

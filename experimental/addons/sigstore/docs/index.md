@@ -79,6 +79,12 @@ not whatever the tag points at later. A Deployment you wrote as `ghcr.io/acme/ap
 `ghcr.io/acme/api:1.4.0@sha256:...` in the cluster. When the tag moves, the next apply rolls the pods out onto the new
 digest, checked again.
 
+It resolves every image in scope this way, including images no policy names, so the webhook must reach each registry
+the pods pull from, within `timeoutSeconds`; an image given by digest needs no lookup. For `*.ecr.aws` registries it
+asks AWS for credentials first, which off AWS waits until the API server gives up, so the addon turns AWS's instance
+metadata lookup off. On EC2 nodes whose role pulls private ECR images, set `ecrNodeCredentials=true`; IRSA and EKS Pod
+Identity work either way.
+
 ### Private registries
 
 The webhook reads signatures from the registry the image is in, with the pod's `imagePullSecrets`. A registry with its
@@ -100,6 +106,7 @@ clusters of the Application that holds it, so write its topology to match.
 | `timeoutSeconds` | `10` | how long the API server waits for the webhook, 1 to 30 |
 | `appPolicy` | `false` | installs `sigstore-require-signed-images` |
 | `monitoring` | `false` | a ServiceMonitor for the webhook's metrics |
+| `ecrNodeCredentials` | `false` | let the webhook read the node's AWS role, for private ECR on EC2 |
 | `resources`, `tolerations`, `nodeSelector`, `affinity`, `priorityClassName` | the chart's | where the webhook runs |
 | `imageRegistry`, `imagePullSecrets` | none | pull the controller from a mirror |
 
