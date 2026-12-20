@@ -73,15 +73,17 @@ Longhorn runs a manager on every node, privileged, with the node's disks and `/d
 | --- | --- | --- |
 | `open-iscsi`, with `iscsid` running | every V1 volume | `apt install open-iscsi && systemctl enable --now iscsid` |
 | an NFSv4.1 client | ReadWriteMany volumes, and NFS backup targets | `apt install nfs-common` |
-| `cryptsetup` and the `dm_crypt` module | encrypted volumes | `apt install cryptsetup` |
+| `cryptsetup` and the `dm_crypt` module | encrypted volumes | `apt install cryptsetup`, then `modprobe dm_crypt` and `echo dm_crypt > /etc/modules-load.d/dm_crypt.conf` |
 | ext4 or XFS under `dataPath` | where the copies are kept | |
 
 open-iscsi 2.1.12 breaks volume attachment: use 2.1.11, or 2.1.13 or later. Longhorn's own
 [`longhornctl check preflight`](https://longhorn.io/docs/latest/deploy/install/#using-the-longhorn-command-line-tool)
-says what each node lacks. Nodes running in containers, as k3d's and kind's do, can't attach Longhorn volumes.
+says what each node lacks. Nodes running in containers, as k3d's and kind's do, can't run Longhorn: longhorn-manager
+exits without `iscsiadm`, and the release stalls on its install.
 
 After the deploy, a check waits until the manager runs on every node it should and each node Longhorn knows is ready for
-volumes, then names the first node that isn't, with what Longhorn says it lacks:
+volumes, then names the first node that isn't, with what Longhorn says it lacks. A node lacking only `cryptsetup` or
+`dm_crypt` passes, since only encrypted volumes need them:
 
 ```text
 1 of 3 Longhorn nodes aren't ready, first node worker-2 (RequiredPackages: Missing packages: [open-iscsi]; if open-iscsi

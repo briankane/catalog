@@ -290,6 +290,22 @@ func TestLonghornNodeRequirements(t *testing.T) {
 		require.ErrorContains(t, err, "first node node-a (no Ready condition yet)")
 	})
 
+	// Ubuntu's cloud images ship dm_crypt unloaded; only encrypted volumes need it, or cryptsetup.
+	t.Run("a node lacking only what encrypted volumes need doesn't hold the install", func(t *testing.T) {
+		n := longhornNode("node-a", [3]string{"Ready", "True", ""}, [3]string{"MountPropagation", "True", ""},
+			[3]string{"RequiredPackages", "False", "Missing packages: [cryptsetup]"},
+			[3]string{"KernelModulesLoaded", "False", "Kernel modules [dm_crypt] are not loaded"}, [3]string{"Schedulable", "True", ""})
+		_, err := runLonghorn(t, PhaseVerify, nil, managerStatus(1, 1), n)
+		require.NoError(t, err)
+	})
+
+	t.Run("a module volumes need still holds it, beside dm_crypt", func(t *testing.T) {
+		n := longhornNode("node-a", [3]string{"Ready", "True", ""}, [3]string{"MountPropagation", "True", ""}, [3]string{"RequiredPackages", "True", ""},
+			[3]string{"KernelModulesLoaded", "False", "Kernel modules [dm_crypt iscsi_tcp] are not loaded"}, [3]string{"Schedulable", "True", ""})
+		_, err := runLonghorn(t, PhaseVerify, nil, managerStatus(1, 1), n)
+		require.ErrorContains(t, err, "first node node-a (KernelModulesLoaded: Kernel modules [dm_crypt iscsi_tcp] are not loaded")
+	})
+
 	t.Run("a condition outside the required ones, such as NFS, doesn't hold the install", func(t *testing.T) {
 		n := readyNode("node-a")
 		conds, _, _ := unstructured.NestedSlice(n.Object, "status", "conditions")
