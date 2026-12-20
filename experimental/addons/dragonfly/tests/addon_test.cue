@@ -647,3 +647,19 @@ _preheatLine: {
 	parameter: runtime: "none"
 	expect: components: "dragonfly-config"?: _|_
 }
+
+// The chart's seed peers ask for 8 CPUs and 16Gi each, which few nodes have to spare.
+"seed peers ask for 500m and 1Gi, at most 4 CPUs and 8Gi": test.#AddonRender & _p2p & {
+	expect: components: dragonfly: properties: values: seedClient: resources: {
+		requests: {cpu: "500m", memory: "1Gi"} @exact()
+		limits: {cpu: "4", memory: "8Gi"} @exact()
+	} @exact()
+}
+
+"seed peers' resources of your own": test.#AddonRender & _p2p & {
+	parameter: seedPeers: resources: {requests: {cpu: "8", memory: "16Gi"}, limits: {memory: "16Gi"}}
+	expect: components: dragonfly: properties: values: seedClient: resources: {
+		requests: {cpu: "8", memory: "16Gi"} @exact()
+		limits: {memory: "16Gi"} @exact()
+	} @exact()
+}

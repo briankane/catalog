@@ -221,6 +221,10 @@ _values: {
 
 	seedClient: {
 		replicas: *parameter.seedPeers.replicas | _
+		resources: *[
+			if parameter.seedPeers.resources != _|_ {parameter.seedPeers.resources},
+			{requests: {cpu: "500m", memory: "1Gi"}, limits: {cpu: "4", memory: "8Gi"}},
+		][0] | _
 		initContainer: image: *_busybox | _
 		persistence: {
 			size: *parameter.seedPeers.cacheSize | _

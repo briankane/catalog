@@ -56,6 +56,37 @@ parameter: {
 		// +usage=StorageClass of the cache volumes. Default: the cluster's default class
 		// +ui:label=Storage Class
 		storageClass?: string
+		// +usage=CPU and memory for each seed peer. Default: 500m and 1Gi requested, at most 4 CPUs and 8Gi; the chart asks for 8 CPUs and 16Gi, for seed peers serving a large cluster
+		// +ui:advanced
+		// +ui:label=Resources
+		resources?: {
+			// +usage=What it is guaranteed
+			// +ui:label=Requests
+			requests?: {
+				// +usage=CPU, in cores (0.5) or millicores (500m)
+				// +ui:placeholder=100m
+				// +ui:label=CPU
+				// +ui:type=CPU
+				cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
+				// +usage=Memory, in bytes or with a suffix such as Mi or Gi
+				// +ui:placeholder=128Mi
+				// +ui:type=Memory
+				memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+			}
+			// +usage=The most it may use
+			// +ui:label=Limits
+			limits?: {
+				// +usage=CPU, in cores (0.5) or millicores (500m)
+				// +ui:placeholder=500m
+				// +ui:label=CPU
+				// +ui:type=CPU
+				cpu?: string & =~"^[0-9]+(\\.[0-9]+)?m?$" | number & >=0
+				// +usage=Memory, in bytes or with a suffix such as Mi or Gi
+				// +ui:placeholder=512Mi
+				// +ui:type=Memory
+				memory?: string & =~"^[0-9]+(\\.[0-9]+)?([KMGTPE]i|[kMGTPE])?$"
+			}
+		}
 	}
 	// +usage=When the client on each node clears its cache, as a percentage of its disk
 	// +ui:advanced
