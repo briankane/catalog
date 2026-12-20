@@ -8,7 +8,7 @@ _k3s: "/var/lib/rancher/k3s/agent/etc/containerd/config.toml"
 
 "installs the dragonfly chart 1.11.3, released as dragonfly in dragonfly-system after the addon's own pieces": test.#AddonRender & _a & {
 	expect: components: dragonfly: {
-		dependsOn: ["dragonfly-namespace", "dragonfly-secrets-access", =~"^dragonfly-secrets-[0-9a-f]{10}$", "dragonfly-database", "dragonfly-cache"] @exact()
+		dependsOn: ["dragonfly-namespace", "dragonfly-config", "dragonfly-secrets-access", =~"^dragonfly-secrets-[0-9a-f]{10}$", "dragonfly-database", "dragonfly-cache"] @exact()
 		properties: {
 			chart: {source: "dragonfly", repoURL: "https://dragonflyoss.github.io/helm-charts", version: "1.11.3"}
 			release: {name: "dragonfly", namespace: "dragonfly-system"}
@@ -140,7 +140,7 @@ _k3s: "/var/lib/rancher/k3s/agent/etc/containerd/config.toml"
 				securityContext?: _|_
 			}] @exact()
 		}
-		"dragonfly-namespace": properties: objects: [{
+		"dragonfly-config": properties: objects: [{
 			kind: "ConfigMap"
 			metadata: {name: "dragonfly-dfinit", namespace: "dragonfly-system"}
 			data: "dfinit.yaml": "{\"proxy\":{\"addr\":\"http://127.0.0.1:4001\"},\"containerRuntime\":{\"containerd\":{\"configPath\":\"/etc/containerd/config.toml\",\"proxyAllRegistries\":false,\"registries\":[{\"hostNamespace\":\"docker.io\",\"serverAddr\":\"https://index.docker.io\",\"capabilities\":[\"pull\",\"resolve\"]},{\"hostNamespace\":\"ghcr.io\",\"serverAddr\":\"https://ghcr.io\",\"capabilities\":[\"pull\",\"resolve\"]},{\"hostNamespace\":\"registry.k8s.io\",\"serverAddr\":\"https://registry.k8s.io\",\"capabilities\":[\"pull\",\"resolve\"]},{\"hostNamespace\":\"quay.io\",\"serverAddr\":\"https://quay.io\",\"capabilities\":[\"pull\",\"resolve\"]}]}}}"
@@ -152,7 +152,7 @@ _k3s: "/var/lib/rancher/k3s/agent/etc/containerd/config.toml"
 	parameter: {containerdConfig: _k3s, registries: ["ghcr.io"], allRegistries: true}
 	expect: components: {
 		dragonfly: properties: values: client: extraVolumes: [{}, {}, {}, {hostPath: path: "/var/lib/rancher/k3s/agent/etc/containerd"}, {hostPath: path: _k3s}]
-		"dragonfly-namespace": properties: objects: [{
+		"dragonfly-config": properties: objects: [{
 			kind: "ConfigMap"
 			data: "dfinit.yaml": =~#"\{"containerd":\{"configPath":"/var/lib/rancher/k3s/agent/etc/containerd/config.toml","proxyAllRegistries":true,"registries":\[\{"hostNamespace":"ghcr.io","serverAddr":"https://ghcr.io","capabilities":\["pull","resolve"\]\}\]\}"#
 		}] @contains()
@@ -172,7 +172,7 @@ _k3s: "/var/lib/rancher/k3s/agent/etc/containerd/config.toml"
 			extraInitContainers?: _|_
 			extraVolumes?:        _|_
 		}
-		"dragonfly-namespace": properties: objects: [{kind: "ConfigMap"}] @contains() @not()
+		"dragonfly-config"?: _|_
 	}
 }
 
@@ -184,7 +184,7 @@ _k3s: "/var/lib/rancher/k3s/agent/etc/containerd/config.toml"
 			extraInitContainers?: _|_
 			extraVolumes?:        _|_
 		}
-		"dragonfly-namespace": properties: objects: [{kind: "ConfigMap"}] @contains() @not()
+		"dragonfly-config"?: _|_
 	}
 }
 
@@ -200,7 +200,7 @@ _k3s: "/var/lib/rancher/k3s/agent/etc/containerd/config.toml"
 "p2p runs no manager, database, cache or Secrets Job, and the crate's line off": test.#AddonRender & _p2p & {
 	expect: components: {
 		dragonfly: {
-			dependsOn: ["dragonfly-namespace"] @exact()
+			dependsOn: ["dragonfly-namespace", "dragonfly-config"] @exact()
 			properties: values: {
 				manager: {enable: false} @exact()
 				externalPostgres?: _|_
@@ -319,7 +319,7 @@ _preheatLine: {
 }
 
 "keeps the manager's REST port, where sign-up is open, to vela-system and namespaces allowed to preheat": test.#AddonRender & _a & {
-	expect: components: "dragonfly-namespace": properties: objects: [{
+	expect: components: "dragonfly-config": properties: objects: [{
 		kind: "NetworkPolicy"
 		metadata: {name: "dragonfly-manager-rest", namespace: "dragonfly-system"}
 		spec: {
@@ -340,7 +340,7 @@ _preheatLine: {
 }
 
 "no network policy in p2p mode, with no manager": test.#AddonRender & _p2p & {
-	expect: components: "dragonfly-namespace": properties: objects: [{kind: "NetworkPolicy"}] @contains() @not()
+	expect: components: "dragonfly-config": properties: objects: [{kind: "NetworkPolicy"}] @contains() @not()
 }
 
 "a console root password Secret of your own replaces the generated one": test.#AddonRender & _a & {
@@ -553,7 +553,7 @@ _preheatLine: {
 
 "chartInstall false: the definitions alone": test.#AddonRender & _a & {
 	parameter: chartInstall: false
-	expect: application: spec: components: [{name: =~"^dragonfly(-namespace|-database|-cache|-secrets-.*)?$"}] @contains() @not()
+	expect: application: spec: components: [{name: =~"^dragonfly(-namespace|-config|-database|-cache|-secrets-.*)?$"}] @contains() @not()
 	expect: components: "crate-dragonfly": _preheatLine
 	expect: plan: {
 		scenarios: {managed: false, preheat: true}
@@ -566,7 +566,7 @@ _preheatLine: {
 	expect: plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
 	expect: components: dragonfly: {
 		type: "k8s-objects"
-		dependsOn: ["dragonfly-namespace", "dragonfly-secrets-access", =~"^dragonfly-secrets-", "dragonfly-database", "dragonfly-cache"] @exact()
+		dependsOn: ["dragonfly-namespace", "dragonfly-config", "dragonfly-secrets-access", =~"^dragonfly-secrets-", "dragonfly-database", "dragonfly-cache"] @exact()
 		properties: objects: [{kind: "HelmRepository"}, {kind: "HelmRelease", spec: {releaseName: "dragonfly", targetNamespace: "dragonfly-system"}}] @contains()
 	}
 }
@@ -624,6 +624,26 @@ _preheatLine: {
 	expect: application: spec: policies: [{
 		type: "override"
 		name: "dragonfly-install"
-		properties: selector: ["dragonfly-namespace", "dragonfly-secrets-access", =~"^dragonfly-secrets-[0-9a-f]{10}$", "dragonfly-database", "dragonfly-cache", "dragonfly"] @exact()
+		properties: selector: ["dragonfly-namespace", "dragonfly-config", "dragonfly-secrets-access", =~"^dragonfly-secrets-[0-9a-f]{10}$", "dragonfly-database", "dragonfly-cache", "dragonfly"] @exact()
 	}] @contains()
+}
+
+// KubeVela's pre-dispatch dry run refuses a namespaced object whose Namespace the same component creates.
+"the Namespace is a component of its own, and the rest of the addon's objects wait for it": test.#AddonRender & _a & {
+	expect: components: {
+		"dragonfly-namespace": properties: objects: [{kind: "Namespace"}] @exact()
+		"dragonfly-config": {
+			dependsOn: ["dragonfly-namespace"] @exact()
+			properties: objects: [{kind: "ConfigMap"}, {kind: "NetworkPolicy"}] @exact()
+		}
+	}
+}
+
+"p2p's config holds dfinit's ConfigMap alone": test.#AddonRender & _p2p & {
+	expect: components: "dragonfly-config": properties: objects: [{kind: "ConfigMap"}] @exact()
+}
+
+"no config component with nothing in it": test.#AddonRender & _p2p & {
+	parameter: runtime: "none"
+	expect: components: "dragonfly-config"?: _|_
 }

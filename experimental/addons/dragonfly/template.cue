@@ -279,8 +279,8 @@ _values: {
 	}
 }
 
-// The Namespace, at the Pod Security level the client's host access needs, with dfinit's config and the policy
-// keeping the manager's REST port, where sign-up is open, to KubeVela and the namespaces allowed to preheat.
+// The Namespace, at the Pod Security level the client's host access needs. On its own: KubeVela's pre-dispatch dry
+// run refuses a namespaced object whose Namespace the same component creates.
 _base: {
 	name: "dragonfly-namespace"
 	type: "k8s-objects"
@@ -294,31 +294,41 @@ _base: {
 				"pod-security.kubernetes.io/warn":    "privileged"
 			}
 		}
-	}, if _ownDfinit {
-		apiVersion: "v1"
-		kind:       "ConfigMap"
-		metadata: {name: "dragonfly-dfinit", namespace: _namespace}
-		data: "dfinit.yaml": json.Marshal(_dfinitConfig)
-	}, if _managed {
-		apiVersion: "networking.k8s.io/v1"
-		kind:       "NetworkPolicy"
-		metadata: {name: "dragonfly-manager-rest", namespace: _namespace}
-		spec: {
-			podSelector: matchLabels: {app: _release, component: "manager"}
-			policyTypes: ["Ingress"]
-			ingress: [{
-				// The console and the open API.
-				ports: [{port: 8080, protocol: "TCP"}]
-				from: [
-					{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "vela-system"},
-					{namespaceSelector: matchLabels: "dragonfly.oam.dev/preheat": "true"},
-				]
-			}, {
-				// gRPC for the schedulers and peers, on the hosts' network too, and metrics.
-				ports: [{port: 65003, protocol: "TCP"}, {port: 8000, protocol: "TCP"}]
-			}]
-		}
 	}]
+}
+
+// dfinit's config, and the policy keeping the manager's REST port, where sign-up is open, to KubeVela and the
+// namespaces allowed to preheat.
+_configObjects: [if _ownDfinit {
+	apiVersion: "v1"
+	kind:       "ConfigMap"
+	metadata: {name: "dragonfly-dfinit", namespace: _namespace}
+	data: "dfinit.yaml": json.Marshal(_dfinitConfig)
+}, if _managed {
+	apiVersion: "networking.k8s.io/v1"
+	kind:       "NetworkPolicy"
+	metadata: {name: "dragonfly-manager-rest", namespace: _namespace}
+	spec: {
+		podSelector: matchLabels: {app: _release, component: "manager"}
+		policyTypes: ["Ingress"]
+		ingress: [{
+			// The console and the open API.
+			ports: [{port: 8080, protocol: "TCP"}]
+			from: [
+				{namespaceSelector: matchLabels: "kubernetes.io/metadata.name": "vela-system"},
+				{namespaceSelector: matchLabels: "dragonfly.oam.dev/preheat": "true"},
+			]
+		}, {
+			// gRPC for the schedulers and peers, on the hosts' network too, and metrics.
+			ports: [{port: 65003, protocol: "TCP"}, {port: 8000, protocol: "TCP"}]
+		}]
+	}
+}]
+_config: {
+	name: "dragonfly-config"
+	type: "k8s-objects"
+	dependsOn: [_base.name]
+	properties: objects: _configObjects
 }
 
 // _secrets generates what managed mode reads, each once, into the namespace that reads it, owned by a Role there that
@@ -461,6 +471,7 @@ _cacheServer: {
 
 _own: [
 	if parameter.chartInstall {_base},
+	if parameter.chartInstall if len(_configObjects) > 0 {_config},
 	if parameter.chartInstall && _managed {_secretsAccess},
 	if parameter.chartInstall && _managed {_secretsJob},
 	if parameter.chartInstall && _managed {_database},
