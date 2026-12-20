@@ -230,7 +230,7 @@ spec:
           - "-@dangerous"
 ```
 
-The operator generates the user's password into a Secret named for the component, `catalog-reader`, beside its
+The operator generates the user's password into a Secret named for the component, `catalog-reader-valkey-user`, beside its
 username, the host, the port and a connection URI; `password` names a Secret of yours instead. `keys` are key
 patterns (`~` reads and writes, `%R~` reads only, `%W~` writes only), and `commands` allow and deny commands and
 categories in order. By default a user reads and writes every key, without the admin and dangerous commands; granting

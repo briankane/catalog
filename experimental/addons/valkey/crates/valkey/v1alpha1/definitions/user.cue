@@ -25,7 +25,7 @@ user: {
 				$refused: [for c in $conds if c.type == "Accepted" if c.status == "False" {c}]
 				message: [
 					if len($refused) > 0 {"Valkey refused the user's rules: \([if $refused[0].message != _|_ {$refused[0].message}, if $refused[0].reason != _|_ {$refused[0].reason}, "see kubectl describe valkeyuser"][0])"},
-					if len($ready) > 0 if $ready[0].status == "True" {"Ready: password in Secret \([if $o.status.secretName != _|_ {$o.status.secretName}, *$o.metadata.name | ""][0])"},
+					if len($ready) > 0 if $ready[0].status == "True" {"Ready: password in Secret \([if $o.status.secretName != _|_ {$o.status.secretName}, if $o.metadata.name != _|_ {"\($o.metadata.name)-valkey-user"}, ""][0])"},
 					if len($ready) > 0 {"\(*$ready[0].reason | "NotReady"): \(*$ready[0].message | "waiting for the operator")"},
 					"Waiting for the operator to make the user",
 				][0]
@@ -68,7 +68,7 @@ template: {
 		// +usage=The ACL user's name. Default: the component's name
 		// +ui:label=Username
 		username?: =~"^[A-Za-z0-9][A-Za-z0-9._@:-]*$"
-		// +usage=The Secret holding the user's password, in the same namespace. Default: the operator generates one into a Secret named for the component, beside the username, host, port and a URI
+		// +usage=The Secret holding the user's password, in the same namespace. Default: the operator generates one into a Secret named for the component with -valkey-user on the end, beside the username, host, port and a URI
 		// +ui:label=Password Secret
 		password?: {
 			// +usage=Name of the Secret

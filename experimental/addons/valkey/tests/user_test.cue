@@ -75,7 +75,7 @@ _live: {
 	spec: {valkeyRef: name: "cache", username: "orders-api"}
 	status: {
 		observedGeneration: 1
-		secretName:         "orders"
+		secretName:         "orders-valkey-user"
 		username:           "orders-api"
 		conditions: [{type: "Ready", status: "True", reason: "Ready"}, {type: "Accepted", status: "True"}, {type: "SecretReady", status: "True"}]
 	}
@@ -86,9 +86,19 @@ _live: {
 	observed: output: _live
 	expect: {
 		healthy: true
-		message: "Ready: password in Secret orders"
-		details: {username: "orders-api", secret: "orders", cluster: "cache"}
+		message: "Ready: password in Secret orders-valkey-user"
+		details: {username: "orders-api", secret: "orders-valkey-user", cluster: "cache"}
 	}
+}
+
+"names the operator's Secret before the status carries it": test.#ComponentStatus & _u & {
+	parameter: cluster: "cache"
+	observed: output: {
+		metadata: {name: "orders", namespace: "valkey", generation: 1}
+		spec: valkeyRef: name: "cache"
+		status: {observedGeneration: 1, conditions: [{type: "Ready", status: "True", reason: "Ready"}]}
+	}
+	expect: message: "Ready: password in Secret orders-valkey-user"
 }
 
 "unhealthy until the operator takes up the spec": test.#ComponentStatus & _u & {

@@ -2,7 +2,7 @@ The component makes an ACL user of a Valkey in the same namespace, for one appli
 channels and commands it is granted. By default it reads and writes every key, without the admin and dangerous
 commands; `+@all`, `+@admin` and `+@dangerous` need `allowAdmin`.
 
-Its password is one the operator generates into a Secret named for the component, beside the username, host, port
+Its password is one the operator generates into a Secret named `<component>-valkey-user`, beside the username, host, port
 and a connection URI, or one from a Secret `password` names. The component never holds it. `username` can't be
 `default`, which is the Valkey's own.
 

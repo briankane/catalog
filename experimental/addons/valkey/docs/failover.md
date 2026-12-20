@@ -5,9 +5,9 @@ title: Failover
 A Valkey Cluster keeps going when a node is lost: each shard's primary has replicas (`replicas`, one by default), and
 when a primary stops answering, its replicas elect one of themselves in its place, as Valkey Cluster always does.
 That election needs the other primaries to agree, and it promotes only a replica that has kept up. The operator steps
-in only where Valkey can't: when a primary comes back as a new, empty node, its old identity lost with its volume, so
-nobody is left to fail over from. Then the operator promotes a replica with `CLUSTER FAILOVER TAKEOVER`, which needs
-nobody's agreement.
+in only where Valkey can't: when a primary's volume is lost and no election promotes a replica (too few primaries left
+to vote, say), the primary comes back as a new, empty node, its old identity gone, and its slots go unserved. Then the
+operator promotes the replica with the most data with `CLUSTER FAILOVER TAKEOVER`, which needs nobody's agreement.
 
 A takeover can lose writes. If the old primary was still taking writes on the far side of a partition, whatever it
 acknowledged after the split goes when it rejoins as a replica. So who approves one depends on what the data is
