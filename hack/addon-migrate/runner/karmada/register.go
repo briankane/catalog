@@ -64,8 +64,9 @@ type Register struct {
 	Out       io.Writer
 }
 
-// MinLeft is how long a certificate must still run for the register step to leave it.
-const MinLeft = 5 * time.Minute
+// MinLeft is how long a certificate must still run for the register step to leave it: the agent renews its own
+// when a fifth is left, so anything still running is the agent's to renew.
+const MinLeft = 30 * time.Second
 
 // Run is the register step. It fails with what the member's admin must do, when it can't join.
 func (r *Register) Run(ctx context.Context) error {

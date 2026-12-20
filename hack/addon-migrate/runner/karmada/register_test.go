@@ -115,8 +115,16 @@ func TestRegisterJoins(t *testing.T) {
 		require.NoError(t, m.reg.Run(context.Background()))
 		require.Empty(t, m.created)
 	})
+	t.Run("leaves a certificate with two minutes to run to the agent, which renews it", func(t *testing.T) {
+		now := m.now
+		m.now = m.now.Add(24*time.Hour - 2*time.Minute)
+		m.created = nil
+		require.NoError(t, m.reg.Run(context.Background()))
+		require.Empty(t, m.created)
+		m.now = now
+	})
 	t.Run("refuses to use a token twice", func(t *testing.T) {
-		m.now = m.now.Add(24*time.Hour - 4*time.Minute)
+		m.now = m.now.Add(24*time.Hour - 10*time.Second)
 		require.ErrorContains(t, m.reg.Run(context.Background()), "join token abc123 has been used already")
 	})
 	t.Run("asks again once the certificate is near its end, with a fresh token", func(t *testing.T) {
