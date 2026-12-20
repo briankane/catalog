@@ -396,9 +396,9 @@ _scoped: {
 	expect: plan: dependencies: [{name: "cert-manager", version: ">=2.2.0", scenarios: ["operators"]}] @exact()
 }
 
-"version takes the one pair the addon carries": test.#AddonRender & _a & {
+"version takes the one pair the addon carries, and names it": test.#AddonRender & _a & {
 	parameter: version: "2.22.0"
-	expect: error: =~"2.22.0"
+	expect: error: =~"version 2.22.0 isn't one this addon installs: it installs 2.23.3"
 }
 
 "1.0.0's namespace is accepted and ignored": test.#AddonRender & _a & {

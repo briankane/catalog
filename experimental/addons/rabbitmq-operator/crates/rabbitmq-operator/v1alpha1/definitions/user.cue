@@ -54,14 +54,17 @@ template: {
 		metadata: name: context.name
 		spec: {
 			rabbitmqClusterReference: Ref
-			tags:                     parameter.tags
-			if parameter.password.secret != _|_ {importCredentialsSecret: name: parameter.password.secret}
-			if parameter.password.secret == _|_ {usernameFromMeta: true}
+			tags:                     Tags
+			if parameter.password != _|_ {importCredentialsSecret: name: parameter.password.secret}
+			if parameter.password == _|_ {usernameFromMeta: true}
 		}
 	}
 
+	let Tags = [if parameter.tags != _|_ {parameter.tags}, []][0]
+	let Perms = [if parameter.permissions != _|_ {parameter.permissions}, []][0]
+
 	outputs: {
-		for p in parameter.permissions {
+		for p in Perms {
 			"permission-\((Slug & {vhost: p.vhost}).out)": {
 				apiVersion: "rabbitmq.com/v1beta1"
 				kind:       "Permission"
@@ -76,11 +79,11 @@ template: {
 		}
 	}
 
-	let Slugs = [for p in parameter.permissions {(Slug & {vhost: p.vhost}).out}]
+	let Slugs = [for p in Perms {(Slug & {vhost: p.vhost}).out}]
 	errs: [
-		if !parameter.allowAdmin for t in parameter.tags if t == "administrator" {"tags gives the user administrator, which may change every user and vhost on the broker: set allowAdmin to mean it"},
-		for i, a in parameter.permissions for j, b in parameter.permissions if i < j && a.vhost == b.vhost {"permissions lists vhost \(a.vhost) twice"},
-		for i, a in Slugs for j, b in Slugs if i < j && a == b if parameter.permissions[i].vhost != parameter.permissions[j].vhost {"vhosts \(parameter.permissions[i].vhost) and \(parameter.permissions[j].vhost) give their Permissions the same name: rename one"},
+		if !parameter.allowAdmin for t in Tags if t == "administrator" {"tags gives the user administrator, which may change every user and vhost on the broker: set allowAdmin to mean it"},
+		for i, a in Perms for j, b in Perms if i < j && a.vhost == b.vhost {"permissions lists vhost \(a.vhost) twice"},
+		for i, a in Slugs for j, b in Slugs if i < j && a == b if Perms[i].vhost != Perms[j].vhost {"vhosts \(Perms[i].vhost) and \(Perms[j].vhost) give their Permissions the same name: rename one"},
 	]
 
 	parameter: {
@@ -94,18 +97,17 @@ template: {
 			// +ui:label=Namespace
 			namespace?: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
 		}
-		// +usage=Where the user's password comes from: the topology operator generates one, with the component's name as the username, or takes both from a Secret you made
+		// +usage=Takes the username and password from a Secret you made. Left out, the topology operator generates a password, with the component's name as the username
 		// +ui:label=Password
-		// +ui:oneOf
-		password: *{} | {
+		password?: {
 			// +usage=Name of a Secret in the Application's namespace holding the keys username and password
 			// +ui:label=Secret
 			// +ui:type=SecretSelect
-			secret?: string
+			secret: string & !=""
 		}
 		// +usage=Management tags: management and monitoring open the HTTP API and its UI, policymaker lets the user set policies. None leaves the user to messaging alone
 		// +ui:label=Tags
-		tags: *[] | [..."management" | "policymaker" | "monitoring" | "administrator" | "impersonator"]
+		tags?: [..."management" | "policymaker" | "monitoring" | "administrator" | "impersonator"]
 		// +usage=Allow the administrator tag
 		// +ui:advanced
 		// +ui:label=Allow Administrator
@@ -114,7 +116,7 @@ template: {
 		// +ui:label=Permissions
 		// +ui:rowKey=vhost
 		// +ui:itemLabel=vhost
-		permissions: *[] | [...{
+		permissions?: [...{
 			// +usage=The vhost
 			// +ui:label=Vhost
 			vhost: *"/" | string & !=""

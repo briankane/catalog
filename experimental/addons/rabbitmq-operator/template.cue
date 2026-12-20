@@ -19,7 +19,8 @@ import (
 // stay. An upgrade from 1.x, which ran Bitnami's chart through Flux, runs migrations around the deploy: see
 // migrations/.
 
-_release: _operators[parameter.version]
+_known: [for v, _ in _operators {v}]
+_release: [if _operators[parameter.version] != _|_ {_operators[parameter.version]}, _operators[_known[0]]][0]
 
 _topology: "deploy-rabbitmq-operator"
 
@@ -35,6 +36,9 @@ _makesRabbitmq: list.Contains(_watched, "rabbitmq")
 
 // Addon templates take no errs, so a refusal is a conflict whose path is the message.
 _problems: [
+	if _operators[parameter.version] == _|_ {
+		"version \(parameter.version) isn't one this addon installs: it installs \(strings.Join(_known, ", "))"
+	},
 	if _everywhere && len(parameter.namespaces) > 1 {
 		"namespaces lists \"*\" beside other namespaces: \"*\" already means every namespace, so list it alone"
 	},

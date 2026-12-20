@@ -2,7 +2,7 @@ parameter: {
 	// +usage=The RabbitMQ cluster-operator release to install, paired with messaging-topology-operator 1.20.6. It runs RabbitMQ 4.3 and 4.4 clusters. The operators' objects are part of the addon, so a newer operator comes with a newer addon version. Every operator upgrade restarts each RabbitMQ cluster's pods once, one at a time
 	// +ui:label=Operator Version
 	// +ui:optionLabel=2.23.3:2.23.3 (RabbitMQ 4.3, 4.4)
-	version: *"2.23.3" | "2.23.3"
+	version: *"2.23.3" | string
 	// +usage=Install the operators, their CRDs and the addon's admission policies on the clusters in clusters. Off, the addon installs its definitions and its admission policies alone, for a cluster whose operators someone else runs
 	// +ui:label=Install Operators
 	installOperator: *true | bool
