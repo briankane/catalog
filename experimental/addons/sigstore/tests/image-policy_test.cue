@@ -22,7 +22,7 @@ _pub: "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample\n
 		kind:       "ClusterImagePolicy"
 		metadata: name: "kubevela-images"
 		spec: {
-			images: [{glob: "docker.io/oamdev/vela-core**"}] @exact()
+			images: [{glob: "index.docker.io/oamdev/vela-core**"}] @exact()
 			mode:   "enforce"
 			match?: _|_
 			authorities: [{
@@ -239,4 +239,23 @@ _pub: "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample\n
 	parameter: _keyless
 	observed: output: {}
 	expect: {healthy: false, message: "Waiting for policy-controller to accept it"}
+}
+
+// policy-controller matches globs against the reference as it normalises it, so Docker Hub is index.docker.io.
+"Docker Hub globs are written as policy-controller matches them": test.#ComponentRender & _p & {
+	parameter: {
+		images: ["docker.io/oamdev/vela-core**", "oamdev/vela-cli**", "nginx*", "index.docker.io/library/redis*", "ghcr.io/acme/**", "localhost:5000/app*", "registry.internal/team/**"]
+		verify: allow: {}
+	}
+	expect: output: spec: {
+		images: [
+			{glob: "index.docker.io/oamdev/vela-core**"},
+			{glob: "index.docker.io/oamdev/vela-cli**"},
+			{glob: "index.docker.io/library/nginx*"},
+			{glob: "index.docker.io/library/redis*"},
+			{glob: "ghcr.io/acme/**"},
+			{glob: "localhost:5000/app*"},
+			{glob: "registry.internal/team/**"},
+		] @exact()
+	}
 }

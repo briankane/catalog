@@ -72,7 +72,7 @@ template: {
 		kind:       "ClusterImagePolicy"
 		metadata: name: context.name
 		spec: {
-			images: [for g in parameter.images {glob: g}]
+			images: [for g in parameter.images {glob: (#Hub & {in: g}).out}]
 			mode: parameter.mode
 			if parameter.appliesTo == "opted-in" {
 				match: [for k in Kinds {k & {selector: matchLabels: "sigstore.oam.dev/policy": context.name}}]
@@ -120,6 +120,25 @@ template: {
 		}
 	}
 
+	// policy-controller matches a glob against the reference as it normalises it, where Docker Hub is index.docker.io
+	// and an official image is under library/, so a glob is written that way too.
+	#Hub: {
+		in: string
+		let First = strings.Split(in, "/")[0]
+		let Hub = !strings.Contains(in, "/") || !(strings.Contains(First, ".") || strings.Contains(First, ":") || First == "localhost")
+		let Path = [
+			if strings.HasPrefix(in, "docker.io/") {strings.TrimPrefix(in, "docker.io/")},
+			if strings.HasPrefix(in, "index.docker.io/") {strings.TrimPrefix(in, "index.docker.io/")},
+			if Hub {in},
+			"",
+		][0]
+		out: [
+			if Path != "" if !strings.Contains(Path, "/") {"index.docker.io/library/\(Path)"},
+			if Path != "" {"index.docker.io/\(Path)"},
+			in,
+		][0]
+	}
+
 	let KeyCount = len([for f in ["publicKey", "secretRef", "kms"] if V.key != _|_ if V.key[f] != _|_ {f}])
 	errs: [
 		if context.appNamespace != "vela-system" {
@@ -150,7 +169,7 @@ template: {
 	]
 
 	parameter: {
-		// +usage=Image references this policy covers, as globs: ghcr.io/acme/** for every image under ghcr.io/acme, docker.io/library/nginx* for a repository and its tags. A pod whose image matches no policy is admitted, warned or refused as the addon's noMatch says
+		// +usage=Image references this policy covers, as globs: ghcr.io/acme/** for every image under ghcr.io/acme, nginx* for a repository and its tags, Docker Hub's written as policy-controller matches them (index.docker.io/library/nginx*). A pod whose image matches no policy is admitted, warned or refused as the addon's noMatch says
 		// +ui:label=Images
 		// +ui:placeholder=ghcr.io/acme/**
 		images: [string, ...=~"^[^\\s]+$"]

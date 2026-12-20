@@ -152,7 +152,7 @@ _internalPolicy: yaml.Unmarshal(#"""
 "image-policy page: vela-core only when KubeVela's release workflow signed it": test.#ComponentRender & _comp & {
 	_page: _kubevelaImagesPage
 	expect: output: spec: {
-		images: [{glob: "docker.io/oamdev/vela-core**"}]
+		images: [{glob: "index.docker.io/oamdev/vela-core**"}]
 		authorities: [{keyless: identities: [{
 			issuer:        "https://token.actions.githubusercontent.com"
 			subjectRegExp: "^https://github.com/kubevela/kubevela/\\.github/workflows/registry\\.yml@refs/tags/v.*$"

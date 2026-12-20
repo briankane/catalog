@@ -11,6 +11,10 @@ Applications in `vela-system`.
 | `allow` | always, unchecked |
 | `deny` | never, with `message` if given |
 
+`images` are globs over image references. policy-controller matches them as it normalises a reference, where Docker
+Hub is `index.docker.io` and its official images are under `library/`, so the component writes `docker.io/oamdev/*`,
+`oamdev/*` and `nginx*` as `index.docker.io/oamdev/*` and `index.docker.io/library/nginx*`.
+
 A private key is refused, without being repeated in the error. `format: bundle` reads cosign v3's bundle signatures;
 `legacy`, the default, reads cosign's earlier ones. `attestations` asks for signed attestations too, by predicate
 type, each optionally checked by a CUE or Rego policy. `mode: warn` admits what it would refuse, with a warning.
