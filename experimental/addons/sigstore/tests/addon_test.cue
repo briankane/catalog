@@ -209,6 +209,19 @@ _selector: {matchExpressions: [
 	}
 }
 
+// A plain helm install --create-namespace leaves cosign-system owned by no Application.
+"takes over the cosign-system Namespace a plain Helm install made": test.#AddonRender & _a & {
+	expect: application: spec: policies: [{
+		type: "take-over"
+		properties: rules: [{selector: {componentNames: ["sigstore-namespace"], resourceTypes: ["Namespace"]} @exact()}] @exact()
+	}] @contains()
+}
+
+"takes over no Namespace without the chart install": test.#AddonRender & _a & {
+	parameter: chartInstall: false
+	expect: application: spec: policies: [{properties: rules: [{selector: componentNames: ["sigstore-namespace"]}]}] @contains() @not()
+}
+
 "names both CRDs for the owners check": test.#AddonRender & _a & {
 	expect: application: spec: workflow: {
 		steps: [{

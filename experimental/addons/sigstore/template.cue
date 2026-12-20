@@ -303,6 +303,13 @@ output: {
 				name: "sigstore-install"
 				properties: selector: [_ns.name, for c in _install.components {c.name}, for c in _inUse {c.name}, _readers.name]
 			},
+			// A plain helm install --create-namespace leaves the namespace owned by no Application; the guard has
+			// already refused any other installer's.
+			if parameter.chartInstall {
+				type: "take-over"
+				name: "sigstore-namespace-take-over"
+				properties: rules: [{selector: {componentNames: [_ns.name], resourceTypes: ["Namespace"]}}]
+			},
 		]
 	}
 }
