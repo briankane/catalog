@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where a cloudtty operator this addon can't take over already runs, such as a Helm release under another name or one in another namespace, as two operators would both start a terminal for every CloudShell. It runs on every install, upgrade and parameter change, ahead of anything else

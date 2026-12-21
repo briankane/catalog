@@ -1,0 +1,13 @@
+name: cloudshell
+version: 1.0.0
+description: Cloud Shell for VelaUX, a terminal in the browser with the vela CLI and kubectl, run by cloudtty's operator as each signed-in user.
+icon: https://raw.githubusercontent.com/cloudtty/cloudtty/main/docs/cloudtty.svg
+url: https://cloudtty.github.io/cloudtty
+
+tags:
+  - Non-CNCF
+  - Application Definition & Image Build
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

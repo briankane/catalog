@@ -1,0 +1,30 @@
+import "vela/test"
+
+_a: addon: ".."
+
+// vela def test applies no upgrades: rules that compare a parameter (kubevela#7969), so the chart downgrade refusal is
+// proved on k3d.
+
+"an upgrade from the 0.0.x addon takes its operator over in place, with no migration Job": test.#AddonRender & _a & {
+	previousVersion: "0.0.12"
+	expect: {
+		components: cloudshell: {type: "helmchart", properties: values: fullnameOverride: "cloudshell-operator-cloudtty"}
+		application: spec: components: [{name: =~"^migrate-"}] @contains() @not()
+		application: spec: policies: [{name: "cloudshell-keep-legacy-crd"}] @contains()
+		application: spec: workflow: steps: [{name: "guard"}, {name: "guard-clean-up"}, {name: "deploy"}, {name: "verify"}, {name: "verify-clean-up"}] @exact()
+	}
+}
+
+"a later chart patch is a plain upgrade": test.#AddonRender & _a & {
+	previousVersion: "1.0.0"
+	previousParameters: version: "0.5.0"
+	parameter: version:          "0.5.1"
+	expect: components: cloudshell: properties: chart: version: "0.5.1"
+}
+
+"a move to Flux hands the release over in place": test.#AddonRender & _a & {
+	previousVersion: "1.0.0"
+	previousParameters: installWith: "vela"
+	parameter: installWith:          "flux"
+	expect: application: spec: policies: [{name: "cloudshell-let-go", type: "garbage-collect", properties: rules: [{selector: {componentNames: ["cloudshell"]}, strategy: "onAppUpdate", propagation: "orphan"}] @contains()}] @contains()
+}
