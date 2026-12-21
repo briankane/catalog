@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where a VelaUX Deployment this addon can't take over already runs in vela-system, such as the velaux-prerelease addon's or one applied by hand, as the chart's objects have the same names. Its own earlier versions and a Helm release named velaux it takes over in place. It runs on every install, upgrade and parameter change, ahead of anything else

@@ -1,0 +1,13 @@
+name: velaux
+version: 2.0.0
+description: VelaUX, the KubeVela UI, installed from its own Helm chart on the hub, with its first admin generated into a Secret, its database URL read from one, and each user's own access through impersonation.
+icon: https://raw.githubusercontent.com/cncf/artwork/main/projects/kubevela/icon/color/kubevela-icon-color.svg
+url: https://kubevela.io
+
+tags:
+  - Incubating
+  - Application Definition & Image Build
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"
