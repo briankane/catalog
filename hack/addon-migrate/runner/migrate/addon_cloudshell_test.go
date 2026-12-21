@@ -123,6 +123,10 @@ func TestCloudshellExistingInstall(t *testing.T) {
 		_, err := runCloudshell(t, PhaseGuard, nil, nil, cloudtty("vela-system", cloudshellOperator, cloudshellImage, map[string]string{"app.oam.dev/name": "platform"}, nil))
 		require.ErrorContains(t, err, "Deployment vela-system/"+cloudshellOperator+" (Application platform). Nothing was changed.")
 	})
+	t.Run("refuses another Application's operator under this addon's release name", func(t *testing.T) {
+		_, err := runCloudshell(t, PhaseGuard, nil, nil, cloudtty("vela-system", cloudshellOperator, cloudshellImage, map[string]string{"app.oam.dev/name": "platform"}, cloudshellHelm("cloudshell")))
+		require.ErrorContains(t, err, "Deployment vela-system/"+cloudshellOperator+" (Application platform). Nothing was changed.")
+	})
 	t.Run("refuses an operator in another namespace, even one of this addon's release name", func(t *testing.T) {
 		_, err := runCloudshell(t, PhaseGuard, nil, nil, cloudtty("cloudtty-system", "cloudshell-cloudtty-controller-manager", cloudshellImage, nil, map[string]string{"meta.helm.sh/release-name": "cloudshell"}))
 		require.ErrorContains(t, err, "Deployment cloudtty-system/cloudshell-cloudtty-controller-manager (Helm release cloudshell).")
@@ -197,8 +201,8 @@ func TestCloudshellOperatorReady(t *testing.T) {
 		require.EqualError(t, err, "operator-ready refused: the cloudtty operator isn't running yet: CRD "+cloudshellCRD+" isn't established yet: waiting for it")
 	})
 	t.Run("waits for a replica still on the old template", func(t *testing.T) {
-		_, err := runCloudshell(t, PhaseVerify, nil, nil, cloudshellCRDObj(true), cloudshellRolledOut(1, 0, 1))
-		require.EqualError(t, err, "operator-ready refused: the cloudtty operator isn't running yet: 0 of 1 ready: waiting for it")
+		_, err := runCloudshell(t, PhaseVerify, nil, nil, cloudshellCRDObj(true), cloudshellRolledOut(2, 1, 2))
+		require.EqualError(t, err, "operator-ready refused: the cloudtty operator isn't running yet: 0 of 2 ready: waiting for it")
 	})
 	t.Run("names what a waiting pod is waiting on", func(t *testing.T) {
 		_, err := runCloudshell(t, PhaseVerify, nil, nil, cloudshellCRDObj(true), cloudshellRolledOut(1, 1, 0), cloudshellPod("op", "ImagePullBackOff"))
