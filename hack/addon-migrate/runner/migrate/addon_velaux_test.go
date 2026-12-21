@@ -19,6 +19,7 @@ package migrate
 import (
 	"bytes"
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -26,15 +27,27 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 // runVelaux runs one of the velaux addon's checks as its Job runs it, against a cluster holding objs.
 func runVelaux(t *testing.T, phase Phase, ctx map[string]interface{}, objs ...client.Object) (string, error) {
 	t.Helper()
+	return runVelauxOn(t, phase, ctx, nil, objs...)
+}
+
+// runVelauxOn is runVelaux through wrap, a client that fails as the API server can.
+func runVelauxOn(t *testing.T, phase Phase, ctx map[string]interface{}, wrap func(client.Client) client.Client, objs ...client.Object) (string, error) {
+	t.Helper()
 	cli := fakeClient(append([]client.Object{migrations(OwnName("velaux"), "velaux", Format, addonEntries(t, "velaux"))}, objs...)...)
+	if wrap != nil {
+		cli = wrap(cli)
+	}
 	singleton.KubeClient.Set(cli)
 	out := &bytes.Buffer{}
 	c := map[string]interface{}{"namespace": "vela-system", "installWith": "vela"}
@@ -90,6 +103,21 @@ func TestVelauxExistingInstall(t *testing.T) {
 	t.Run("refuses a Helm release under another name, naming releaseName", func(t *testing.T) {
 		_, err := runVelaux(t, PhaseGuard, nil, velauxServer(nil, velauxHelm("ux")))
 		require.EqualError(t, err, "existing-install refused: vela-system/velaux-server is already running, installed by the Helm release ux. Uninstall it first, or set releaseName=ux to take it over. Nothing was changed")
+	})
+	t.Run("refuses when it can't read the server's Deployment, naming why", func(t *testing.T) {
+		forbidden := func(cli client.Client) client.Client {
+			return interceptor.NewClient(cli.(client.WithWatch), interceptor.Funcs{
+				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if key.Name == "velaux-server" {
+						return kerrors.NewForbidden(schema.GroupResource{Group: "apps", Resource: "deployments"}, key.Name, errors.New("no access"))
+					}
+					return c.Get(ctx, key, obj, opts...)
+				},
+			})
+		}
+		_, err := runVelauxOn(t, PhaseGuard, nil, forbidden, velauxServer(nil, nil))
+		require.ErrorContains(t, err, "existing-install refused: can't read the Deployment vela-system/velaux-server here:")
+		require.ErrorContains(t, err, "forbidden")
 	})
 	t.Run("refuses one applied by hand", func(t *testing.T) {
 		_, err := runVelaux(t, PhaseGuard, nil, velauxServer(nil, nil))

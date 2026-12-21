@@ -37,6 +37,10 @@ _a: addon: ".."
 	}
 }
 
+"needs neither Flux nor Argo CD on the vela installer": test.#AddonRender & _a & {
+	expect: plan: dependencies: [{name: "fluxcd" | "argocd"}] @contains() @not()
+}
+
 "runs on the hub alone": test.#AddonRender & _a & {
 	expect: application: spec: policies: [{type: "topology", name: "deploy-velaux", properties: clusters: ["local"] @exact()}] @contains()
 }
@@ -303,6 +307,7 @@ _a: addon: ".."
 	parameter: installWith: "flux"
 	expect: {
 		plan: scenarios: flux: true
+		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
 		components: velaux: {
 			type: "k8s-objects"
 			dependsOn: ["velaux-admin-access", =~"^velaux-admin-"] @exact()
@@ -315,6 +320,7 @@ _a: addon: ".."
 	parameter: installWith: "argo"
 	expect: {
 		plan: scenarios: argo: true
+		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
 		components: velaux: {
 			type: "k8s-objects"
 			properties: objects: [{kind: "Application", spec: source: {chart: "velaux", targetRevision: "1.12.0"}}] @contains()
