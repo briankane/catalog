@@ -58,7 +58,12 @@ _install: {
 		majors: [0]
 	}
 	keepCRDs: true
-	crdJob: urls: ["\(strings.TrimSuffix(parameter.crdsURL, "/"))/v\(parameter.version)/charts/cloudtty/_crds/cloudshell.cloudtty.io_cloudshells.yaml"]
+	crdJob: {
+		urls: ["\(strings.TrimSuffix(parameter.crdsURL, "/"))/v\(parameter.version)/charts/cloudtty/_crds/cloudshell.cloudtty.io_cloudshells.yaml"]
+		// The 0.0.x release holds the CRD as one of its templates, which Helm deletes, and every CloudShell with it, on
+		// the first upgrade that no longer renders it. Helm leaves an object marked keep.
+		script: "kubectl annotate customresourcedefinition \(_crd) helm.sh/resource-policy=keep --overwrite"
+	}
 	crdNames: [_crd]
 	// Each parameter becomes a default, so the same key in parameter.values wins.
 	values: {

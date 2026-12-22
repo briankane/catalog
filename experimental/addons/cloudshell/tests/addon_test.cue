@@ -54,6 +54,13 @@ _a: addon: ".."
 	}] @contains()
 }
 
+"marks the CRD for Helm to keep, as the 0.0.x release holds it as a template its upgrade would delete": test.#AddonRender & _a & {
+	expect: application: spec: components: [{
+		name: =~"^cloudshell-operator-crds-[0-9a-f]{10}$"
+		properties: cmd: ["sh", "-c", =~"kubectl annotate customresourcedefinition cloudshells\\.cloudshell\\.cloudtty\\.io helm\\.sh/resource-policy=keep --overwrite"]
+	}] @contains()
+}
+
 "crdsURL moves the CRD's download to a mirror": test.#AddonRender & _a & {
 	parameter: crdsURL: "https://mirror.example.com/cloudtty/"
 	expect: application: spec: components: [{
