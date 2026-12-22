@@ -19,7 +19,9 @@ one.**
 
 The name can be 22 characters at most, starting with a letter.
 
-The status is healthy once every member and proxy is ready and every user can sign in. Its details give the `host`, `port`,
+The status is healthy once every member and proxy is ready and every user can sign in. The operator doesn't report which
+change it has acted on, so just after a change to a running cluster the status can stay healthy for a few seconds, until the
+first member restarts. Its details give the `host`, `port`,
 `readPort`, the users' `secrets`, the `caSecret` with the CA certificate, and MySQL's `version`.
 
 ## Example
