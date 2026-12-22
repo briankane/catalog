@@ -54,10 +54,10 @@ _a: addon: ".."
 	}] @contains()
 }
 
-"marks the CRD for Helm to keep, as the 0.0.x release holds it as a template its upgrade would delete": test.#AddonRender & _a & {
+"takes the CRD from the 0.0.x install, whose Helm release and Application would each delete it on the upgrade": test.#AddonRender & _a & {
 	expect: application: spec: components: [{
 		name: =~"^cloudshell-operator-crds-[0-9a-f]{10}$"
-		properties: cmd: ["sh", "-c", =~"kubectl annotate customresourcedefinition cloudshells\\.cloudshell\\.cloudtty\\.io helm\\.sh/resource-policy=keep --overwrite"]
+		properties: cmd: ["sh", "-c", =~"kubectl annotate customresourcedefinition cloudshells\\.cloudshell\\.cloudtty\\.io helm\\.sh/resource-policy=keep --overwrite" & =~"kubectl label customresourcedefinition cloudshells\\.cloudshell\\.cloudtty\\.io app\\.oam\\.dev/name- app\\.oam\\.dev/namespace- owner\\.oam\\.dev/kind- owner\\.oam\\.dev/name- owner\\.oam\\.dev/namespace-"]
 	}] @contains()
 }
 

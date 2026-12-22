@@ -60,9 +60,13 @@ _install: {
 	keepCRDs: true
 	crdJob: {
 		urls: ["\(strings.TrimSuffix(parameter.crdsURL, "/"))/v\(parameter.version)/charts/cloudtty/_crds/cloudshell.cloudtty.io_cloudshells.yaml"]
-		// The 0.0.x release holds the CRD as one of its templates, which Helm deletes, and every CloudShell with it, on
-		// the first upgrade that no longer renders it. Helm leaves an object marked keep.
-		script: "kubectl annotate customresourcedefinition \(_crd) helm.sh/resource-policy=keep --overwrite"
+		// The 0.0.x addon rendered the CRD from the chart, so its Helm release and its Application both hold it, and
+		// each deletes it, every CloudShell with it, once the upgrade stops rendering it: Helm leaves an object marked
+		// keep, and KubeVela's garbage collection one that names no owner. A fresh install's CRD has neither mark.
+		script: """
+			kubectl annotate customresourcedefinition \(_crd) helm.sh/resource-policy=keep --overwrite
+			kubectl label customresourcedefinition \(_crd) app.oam.dev/name- app.oam.dev/namespace- owner.oam.dev/kind- owner.oam.dev/name- owner.oam.dev/namespace-
+			"""
 	}
 	crdNames: [_crd]
 	// Each parameter becomes a default, so the same key in parameter.values wins.
