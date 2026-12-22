@@ -45,9 +45,9 @@ _a: addon: ".."
 }
 
 "releaseName tells the guard which Helm release it takes over": test.#AddonRender & _a & {
-	parameter: releaseName: "cloudshell-operator"
+	parameter: releaseName: "shells"
 	expect: {
-		components: "cloudshell-operator": properties: release: name: "cloudshell-operator"
-		application: spec: components: [{name: =~"^guard-", properties: cmd: [_, _, _, _, _, _, =~#""release":"cloudshell-operator""#]}] @contains()
+		components: "cloudshell-operator": properties: release: name: "shells"
+		application: spec: components: [{name: =~"^guard-", properties: cmd: [_, _, _, _, _, _, =~#""release":"shells""#]}] @contains()
 	}
 }
