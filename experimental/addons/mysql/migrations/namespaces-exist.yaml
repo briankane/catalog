@@ -1,0 +1,3 @@
+kind: guard
+phase: guard
+description: Refuses to install where a namespace named in namespaces doesn't exist, as the operator's Role there would fail half way through the install. The addon makes mysql itself. It runs on every install, upgrade and parameter change, on each cluster, ahead of anything else

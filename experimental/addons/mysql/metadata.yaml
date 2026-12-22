@@ -1,0 +1,13 @@
+name: mysql
+version: 1.0.0
+description: MySQL 8.4 for an application, one primary with standbys that take over, run by the Percona Operator for MySQL, with components for clusters, users and scheduled backups to any S3 store.
+icon: https://avatars.githubusercontent.com/u/1683025?v=4
+url: https://docs.percona.com/percona-operator-for-mysql/ps/
+
+tags:
+  - Non-CNCF
+  - Database
+
+system:
+  vela: ">=1.12.0"
+  kubernetes: ">=1.33.0"

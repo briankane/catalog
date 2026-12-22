@@ -1,0 +1,102 @@
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"strings"
+	"vela/test"
+)
+
+_r: {
+	definition: "mysql/v1alpha1/restore"
+	crds: ["crds/mysql.yaml"]
+	context: namespace: "mysql"
+}
+
+_name: "shop-db-\(strings.SliceRunes(hex.Encode(sha256.Sum256("mysql/shop-db/test-step-id")), 0, 10))"
+_s3: {bucket: "shop-backups", region: "us-east-1", credentialsSecret: "shop-backup-s3"}
+
+// The cluster to restore, with its bucket.
+_db: {
+	apiVersion: "ps.percona.com/v1"
+	kind:       "PerconaServerMySQL"
+	metadata: {name: "shop-db", namespace: "mysql"}
+	spec: backup: storages: main: {type: "s3", s3: _s3, verifyTLS: true}
+}
+_ok: {parameter: {cluster: "shop-db", from: *"nightly-1" | string, confirm: "shop-db"}, resources: [_db]}
+
+_reports: {
+	_status: {...}
+	mocks: "vela/kube": "#Apply": {$params: value: kind: "PerconaServerMySQLRestore", $returns: value: status: _status}
+}
+
+"restores a backup by name, in place, and waits": test.#WorkflowStepExec & _r & _ok & {
+	expect: {
+		phase:   "running"
+		message: "Restore of shop-db from nightly-1: Waiting to start"
+		resources: [{
+			apiVersion: "ps.percona.com/v1"
+			kind:       "PerconaServerMySQLRestore"
+			metadata: {name: _name, namespace: "mysql"}
+			spec: {clusterName: "shop-db", backupName: "nightly-1"} @exact()
+		}]
+	}
+}
+
+"restores from where a backup is stored, through the cluster's own bucket and keys": test.#WorkflowStepExec & _r & _ok & {
+	parameter: from: "s3://shop-backups/shop-db-2026-12-22-02:00:00-full"
+	expect: {
+		phase: "running"
+		resources: [{
+			apiVersion: "ps.percona.com/v1"
+			kind:       "PerconaServerMySQLRestore"
+			metadata: {name: _name, namespace: "mysql"}
+			spec: {clusterName: "shop-db", backupSource: {destination: "s3://shop-backups/shop-db-2026-12-22-02:00:00-full", storage: {type: "s3", s3: _s3, verifyTLS: true}}} @exact()
+		}]
+	}
+}
+
+"refuses without the cluster's name in confirm, and makes nothing": test.#WorkflowStepExec & _r & {
+	parameter: {cluster: "shop-db", from: "nightly-1", confirm: "yes"}
+	resources: [_db]
+	expect: {
+		phase:   "failed"
+		message: "confirm is yes, not shop-db: a restore stops the cluster and drops everything written since the backup, so confirm must repeat its name. Nothing was changed"
+		calls: "vela/kube"?: "#Apply"?: _|_
+	}
+}
+
+"refuses a cluster that doesn't exist": test.#WorkflowStepExec & _r & {
+	parameter: {cluster: "shop-db", from: "nightly-1", confirm: "shop-db"}
+	expect: {phase: "failed", message: =~"^can't read PerconaServerMySQL mysql/shop-db: .*not found", calls: "vela/kube": "#Apply"?: _|_}
+}
+
+"refuses a cluster with no bucket": test.#WorkflowStepExec & _r & {
+	parameter: {cluster: "shop-db", from: "nightly-1", confirm: "shop-db"}
+	resources: [{apiVersion: "ps.percona.com/v1", kind: "PerconaServerMySQL", metadata: {name: "shop-db", namespace: "mysql"}, spec: backup: enabled: true}]
+	expect: {phase: "failed", message: "shop-db has no bucket to restore from: set backup.s3 on its cluster component first", calls: "vela/kube": "#Apply"?: _|_}
+}
+
+"refuses a backup in a bucket the cluster doesn't read": test.#WorkflowStepExec & _r & _ok & {
+	parameter: from: "s3://other/shop-db-2026-12-22-02:00:00-full"
+	expect: {phase: "failed", message: =~"is in bucket other, and shop-db reads backups from shop-backups", calls: "vela/kube": "#Apply"?: _|_}
+}
+
+"waits while it runs, saying what the operator says": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: {state: "Running", stateDescription: "Waiting for cluster to become ready after restore"}}) & {
+	expect: {phase: "running", message: "Restore of shop-db from nightly-1: Running: Waiting for cluster to become ready after restore"}
+}
+
+"succeeds once the cluster serves again": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: state: "Succeeded"}) & {
+	expect: {phase: "succeeded", message: "shop-db is back to nightly-1"}
+}
+
+"fails before anything is stopped, saying so": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: {state: "Error", stateDescription: "PerconaServerMySQLBackup nightly-1 in namespace mysql is not found"}}) & {
+	expect: {phase: "failed", message: "Restore of shop-db from nightly-1 refused, and nothing was changed: PerconaServerMySQLBackup nightly-1 in namespace mysql is not found"}
+}
+
+"fails with the cluster stopped, saying so and where to look": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: state: "Failed"}) & {
+	expect: {phase: "failed", message: "Restore of shop-db from nightly-1 failed, and the cluster is still stopped. See the logs of its Job: kubectl -n mysql logs job/xb-restore-\(_name)"}
+}
+
+"fails when the restore can't be made": test.#WorkflowStepExec & _r & _ok & {
+	mocks: "vela/kube": "#Apply": {$params: value: kind: "PerconaServerMySQLRestore", $returns: err: "forbidden"}
+	expect: {phase: "failed", message: "can't make PerconaServerMySQLRestore mysql/\(_name): forbidden"}
+}
