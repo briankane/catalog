@@ -237,13 +237,16 @@ spec:
           - name: DB_HOST
             value: "$(source.db.host)"
           - name: DB_PORT
-            value: "$(source.db.readPort)"
+            value: "$(string(source.db.readPort))"
           - name: DB_PASSWORD
             valueFrom:
               secretKeyRef:
-                name: "$(source.db.secrets.shop)"
+                name: "$(source.db.secret)"
                 key: password
 ```
+
+`secret` is the first user's Secret, or that of the one `user` names. An environment variable takes a string, so a port needs
+`string()` around it.
 
 Sources need KubeVela's `featureGates.enableCelExpressions`. A pod reads Secrets of its own namespace only, so an
 Application elsewhere needs a copy of the user's Secret, and its namespace in `shareWith`.

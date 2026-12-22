@@ -69,11 +69,11 @@ _reportsPage: yaml.Unmarshal(#"""
 	          - name: DB_HOST
 	            value: "$(source.db.host)"
 	          - name: DB_PORT
-	            value: "$(source.db.readPort)"
+	            value: "$(string(source.db.readPort))"
 	          - name: DB_PASSWORD
 	            valueFrom:
 	              secretKeyRef:
-	                name: "$(source.db.secrets.shop)"
+	                name: "$(source.db.secret)"
 	                key: password
 
 	"""#)
@@ -243,13 +243,13 @@ _cataloguePage: yaml.Unmarshal(#"""
 	          - name: DB_HOST
 	            value: "$(source.db.host)"
 	          - name: DB_READ_PORT
-	            value: "$(source.db.readPort)"
+	            value: "$(string(source.db.readPort))"
 	          - name: DB_USER
-	            value: shop
+	            value: "$(source.db.user)"
 	          - name: DB_PASSWORD
 	            valueFrom:
 	              secretKeyRef:
-	                name: "$(source.db.secrets.shop)"
+	                name: "$(source.db.secret)"
 	                key: password
 
 	"""#)
@@ -294,7 +294,7 @@ _step: {
 	context: {name: _reportsPage.metadata.name, namespace: _reportsPage.metadata.namespace}
 	parameter: S.properties
 	resources: [{apiVersion: "ps.percona.com/v1", kind: "PerconaServerMySQL", metadata: {name: "shop-db", namespace: "mysql"}, spec: {mysql: size: 3, users: [{name: "shop", passwordSecretRef: name: "shop-db-shop"}]}}]
-	expect: output: {host: "shop-db-haproxy.mysql.svc", readPort: 3307, secrets: shop: "shop-db-shop"}
+	expect: output: {host: "shop-db-haproxy.mysql.svc", readPort: 3307, secret: "shop-db-shop"}
 }
 
 "the guide's backup now": test.#WorkflowStepExec & _step & {

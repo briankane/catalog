@@ -18,7 +18,7 @@ _db: {
 		spec: {
 			sslSecretName: "shop-db-ssl"
 			mysql: size: _size
-			users: [{name: "shop", passwordSecretRef: {name: "shop-db-shop", key: "password"}}, {name: "reports", passwordSecretRef: {name: "reports-login", key: "password"}}]
+			users: [{name: "shop", dbs: ["shop"], passwordSecretRef: {name: "shop-db-shop", key: "password"}}, {name: "reports", dbs: ["orders", "shop"], passwordSecretRef: {name: "reports-login", key: "password"}}]
 		}
 		status: {state: _state, mysql: version: "8.4.11-11"}
 	}
@@ -33,11 +33,26 @@ _db: {
 		host:      "shop-db-haproxy.shop.svc"
 		port:      3306
 		readPort:  3307
+		user:      "shop"
+		database:  "shop"
+		secret:    "shop-db-shop"
 		secrets: {shop: "shop-db-shop", reports: "reports-login"} @exact()
 		caSecret: "shop-db-ssl"
 		version:  "8.4.11-11"
 		ready:    true
 	} @exact()
+}
+
+"user picks another, with its own Secret and database": test.#SourceExec & _conn & {
+	parameter: {name: "shop-db", user: "reports"}
+	resources: [_db.out]
+	expect: output: {user: "reports", database: "orders", secret: "reports-login"}
+}
+
+"fails on a user the cluster doesn't have, naming it": test.#SourceExec & _conn & {
+	parameter: {name: "shop-db", user: "nobody"}
+	resources: [_db.out]
+	expect: error: =~"shop-db has no user nobody"
 }
 
 "a cluster in another namespace": test.#SourceExec & _conn & {
@@ -61,7 +76,7 @@ _db: {
 "not ready, with no users, before the operator reports anything": test.#SourceExec & _conn & {
 	parameter: name: "shop-db"
 	resources: [{apiVersion: "ps.percona.com/v1", kind: "PerconaServerMySQL", metadata: {name: "shop-db", namespace: "shop"}, spec: mysql: size: 3}]
-	expect: output: {ready: false, version: "", secrets: {} @exact()}
+	expect: output: {ready: false, version: "", user: "", database: "", secret: "", secrets: {} @exact()}
 }
 
 "reads nothing but the cluster": test.#SourceExec & _conn & {

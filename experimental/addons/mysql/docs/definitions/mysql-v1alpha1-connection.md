@@ -1,7 +1,10 @@
 The source reads a MySQL cluster that another component, or another Application, runs, and gives how to reach it: the `host`, the
-`port` for writes and `readPort` for reads, `secrets`, the name of each user's Secret by user name, the `caSecret` with its CA
-certificate, its `version`, and whether it's `ready`. It reads no password: an app takes its own from its user's Secret, by
-name.
+`port` for writes and `readPort` for reads, the `caSecret` with its CA certificate, its `version`, and whether it's `ready`. For
+the user to sign in as, it gives the `user`'s name, its `database` and the name of its `secret`: the first user in the
+cluster's list, or the one the `user` parameter names. A user the cluster doesn't have fails the source. `secrets` holds every
+user's Secret name, by user name. It reads no password: an app takes its own from the Secret.
+
+`port` and `readPort` are numbers and `ready` a boolean, so an environment variable needs `string()` around them.
 
 With one instance, `readPort` is `3306` too, as there's no standby to read from.
 
@@ -35,12 +38,12 @@ spec:
           - name: DB_HOST
             value: "$(source.db.host)"
           - name: DB_READ_PORT
-            value: "$(source.db.readPort)"
+            value: "$(string(source.db.readPort))"
           - name: DB_USER
-            value: shop
+            value: "$(source.db.user)"
           - name: DB_PASSWORD
             valueFrom:
               secretKeyRef:
-                name: "$(source.db.secrets.shop)"
+                name: "$(source.db.secret)"
                 key: password
 ```
