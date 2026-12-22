@@ -146,7 +146,7 @@ template: {
 				clusterType:  "group-replication"
 				autoRecovery: true
 				size:         parameter.instances
-				image: [if parameter.image != _|_ {parameter.image}, "\(Registry)\(Images.mysql[parameter.version])"][0]
+				image: [if parameter.image != _|_ {parameter.image}, "\(Registry)\(*Images.mysql[parameter.version] | Images.mysql["8.4"])"][0]
 				resources:     parameter.resources
 				configuration: Config
 				volumeSpec: persistentVolumeClaim: {
@@ -355,6 +355,7 @@ template: {
 	// Secrets the operator keeps for the cluster itself.
 	let Taken = ["\(context.name)-secrets", "\(context.name)-ssl", "\(context.name)-ca-cert", "\(context.name)-vault", "\(context.name)-psuser-root", "\(context.name)-mysql", "\(context.name)-haproxy", "internal-\(context.name)", Internal]
 	errs: [
+		if Images.mysql[parameter.version] == _|_ {"version \(parameter.version) isn't one this addon runs: 8.4 is the only one so far"},
 		if len(context.name) > 22 {"\(context.name) is \(len(context.name)) characters, and the operator takes a cluster name of 22 at most: name the component something shorter"},
 		if context.name !~ "^[a-z]([-a-z0-9]*[a-z0-9])?$" {"\(context.name) can't name a cluster: start with a letter, and use small letters, digits and dashes"},
 		for u in Users for s in System if strings.ToLower(u.name) == s {"users: \(u.name) is one of the operator's own accounts: name another user"},
@@ -368,10 +369,10 @@ template: {
 		// +usage=Members of the cluster: one primary, the rest standbys that hold every write and take over when it is lost. 1 runs MySQL with no standby: a lost pod or node is an outage until it is back
 		// +ui:label=Instances
 		// +ui:optionLabel=1:1 (no failover)
-		instances: *3 | 1 | 5 | 7
-		// +usage=MySQL release line, on the Percona Server patch this addon release pins
+		instances: 1 | *3 | 5 | 7
+		// +usage=MySQL release line, on the Percona Server patch this addon release pins. 8.4 is the only one so far
 		// +ui:label=MySQL Version
-		version: *"8.4" | "8.4"
+		version: *"8.4" | string
 		// +usage=Users the operator makes, each with its databases and a Secret holding its username, password, host, port, database and uri, the whole connection string. A user taken off the list stays in MySQL, and so does a grant
 		// +ui:label=Users
 		// +ui:rowKey=name

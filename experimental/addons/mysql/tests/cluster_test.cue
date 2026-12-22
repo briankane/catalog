@@ -101,6 +101,11 @@ _managed: "app.kubernetes.io/managed-by": "percona-server-mysql-operator"
 	expect: error:        _
 }
 
+"refuses a MySQL release the addon has no images for": test.#ComponentRender & _c & {
+	parameter: version: "8.0"
+	expect: error:      =~"version 8\\.0 isn't one this addon runs: 8\\.4 is the only one so far"
+}
+
 "refuses no proxies": test.#ComponentRender & _c & {
 	parameter: proxies: 0
 	expect: error:      _
