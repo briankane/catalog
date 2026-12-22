@@ -104,7 +104,19 @@ _disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotation
 	resources: [_db, (_made & {_status: {state: "Succeeded"}}).out, _record]
 	expect: {phase: "succeeded", message: "shop-db is back to nightly-1"}
 	expect: _disarmed
-	expect: calls: "vela/kube": "#Delete": [{$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "shop-db-internal-custom-users", namespace: "mysql"}}}] @exact()
+	expect: calls: "vela/kube": "#Delete": [
+		{$params: {
+			value: {apiVersion: "v1", kind: "Pod", metadata: namespace: "mysql"}
+			filter: {namespace: "mysql", matchingLabels: {"app.kubernetes.io/instance": _name, "app.kubernetes.io/part-of": "percona-server-restore"}} @exact()
+		}},
+		{$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "shop-db-internal-custom-users", namespace: "mysql"}}},
+	] @exact()
+}
+
+"succeeds, saying what still holds the volume, when it can't delete the restore's pods": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: state: "Succeeded"}).out, _record]
+	mocks: "vela/kube": "#Delete": {$params: value: kind: "Pod", $returns: err: "forbidden"}
+	expect: {phase: "succeeded", message: "shop-db is back to nightly-1. The restore's finished pods hold its first volume, and couldn't be deleted: forbidden"}
 }
 
 "succeeds with no record to clear, as for a cluster with no users": test.#WorkflowStepExec & _r & _ok & {
@@ -127,6 +139,7 @@ _disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotation
 "fails with the cluster stopped, saying so and where to look": test.#WorkflowStepExec & _r & _ok & {
 	resources: [_db, (_made & {_status: {state: "Failed"}}).out]
 	expect: {phase: "failed", message: "Restore of shop-db from nightly-1 failed, and the cluster is still stopped. See the logs of its Job: kubectl -n mysql logs job/xb-restore-\(_name)"}
+	expect: calls: "vela/kube": "#Delete"?: _|_
 	expect: _disarmed
 }
 

@@ -366,6 +366,9 @@ passwords both. `deleteVolumes: true` deletes the volumes and the operator's pas
 stays, as do `shop-db-psuser-root`, whose root password is no use any more, and `shop-db-ssl`, with its Certificates where
 cert-manager signed it.
 
+A volume that stays `Terminating` is still named by a pod. A failed restore keeps its pods, for their logs, as does one made
+by hand: delete its Application, or the `ps-restore` itself, and the volume goes.
+
 ## Disabling
 
 `vela addon disable mysql` is refused while an Application uses the addon's definitions, and waits while any MySQL cluster

@@ -58,10 +58,21 @@ template: {
 	}
 	_applied: run.apply.$returns != _|_
 
+	// The restore's Jobs mount the first member's volume, and a volume isn't deleted while a pod names it, finished or
+	// not. A failed restore keeps its pods, for their logs.
+	pods: {
+		if _applied if run.apply.$returns.err == _|_ if _state == "Succeeded" {
+			clear: kube.#Delete & {$params: {
+				value: {apiVersion: "v1", kind: "Pod", metadata: namespace: NS}
+				filter: {namespace: NS, matchingLabels: {"app.kubernetes.io/instance": Name, "app.kubernetes.io/part-of": "percona-server-restore"}}
+			}}
+		}
+	}
+
 	// The backup brought MySQL's users back as they were, and the operator's record says they match their Secrets as they
 	// are: without the record, the operator makes each user again, with the password in its Secret.
 	users: {
-		if _applied if run.apply.$returns.err == _|_ if _state == "Succeeded" {
+		if pods.clear != _|_ {
 			forget: kube.#Delete & {$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "\(parameter.cluster)-internal-custom-users", namespace: NS}}}
 		}
 	}
@@ -90,6 +101,10 @@ template: {
 	}
 	if _outcome.done != _|_ {
 		done: builtin.#Message & {$params: message: _outcome.done}
+	}
+	// A message of its own, after done's: one already given can't change in the same pass.
+	if _outcome.done != _|_ if pods.clear.$returns.err != _|_ {
+		held: builtin.#Message & {$params: message: "\(_outcome.done). The restore's finished pods hold its first volume, and couldn't be deleted: \(pods.clear.$returns.err)"}
 	}
 
 	parameter: {
