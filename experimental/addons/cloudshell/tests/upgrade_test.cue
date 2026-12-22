@@ -28,3 +28,17 @@ _a: addon: ".."
 	parameter: installWith:          "flux"
 	expect: application: spec: policies: [{name: "cloudshell-let-go", type: "garbage-collect", properties: rules: [{selector: {componentNames: ["cloudshell"]}, strategy: "onAppUpdate", propagation: "orphan"}] @contains()}] @contains()
 }
+
+// The chart reads its release from the record's output, so the deploy step that applies the chart applies the record.
+"an upgrade from the 0.0.x addon deploys the release record with the chart": test.#AddonRender & _a & {
+	previousVersion: "0.0.12"
+	expect: {
+		components: cloudshell: inputs: [{from: "cloudshell-release"}]
+		application: spec: policies: [{name: "cloudshell-deploy", properties: selector: ["cloudshell-migrate"] @contains()}] @contains()
+	}
+}
+
+"an upgrade within 1.x deploys the release record with the chart": test.#AddonRender & _a & {
+	previousVersion: "1.0.0"
+	expect: application: spec: policies: [{name: "cloudshell-deploy", properties: selector: ["cloudshell-migrate"] @contains()}] @contains()
+}

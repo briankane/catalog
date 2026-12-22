@@ -134,7 +134,8 @@ output: {
 			if parameter.chartInstall {
 				type: "override"
 				name: "cloudshell-deploy"
-				properties: selector: [for c in _install.components {c.name}]
+				// The chart reads its release from the migrations' record, so the record deploys with it.
+				properties: selector: [for c in _install.components {c.name}, if _migrate.record {"\(_install.name)-migrate"}]
 			},
 			if parameter.chartInstall if parameter.installWith == "vela" {
 				// The 0.0.x addon applied the CRD from its component cloudshell-operator, which this version doesn't
