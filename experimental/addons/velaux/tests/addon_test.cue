@@ -383,6 +383,26 @@ _a: addon: ".."
 	}] @contains()
 }
 
+"the adopt Job runs as nobody on a read-only root, keeps its scratch in memory, and its pods go with it": test.#AddonRender & _a & {
+	expect: application: spec: {
+		components: [{
+			name: =~"^velaux-adopt-[0-9a-f]{10}$"
+			properties: image: =~"@sha256:"
+			traits: [{type: "service-account", properties: name: "velaux-adopt"}, {type: "json-patch", properties: operations: [
+				{path: "/spec/backoffLimit"},
+				{path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534}},
+				{path: "/spec/template/spec/containers/0/securityContext", value: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}},
+				{path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: medium: "Memory"}]},
+				{path: "/spec/template/spec/containers/0/volumeMounts"},
+			] @exact()}] @exact()
+		}] @contains()
+		policies: [{name: "velaux-adopt-clean-up", type: "garbage-collect", properties: rules: [{
+			selector: {componentNames: ["velaux-adopt-access", =~"^velaux-adopt-[0-9a-f]{10}$"], resourceTypes: ["Job"]}
+			propagation: "cascading"
+		}]}] @contains()
+	}
+}
+
 "marks a named store's namespace, and none on a database": test.#AddonRender & _a & {
 	parameter: database: "velaux-records"
 	expect: application: spec: components: [{name: =~"^velaux-adopt-[0-9a-f]{10}$", properties: env: [{name: "STORE", value: "velaux-records"}] @contains()}] @contains()
