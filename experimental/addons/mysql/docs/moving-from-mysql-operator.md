@@ -35,11 +35,17 @@ spec:
       properties:
         storage:
           size: 10Gi
+        configuration: |
+          log_bin_trust_function_creators=ON
         users:
           - name: app
             databases:
               - userdb
 ```
+
+`log_bin_trust_function_creators` lets the application's user create triggers and stored functions, which MySQL otherwise
+keeps to administrators while binary logging is on. The risk it guards against is statement-based replication, which these
+clusters never use. Leave the line out if the database has neither.
 
 ## 2. Check what won't move
 
@@ -53,8 +59,7 @@ SELECT table_schema, table_name, engine FROM information_schema.tables
 EOF
 ```
 
-Convert each table it lists: `ALTER TABLE <table> ENGINE=InnoDB`. Views, triggers and routines dumped with a `DEFINER` need that user, or the
-clause taken out of the dump.
+Convert each table it lists: `ALTER TABLE <table> ENGINE=InnoDB`.
 
 ## 3. Stop the application, and dump
 
@@ -63,15 +68,20 @@ Scale the application to zero, so nothing is written after the dump. Then dump i
 
 ```shell
 kubectl -n default exec old-mysql-0 -c mysql -- sh -c \
-  'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --set-gtid-purged=OFF --no-tablespaces --triggers --databases userdb' \
-  > userdb.sql
+  'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --set-gtid-purged=OFF --no-tablespaces \
+     --default-character-set=utf8mb4 --triggers --databases userdb' |
+  sed -E 's/DEFINER=`[^`]*`@`[^`]*`//g' > userdb.sql
 tail -1 userdb.sql
 ```
 
 The last line reads `-- Dump completed`. Without it, the dump is cut short. Add `--routines` where the database has stored
-procedures or functions; loading them needs a user with more than its own database's grants.
+procedures or functions.
 
-`--set-gtid-purged=OFF` matters: without it, the dump holds a line only an administrator may run, and the load stops there.
+Three things in there matter:
+
+- `--set-gtid-purged=OFF` leaves out a line only an administrator may run, where the load would stop.
+- `--default-character-set=utf8mb4` keeps every character: MySQL 5.7's own default loses those of four bytes, such as emoji.
+- The `sed` takes the old server's users off triggers and views, which then belong to the user who loads them.
 
 ## 4. Load it
 

@@ -127,6 +127,8 @@ _movePage: yaml.Unmarshal(#"""
 	      properties:
 	        storage:
 	          size: 10Gi
+	        configuration: |
+	          log_bin_trust_function_creators=ON
 	        users:
 	          - name: app
 	            databases:
@@ -312,7 +314,7 @@ _db: {apiVersion: "ps.percona.com/v1", kind: "PerconaServerMySQL", metadata: {na
 
 "the move's new cluster": test.#ComponentRender & _comp & {
 	_page: _movePage
-	expect: output: {metadata: name: "userdb", spec: users: [{name: "app", dbs: ["userdb"], passwordSecretRef: name: "userdb-app"}]}
+	expect: output: {metadata: name: "userdb", spec: {mysql: configuration: =~"\nlog_bin_trust_function_creators=ON\n$", users: [{name: "app", dbs: ["userdb"], passwordSecretRef: name: "userdb-app"}]}}
 }
 
 "the cluster page's orders: a class of its own, a read-only user, shared, backed up every six hours": test.#ComponentRender & _comp & {
