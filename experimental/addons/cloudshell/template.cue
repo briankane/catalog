@@ -47,7 +47,7 @@ if len(_problems) > 0 {
 }
 
 _install: {
-	name:      "cloudshell"
+	name:      "cloudshell-operator"
 	namespace: "vela-system"
 	chart: {
 		source:  "cloudtty"
@@ -136,16 +136,6 @@ output: {
 				name: "cloudshell-deploy"
 				// The chart reads its release from the migrations' record, so the record deploys with it.
 				properties: selector: [for c in _install.components {c.name}, if _migrate.record {"\(_install.name)-migrate"}]
-			},
-			if parameter.chartInstall if parameter.installWith == "vela" {
-				// The 0.0.x addon applied the CRD from its component cloudshell-operator, which this version doesn't
-				// have: kept, it passes to the CRDs Job with every CloudShell in it.
-				type: "garbage-collect"
-				name: "cloudshell-keep-legacy-crd"
-				properties: rules: [{
-					selector: {componentNames: ["cloudshell-operator"], resourceTypes: ["CustomResourceDefinition"]}
-					strategy: "never"
-				}]
 			},
 		]
 	}

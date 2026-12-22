@@ -6,12 +6,12 @@ _a: addon: ".."
 
 "installs cloudtty's chart 0.5.0 in vela-system, under the 0.0.x addon's names, after the CRD": test.#AddonRender & _a & {
 	expect: {
-		components: cloudshell: {
+		components: "cloudshell-operator": {
 			type: "helmchart"
-			dependsOn: [=~"^cloudshell-crds-[0-9a-f]{10}$"] @exact()
+			dependsOn: [=~"^cloudshell-operator-crds-[0-9a-f]{10}$"] @exact()
 			properties: {
 				chart: {source: "cloudtty", repoURL: "https://cloudtty.github.io/cloudtty", version: "0.5.0"} @exact()
-				release: {name: "cloudshell", namespace: "vela-system"}
+				release: {name: "cloudshell-operator", namespace: "vela-system"}
 				options: includeCRDs: false
 				values: {
 					fullnameOverride: "cloudshell-operator-cloudtty"
@@ -35,7 +35,7 @@ _a: addon: ".."
 
 "the deploy step applies the CRD and the chart only": test.#AddonRender & _a & {
 	expect: application: spec: {
-		policies: [{type: "override", name: "cloudshell-deploy", properties: selector: ["cloudshell", "cloudshell-crds-access", =~"^cloudshell-crds-[0-9a-f]{10}$"] @exact()}] @contains()
+		policies: [{type: "override", name: "cloudshell-deploy", properties: selector: ["cloudshell-operator", "cloudshell-operator-crds-access", =~"^cloudshell-operator-crds-[0-9a-f]{10}$"] @exact()}] @contains()
 		workflow: steps: [_, _, _, {name: "deploy", type: "deploy", properties: policies: ["deploy-cloudshell", "cloudshell-deploy"] @exact()}, _, _]
 	}
 }
@@ -48,16 +48,16 @@ _a: addon: ".."
 
 "applies the CloudShell CRD from the chart's tag in a Job": test.#AddonRender & _a & {
 	expect: application: spec: components: [{
-		name: =~"^cloudshell-crds-[0-9a-f]{10}$"
+		name: =~"^cloudshell-operator-crds-[0-9a-f]{10}$"
 		type: "task"
-		properties: env: [{name: "HOME"}, {name: "CRDS", value: "https://raw.githubusercontent.com/cloudtty/cloudtty/v0.5.0/charts/cloudtty/_crds/cloudshell.cloudtty.io_cloudshells.yaml"}, {name: "FIELD_MANAGER", value: "cloudshell-addon"}] @exact()
+		properties: env: [{name: "HOME"}, {name: "CRDS", value: "https://raw.githubusercontent.com/cloudtty/cloudtty/v0.5.0/charts/cloudtty/_crds/cloudshell.cloudtty.io_cloudshells.yaml"}, {name: "FIELD_MANAGER", value: "cloudshell-operator-addon"}] @exact()
 	}] @contains()
 }
 
 "crdsURL moves the CRD's download to a mirror": test.#AddonRender & _a & {
 	parameter: crdsURL: "https://mirror.example.com/cloudtty/"
 	expect: application: spec: components: [{
-		name: =~"^cloudshell-crds-"
+		name: =~"^cloudshell-operator-crds-"
 		properties: env: [_, {value: "https://mirror.example.com/cloudtty/v0.5.0/charts/cloudtty/_crds/cloudshell.cloudtty.io_cloudshells.yaml"}, _]
 	}] @contains()
 }
@@ -68,24 +68,17 @@ _a: addon: ".."
 }
 
 "keeps the CRD, and every user's CloudShell, when disabled": test.#AddonRender & _a & {
-	expect: application: spec: policies: [{type: "garbage-collect", name: "cloudshell-keep-crds", properties: rules: [{
-		selector: {componentNames: ["cloudshell"], resourceTypes: ["CustomResourceDefinition"]}
+	expect: application: spec: policies: [{type: "garbage-collect", name: "cloudshell-operator-keep-crds", properties: rules: [{
+		selector: {componentNames: ["cloudshell-operator"], resourceTypes: ["CustomResourceDefinition"]}
 		strategy: "never"
 	}]}] @contains()
-}
-
-"keeps the CRD the 0.0.x addon's component applied, as it passes to the Job": test.#AddonRender & _a & {
-	expect: application: spec: policies: [{type: "garbage-collect", name: "cloudshell-keep-legacy-crd", properties: rules: [{
-		selector: {componentNames: ["cloudshell-operator"], resourceTypes: ["CustomResourceDefinition"]} @exact()
-		strategy: "never"
-	}] @exact()}] @contains()
 }
 
 // --- the terminal ---
 
 "terminalImage picks the terminal, split as the chart takes it": test.#AddonRender & _a & {
 	parameter: terminalImage: "registry.example.com:5000/team/shell:2026.12"
-	expect: components: cloudshell: properties: values: jobTemplate: image: {registry: "", repository: "registry.example.com:5000/team/shell", tag: "2026.12"}
+	expect: components: "cloudshell-operator": properties: values: jobTemplate: image: {registry: "", repository: "registry.example.com:5000/team/shell", tag: "2026.12"}
 }
 
 "refuses a terminal image with no tag": test.#AddonRender & _a & {
@@ -102,7 +95,7 @@ _a: addon: ".."
 
 "imageRegistry prefixes both images, the terminal's own host given way": test.#AddonRender & _a & {
 	parameter: {imageRegistry: "mirror.example.com/", terminalImage: "docker.io/oamdev/cloudshell:v1.12.0"}
-	expect: components: cloudshell: properties: values: {
+	expect: components: "cloudshell-operator": properties: values: {
 		global: imageRegistry: "mirror.example.com"
 		jobTemplate: image: {repository: "oamdev/cloudshell", tag: "v1.12.0"}
 	}
@@ -110,12 +103,12 @@ _a: addon: ".."
 
 "imageRegistry keeps a terminal image's path that names no host": test.#AddonRender & _a & {
 	parameter: imageRegistry: "mirror.example.com"
-	expect: components: cloudshell: properties: values: jobTemplate: image: repository: "oamdev/cloudshell"
+	expect: components: "cloudshell-operator": properties: values: jobTemplate: image: repository: "oamdev/cloudshell"
 }
 
 "pull secrets go to the operator and the terminals": test.#AddonRender & _a & {
 	parameter: imagePullSecrets: ["mirror"]
-	expect: components: cloudshell: properties: values: global: imagePullSecrets: ["mirror"] @exact()
+	expect: components: "cloudshell-operator": properties: values: global: imagePullSecrets: ["mirror"] @exact()
 }
 
 "resources and placement reach the operator's pod": test.#AddonRender & _a & {
@@ -124,7 +117,7 @@ _a: addon: ".."
 		nodeSelector: role: "platform"
 		tolerations: [{key: "platform", operator: "Exists", effect: "NoSchedule"}]
 	}
-	expect: components: cloudshell: properties: values: {
+	expect: components: "cloudshell-operator": properties: values: {
 		resources: {requests: {cpu: "10m", memory: "64Mi"}, limits: memory: "128Mi"}
 		nodeSelector: role: "platform"
 		tolerations: [{key: "platform", operator: "Exists", effect: "NoSchedule"}]
@@ -156,8 +149,8 @@ _a: addon: ".."
 "a later 0.5 patch moves the chart, its operator and the CRD together": test.#AddonRender & _a & {
 	parameter: version: "0.5.1"
 	expect: {
-		components: cloudshell: properties: {chart: version: "0.5.1", values: image: tag: "v0.5.1"}
-		application: spec: components: [{name: =~"^cloudshell-crds-", properties: env: [_, {value: =~"/v0\\.5\\.1/"}, _]}] @contains()
+		components: "cloudshell-operator": properties: {chart: version: "0.5.1", values: image: tag: "v0.5.1"}
+		application: spec: components: [{name: =~"^cloudshell-operator-crds-", properties: env: [_, {value: =~"/v0\\.5\\.1/"}, _]}] @contains()
 	}
 }
 
@@ -165,15 +158,14 @@ _a: addon: ".."
 
 "values win over a parameter": test.#AddonRender & _a & {
 	parameter: values: {jobTemplate: image: tag: "v1.12.1", featureGates: AllowSecretStoreKubeconfig: true}
-	expect: components: cloudshell: properties: values: {jobTemplate: image: tag: "v1.12.1", featureGates: AllowSecretStoreKubeconfig: true}
+	expect: components: "cloudshell-operator": properties: values: {jobTemplate: image: tag: "v1.12.1", featureGates: AllowSecretStoreKubeconfig: true}
 }
 
 "chartInstall false installs nothing": test.#AddonRender & _a & {
 	parameter: chartInstall: false
 	expect: {
-		components: cloudshell?: _|_
+		components: "cloudshell-operator"?: _|_
 		application: spec: components: [] @exact()
-		application: spec: policies: [{name: "cloudshell-keep-legacy-crd"}] @contains() @not()
 	}
 }
 
@@ -182,12 +174,11 @@ _a: addon: ".."
 	expect: {
 		plan: scenarios: flux: true
 		plan: dependencies: [{name: "fluxcd", version: ">=4.0.0"}] @contains()
-		components: cloudshell: {
+		components: "cloudshell-operator": {
 			type: "k8s-objects"
-			dependsOn: [=~"^cloudshell-crds-"] @exact()
+			dependsOn: [=~"^cloudshell-operator-crds-"] @exact()
 			properties: objects: [{kind: "HelmRelease", spec: {chart: spec: version: "0.5.0", values: {installCRDs: false, fullnameOverride: "cloudshell-operator-cloudtty"}}}] @contains()
 		}
-		application: spec: policies: [{name: "cloudshell-keep-legacy-crd"}] @contains() @not()
 	}
 }
 
@@ -196,11 +187,11 @@ _a: addon: ".."
 	expect: {
 		plan: scenarios: argo: true
 		plan: dependencies: [{name: "argocd", version: ">=1.0.0"}] @contains()
-		components: cloudshell: properties: objects: [{kind: "Application", spec: source: {chart: "cloudtty", targetRevision: "0.5.0"}}] @contains()
+		components: "cloudshell-operator": properties: objects: [{kind: "Application", spec: source: {chart: "cloudtty", targetRevision: "0.5.0"}}] @contains()
 	}
 }
 
 "a chart mirror moves the repository": test.#AddonRender & _a & {
 	parameter: chart: repoURL: "https://charts.example.com/mirror"
-	expect: components: cloudshell: properties: chart: repoURL: "https://charts.example.com/mirror"
+	expect: components: "cloudshell-operator": properties: chart: repoURL: "https://charts.example.com/mirror"
 }

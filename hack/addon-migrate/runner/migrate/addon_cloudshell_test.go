@@ -55,7 +55,7 @@ func runCloudshell(t *testing.T, phase Phase, ctx map[string]interface{}, wrap f
 	out := &bytes.Buffer{}
 	c := map[string]interface{}{"namespace": "vela-system", "installWith": "vela", "deployment": cloudshellOperator}
 	if phase == PhaseGuard {
-		c["release"] = "cloudshell"
+		c["release"] = "cloudshell-operator"
 	} else {
 		c["crd"] = cloudshellCRD
 	}
@@ -124,7 +124,7 @@ func TestCloudshellExistingInstall(t *testing.T) {
 		require.ErrorContains(t, err, "Deployment vela-system/"+cloudshellOperator+" (Application platform). Nothing was changed.")
 	})
 	t.Run("refuses another Application's operator under this addon's release name", func(t *testing.T) {
-		_, err := runCloudshell(t, PhaseGuard, nil, nil, cloudtty("vela-system", cloudshellOperator, cloudshellImage, map[string]string{"app.oam.dev/name": "platform"}, cloudshellHelm("cloudshell")))
+		_, err := runCloudshell(t, PhaseGuard, nil, nil, cloudtty("vela-system", cloudshellOperator, cloudshellImage, map[string]string{"app.oam.dev/name": "platform"}, cloudshellHelm("cloudshell-operator")))
 		require.ErrorContains(t, err, "Deployment vela-system/"+cloudshellOperator+" (Application platform). Nothing was changed.")
 	})
 	t.Run("refuses an operator in another namespace, even one of this addon's release name", func(t *testing.T) {

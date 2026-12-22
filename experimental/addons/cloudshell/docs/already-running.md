@@ -72,7 +72,7 @@ release's before you delete the Application. Read the list from the Application 
 addon's release name and namespace:
 
 ```shell
-release=cloudshell namespace=vela-system   # the addon's release and namespace by default: use yours
+release=cloudshell-operator namespace=vela-system   # the addon's release and namespace by default: use yours
 kubectl -n argocd get applications.argoproj.io "$app" -o json |
   jq -r '.status.resources[] | "\(.kind)\(if (.group // "") != "" then "." + .group else "" end)/\(.name) \(.namespace // "")"' |
   while read -r ref ns; do

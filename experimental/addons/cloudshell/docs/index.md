@@ -83,10 +83,9 @@ running. If cloudtty's operator is already installed some other way, see
 
 ## Upgrading from 0.0.x
 
-The released addon (0.0.12) installed the same chart under the release `cloudshell-operator`. This version names the
-chart's objects as that release did, so the upgrade takes the operator over in place, and keeps the CRD the old
-version applied as it hands it to the CRDs Job: every CloudShell stays, and a terminal open during the upgrade keeps
-running.
+The released addon (0.0.12) installed the same chart as the Helm release `cloudshell-operator`. This version installs
+that release too, so the upgrade moves the operator on in place, and keeps the CRD the old version applied as it hands
+it to the CRDs Job: every CloudShell stays, and a terminal open during the upgrade keeps running.
 
 ```shell
 vela addon registry add experimental --type helm --endpoint=https://kubevela.github.io/catalog/experimental/
