@@ -136,7 +136,8 @@ _install: {
 // _adopt marks what VelaUX 1.x left for the chart's release before the chart installs, as Helm adopts only an object
 // marked for it: the server's Deployment, Service and ServiceAccount the 1.x addon made, and the datastore's namespace
 // VelaUX made itself. It marks each only when it is the 1.x addon's or no other release's, and may read and patch
-// those objects alone, by name. Nothing there, as on a fresh install, it marks nothing.
+// those objects alone, by name, and delete the kubevela:ux:admin binding VelaUX 1.12 makes for itself. Nothing there,
+// as on a fresh install, it changes nothing.
 _adopt: {
 	let N = "velaux-adopt"
 	let Kubectl = "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
@@ -172,6 +173,22 @@ _adopt: {
 		mark service velaux-server vela-system own
 		mark serviceaccount kubevela-ux vela-system own
 		if [ -n "$STORE" ]; then mark namespace "$STORE" "" any; fi
+		# VelaUX 1.12 binds kubevela:ux:admin itself when it runs without the chart. Marking a binding to cluster-admin
+		# would need bind on cluster-admin, so the Job deletes the one VelaUX made and the chart makes it again.
+		b=kubevela:ux:admin
+		if kubectl get clusterrolebinding "$b" -o name >/dev/null 2>&1; then
+			rel=$(kubectl get clusterrolebinding "$b" -o jsonpath='{.metadata.annotations.meta\\.helm\\.sh/release-name}')
+			labels=$(kubectl get clusterrolebinding "$b" -o jsonpath='{.metadata.labels}')
+			shape=$(kubectl get clusterrolebinding "$b" -o jsonpath='{.roleRef.kind}/{.roleRef.name} {range .subjects[*]}{.kind}/{.name} {end}')
+			if [ -n "$rel" ]; then
+				echo "clusterrolebinding $b is Helm release $rel's: left as it is"
+			elif [ -n "$labels" ] || [ "$shape" != "ClusterRole/cluster-admin Group/$b " ]; then
+				echo "clusterrolebinding $b is not the one VelaUX makes: left for the chart to refuse"
+			else
+				kubectl delete clusterrolebinding "$b" >/dev/null
+				echo "deleted clusterrolebinding $b, which VelaUX made, for the chart to make"
+			fi
+		fi
 		"""
 	let Spec = {
 		type: "task"
@@ -224,12 +241,15 @@ _adopt: {
 			metadata: {name: N, namespace: "vela-system"}
 			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: N}
 			subjects: [{kind: "ServiceAccount", name: N, namespace: "vela-system"}]
-		}, if _kubeapi {
+		}, {
 			apiVersion: "rbac.authorization.k8s.io/v1"
 			kind:       "ClusterRole"
 			metadata: name: N
-			rules: [{apiGroups: [""], resources: ["namespaces"], resourceNames: [_store], verbs: ["get", "patch"]}]
-		}, if _kubeapi {
+			rules: [
+				if _kubeapi {{apiGroups: [""], resources: ["namespaces"], resourceNames: [_store], verbs: ["get", "patch"]}},
+				{apiGroups: ["rbac.authorization.k8s.io"], resources: ["clusterrolebindings"], resourceNames: ["kubevela:ux:admin"], verbs: ["get", "delete"]},
+			]
+		}, {
 			apiVersion: "rbac.authorization.k8s.io/v1"
 			kind:       "ClusterRoleBinding"
 			metadata: name: N

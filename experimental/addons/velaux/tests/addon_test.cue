@@ -371,7 +371,10 @@ _a: addon: ".."
 				{resources: ["services"], resourceNames: ["velaux-server"], verbs: ["get", "patch"]},
 				{resources: ["serviceaccounts"], resourceNames: ["kubevela-ux"], verbs: ["get", "patch"]},
 			] @exact()},
-			{kind: "ClusterRole", rules: [{resources: ["namespaces"], resourceNames: ["kubevela"], verbs: ["get", "patch"]}] @exact()},
+			{kind: "ClusterRole", rules: [
+				{resources: ["namespaces"], resourceNames: ["kubevela"], verbs: ["get", "patch"]},
+				{resources: ["clusterrolebindings"], resourceNames: ["kubevela:ux:admin"], verbs: ["get", "delete"]},
+			] @exact()},
 		] @contains()
 	}, {
 		name: =~"^velaux-adopt-[0-9a-f]{10}$"
@@ -387,7 +390,10 @@ _a: addon: ".."
 
 "marks no namespace on a database": test.#AddonRender & _a & {
 	parameter: {dbType: "mongodb", dbURLSecret: name: "velaux-db"}
-	expect: application: spec: components: [{name: =~"^velaux-adopt-[0-9a-f]{10}$", properties: env: [{name: "STORE", value: ""}] @contains()}] @contains()
+	expect: application: spec: components: [{name: =~"^velaux-adopt-[0-9a-f]{10}$", properties: env: [{name: "STORE", value: ""}] @contains()}, {
+		name: "velaux-adopt-access"
+		properties: objects: [{kind: "ClusterRole", rules: [{resources: ["clusterrolebindings"], resourceNames: ["kubevela:ux:admin"], verbs: ["get", "delete"]}] @exact()}] @contains()
+	}] @contains()
 }
 
 "marks objects for a release named by releaseName": test.#AddonRender & _a & {
