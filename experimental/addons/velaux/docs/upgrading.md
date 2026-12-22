@@ -2,7 +2,9 @@
 
 The velaux addon before 2.0.0 (1.9.5, or 1.12.0 from the released registry) made VelaUX's objects itself. The chart
 makes the same objects under the same names (the `velaux-server` Deployment and Service, the `kubevela-ux`
-ServiceAccount), and the Application stays `addon-velaux`, so the upgrade takes them over in place. The pod rolls once,
+ServiceAccount), and the Application stays `addon-velaux`, so the upgrade takes them over in place: a Job marks them,
+and the `kubevela` namespace VelaUX made for its records, for the chart's Helm release first, as Helm adopts only an
+object marked for it. The pod rolls once,
 onto the new image, and VelaUX's records stay where they are: the `kubevela` namespace, or the database you named.
 
 Two things change, and the upgrade names both until you acknowledge them:

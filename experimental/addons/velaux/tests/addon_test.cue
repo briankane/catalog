@@ -8,7 +8,7 @@ _a: addon: ".."
 	expect: {
 		components: velaux: {
 			type: "helmchart"
-			dependsOn: ["velaux-admin-access", =~"^velaux-admin-[0-9a-f]{10}$"] @exact()
+			dependsOn: ["velaux-admin-access", =~"^velaux-admin-[0-9a-f]{10}$", "velaux-adopt-access", =~"^velaux-adopt-[0-9a-f]{10}$"] @exact()
 			properties: {
 				chart: {source: "velaux", repoURL: "https://kubevela.github.io/charts", version: "1.12.0"} @exact()
 				release: {name: "velaux", namespace: "vela-system"}
@@ -45,9 +45,9 @@ _a: addon: ".."
 	expect: application: spec: policies: [{type: "topology", name: "deploy-velaux", properties: clusters: ["local"] @exact()}] @contains()
 }
 
-"the deploy step applies the admin Job and the chart only": test.#AddonRender & _a & {
+"the deploy step applies the admin Job, the adopt Job and the chart only": test.#AddonRender & _a & {
 	expect: application: spec: {
-		policies: [{type: "override", name: "velaux-deploy", properties: selector: ["velaux-admin-access", =~"^velaux-admin-[0-9a-f]{10}$", "velaux"] @exact()}] @contains()
+		policies: [{type: "override", name: "velaux-deploy", properties: selector: ["velaux-admin-access", =~"^velaux-admin-[0-9a-f]{10}$", "velaux-adopt-access", =~"^velaux-adopt-[0-9a-f]{10}$", "velaux"] @exact()}] @contains()
 		workflow: steps: [_, _, _, {name: "deploy", type: "deploy", properties: policies: ["deploy-velaux", "velaux-deploy"] @exact()}, _, _]
 	}
 }
@@ -113,7 +113,7 @@ _a: addon: ".."
 	parameter: initAdminSecret: "first-admin"
 	expect: {
 		components: velaux: {
-			dependsOn?: _|_
+			dependsOn: ["velaux-adopt-access", =~"^velaux-adopt-"] @exact()
 			properties: values: initAdminSecret: "first-admin"
 		}
 		components: "velaux-admin-access"?: _|_
@@ -358,4 +358,44 @@ _a: addon: ".."
 		name: =~"^velaux-admin-[0-9a-f]"
 		properties: cmd: [_, _, =~"--from-literal=email=[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,4} "]
 	}] @contains()
+}
+
+// --- adopting what VelaUX 1.x made ---
+
+"marks the 1.x addon's objects for the chart's release before the chart installs, by name": test.#AddonRender & _a & {
+	expect: application: spec: components: [{
+		name: "velaux-adopt-access"
+		properties: objects: [
+			{kind: "Role", rules: [
+				{resources: ["deployments"], resourceNames: ["velaux-server"], verbs: ["get", "patch"]},
+				{resources: ["services"], resourceNames: ["velaux-server"], verbs: ["get", "patch"]},
+				{resources: ["serviceaccounts"], resourceNames: ["kubevela-ux"], verbs: ["get", "patch"]},
+			] @exact()},
+			{kind: "ClusterRole", rules: [{resources: ["namespaces"], resourceNames: ["kubevela"], verbs: ["get", "patch"]}] @exact()},
+		] @contains()
+	}, {
+		name: =~"^velaux-adopt-[0-9a-f]{10}$"
+		dependsOn: ["velaux-adopt-access"]
+		properties: env: [{name: "RELEASE", value: "velaux"}, {name: "STORE", value: "kubevela"}] @contains()
+	}] @contains()
+}
+
+"marks a named store's namespace, and none on a database": test.#AddonRender & _a & {
+	parameter: database: "velaux-records"
+	expect: application: spec: components: [{name: =~"^velaux-adopt-[0-9a-f]{10}$", properties: env: [{name: "STORE", value: "velaux-records"}] @contains()}] @contains()
+}
+
+"marks no namespace on a database": test.#AddonRender & _a & {
+	parameter: {dbType: "mongodb", dbURLSecret: name: "velaux-db"}
+	expect: application: spec: components: [{name: =~"^velaux-adopt-[0-9a-f]{10}$", properties: env: [{name: "STORE", value: ""}] @contains()}] @contains()
+}
+
+"marks objects for a release named by releaseName": test.#AddonRender & _a & {
+	parameter: releaseName: "ux"
+	expect: application: spec: components: [{name: =~"^velaux-adopt-[0-9a-f]{10}$", properties: env: [{name: "RELEASE", value: "ux"}] @contains()}] @contains()
+}
+
+"marks nothing when Flux or Argo CD installs the chart": test.#AddonRender & _a & {
+	parameter: installWith: "flux"
+	expect: application: spec: components: [{name: =~"^velaux-adopt"}] @contains() @not()
 }

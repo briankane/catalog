@@ -18,6 +18,8 @@ _topology: "deploy-velaux"
 
 // The kubeapi datastore's namespace, which the chart makes and the addon keeps.
 _store: [if parameter.database != _|_ {parameter.database}, "kubevela"][0]
+// The Helm release the chart installs as.
+_release: [if parameter.releaseName != _|_ {parameter.releaseName}, _install.name][0]
 _kubeapi: parameter.dbType == "kubeapi"
 
 // The Secret the first admin is made from: the user's, or the one the addon generates.
@@ -119,7 +121,7 @@ _install: {
 		if parameter.imagePullSecrets != _|_ {imagePullSecrets: *parameter.imagePullSecrets | _}
 	}
 	// VelaUX reads the first admin's Secret once, at its first start, so the chart waits for it.
-	chartsAfter: [for c in _admin.components {c.name}]
+	chartsAfter: [for c in _admin.components {c.name}, for c in _adopt.components {c.name}]
 	topologies: [_topology]
 	if !_migrate.run {
 		deploySteps: [for s in _migrate.guardSteps {s}, {
@@ -129,6 +131,121 @@ _install: {
 		}]
 	}
 	ready: after: [for s in _migrate.verifySteps {s}]
+}
+
+// _adopt marks what VelaUX 1.x left for the chart's release before the chart installs, as Helm adopts only an object
+// marked for it: the server's Deployment, Service and ServiceAccount the 1.x addon made, and the datastore's namespace
+// VelaUX made itself. It marks each only when it is the 1.x addon's or no other release's, and may read and patch
+// those objects alone, by name. Nothing there, as on a fresh install, it marks nothing.
+_adopt: {
+	let N = "velaux-adopt"
+	let Kubectl = "alpine/k8s:1.35.10@sha256:6b9b607247ab8f0d0bd2d6173a0b842b4d173c652475c9a715eec0c7ef27eac5"
+	let Script = """
+		set -eu
+		# mark <kind> <name> <namespace or empty> <whether it must be addon-velaux's>
+		mark() {
+			ns=${3:+-n $3}
+			if ! kubectl get "$1" "$2" $ns -o name >/dev/null 2>&1; then
+				echo "no $1 $2: nothing to mark"
+				return 0
+			fi
+			rel=$(kubectl get "$1" "$2" $ns -o jsonpath='{.metadata.annotations.meta\\.helm\\.sh/release-name}')
+			by=$(kubectl get "$1" "$2" $ns -o jsonpath='{.metadata.labels.app\\.kubernetes\\.io/managed-by}')
+			app=$(kubectl get "$1" "$2" $ns -o jsonpath='{.metadata.labels.app\\.oam\\.dev/name}')
+			if [ -n "$rel" ] && [ "$rel" != "$RELEASE" ]; then
+				echo "$1 $2 is Helm release $rel's: left for the chart to refuse"
+				return 0
+			fi
+			if [ "$by" = Helm ] && [ "$rel" = "$RELEASE" ]; then
+				echo "$1 $2 is release $RELEASE's already"
+				return 0
+			fi
+			if [ -n "$app" ] && [ "$app" != addon-velaux ] || { [ "$4" = own ] && [ "$app" != addon-velaux ]; }; then
+				echo "$1 $2 is not the velaux addon's: left for the chart to refuse"
+				return 0
+			fi
+			kubectl label "$1" "$2" $ns --overwrite app.kubernetes.io/managed-by=Helm >/dev/null
+			kubectl annotate "$1" "$2" $ns --overwrite meta.helm.sh/release-name="$RELEASE" meta.helm.sh/release-namespace=vela-system >/dev/null
+			echo "marked $1 $2 for release $RELEASE"
+		}
+		mark deployment velaux-server vela-system own
+		mark service velaux-server vela-system own
+		mark serviceaccount kubevela-ux vela-system own
+		if [ -n "$STORE" ]; then mark namespace "$STORE" "" any; fi
+		"""
+	let Spec = {
+		type: "task"
+		dependsOn: ["\(N)-access"]
+		properties: {
+			image:   Kubectl
+			restart: "OnFailure"
+			cmd: ["sh", "-c", Script]
+			env: [
+				{name: "HOME", value: "/tmp"},
+				{name: "RELEASE", value: _release},
+				{name: "STORE", value: [if _kubeapi {_store}, ""][0]},
+			]
+		}
+		traits: [{type: "service-account", properties: name: N}, {
+			type: "json-patch"
+			properties: operations: [
+				{op: "add", path: "/spec/backoffLimit", value: 1000},
+				{op: "add", path: "/spec/template/spec/securityContext", value: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: type: "RuntimeDefault"}},
+				{op: "add", path: "/spec/template/spec/containers/0/securityContext", value: {
+					allowPrivilegeEscalation: false
+					readOnlyRootFilesystem:   true
+					capabilities: drop: ["ALL"]
+				}},
+				{op: "add", path: "/spec/template/spec/volumes", value: [{name: "tmp", emptyDir: medium: "Memory"}]},
+				{op: "add", path: "/spec/template/spec/containers/0/volumeMounts", value: [{name: "tmp", mountPath: "/tmp"}]},
+			]
+		}]
+	}
+	_on: parameter.chartInstall && parameter.installWith == "vela"
+	components: [if _on {
+		name: "\(N)-access"
+		type: "k8s-objects"
+		properties: objects: [{
+			apiVersion: "v1"
+			kind:       "ServiceAccount"
+			metadata: {name: N, namespace: "vela-system"}
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "Role"
+			metadata: {name: N, namespace: "vela-system"}
+			rules: [
+				{apiGroups: ["apps"], resources: ["deployments"], resourceNames: ["velaux-server"], verbs: ["get", "patch"]},
+				{apiGroups: [""], resources: ["services"], resourceNames: ["velaux-server"], verbs: ["get", "patch"]},
+				{apiGroups: [""], resources: ["serviceaccounts"], resourceNames: ["kubevela-ux"], verbs: ["get", "patch"]},
+			]
+		}, {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "RoleBinding"
+			metadata: {name: N, namespace: "vela-system"}
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: N}
+			subjects: [{kind: "ServiceAccount", name: N, namespace: "vela-system"}]
+		}, if _kubeapi {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRole"
+			metadata: name: N
+			rules: [{apiGroups: [""], resources: ["namespaces"], resourceNames: [_store], verbs: ["get", "patch"]}]
+		}, if _kubeapi {
+			apiVersion: "rbac.authorization.k8s.io/v1"
+			kind:       "ClusterRoleBinding"
+			metadata: name: N
+			roleRef: {apiGroup: "rbac.authorization.k8s.io", kind: "ClusterRole", name: N}
+			subjects: [{kind: "ServiceAccount", name: N, namespace: "vela-system"}]
+		}]
+	}, if _on {
+		// Constant, so the Job runs once; the hash changes with its spec.
+		Spec & {name: "\(N)-\(strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Spec))), 0, 10))"}
+	}]
+	policies: [if _on {
+		// Deleting a Job orphans its pods unless told otherwise.
+		name: "\(N)-clean-up"
+		type: "garbage-collect"
+		properties: rules: [{selector: {componentNames: [for c in components {c.name}], resourceTypes: ["Job"]}, propagation: "cascading"}]
+	}]
 }
 
 // _admin makes velaux-admin in vela-system when it isn't there, with the user admin and a random password, in a Job,
@@ -235,7 +352,7 @@ _migrate: {
 		]
 		context: {}
 	}
-	deploy: [for c in _admin.components {c.name}, for c in _install.components {c.name}]
+	deploy: [for c in _admin.components {c.name}, for c in _adopt.components {c.name}, for c in _install.components {c.name}]
 }
 
 output: {
@@ -244,6 +361,7 @@ output: {
 	spec: {
 		components: [
 			for c in _admin.components {c},
+			for c in _adopt.components {c},
 			for c in _install.components {c},
 			for c in _migrate.components {c},
 		]
@@ -251,6 +369,7 @@ output: {
 			for p in _install.policies {p},
 			for p in _migrate.policies {p},
 			for p in _admin.policies {p},
+			for p in _adopt.policies {p},
 			{
 				// Hub only: VelaUX runs beside the KubeVela it serves.
 				type: "topology"
@@ -261,7 +380,7 @@ output: {
 				type: "override"
 				name: "velaux-deploy"
 				// The chart reads its release from the migrations' record, so the record deploys with it.
-				properties: selector: [for c in _admin.components {c.name}, for c in _install.components {c.name}, if _migrate.record {"\(_install.name)-migrate"}]
+				properties: selector: [for c in _admin.components {c.name}, for c in _adopt.components {c.name}, for c in _install.components {c.name}, if _migrate.record {"\(_install.name)-migrate"}]
 			},
 			if parameter.chartInstall if _kubeapi {
 				// The datastore's namespace stays when the addon goes, with VelaUX's records in it: KubeVela ignores the

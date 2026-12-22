@@ -58,7 +58,7 @@ _a: addon: ".."
 	expect: application: spec: components: [{name: =~"^migrate-"}] @contains() @not()
 }
 
-"a migration of your own deploys the admin Job and the chart between its phases": test.#AddonRender & _a & {
+"a migration of your own deploys the admin Job, the adopt Job and the chart between its phases": test.#AddonRender & _a & {
 	parameter: migration: attach: ["mine"]
-	expect: application: spec: policies: [{name: "velaux-install", type: "override", properties: selector: ["velaux-admin-access", =~"^velaux-admin-", "velaux", _] @exact()}] @contains()
+	expect: application: spec: policies: [{name: "velaux-install", type: "override", properties: selector: ["velaux-admin-access", =~"^velaux-admin-", "velaux-adopt-access", =~"^velaux-adopt-", "velaux", _] @exact()}] @contains()
 }
