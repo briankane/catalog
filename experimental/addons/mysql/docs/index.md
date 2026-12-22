@@ -363,7 +363,8 @@ kubectl -n mysql label ps shop-db mysql.oam.dev/deletion-protection=false --over
 
 The last member can take up to ten minutes to stop. The volumes and the Secrets stay. A cluster made again under the same name, in the same namespace, takes them up, data and
 passwords both. `deleteVolumes: true` deletes the volumes and the operator's passwords with the cluster. Each user's own Secret still
-stays, as do `shop-db-ssl` and `shop-db-psuser-root`, whose root password is no use any more.
+stays, as do `shop-db-psuser-root`, whose root password is no use any more, and `shop-db-ssl`, with its Certificates where
+cert-manager signed it.
 
 ## Disabling
 
