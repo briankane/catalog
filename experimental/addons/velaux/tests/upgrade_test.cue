@@ -84,3 +84,18 @@ _a: addon: ".."
 	previousVersion: "2.0.1"
 	expect: error: =~"cannot upgrade from 2\\.0\\.1 to 2\\.0\\.0"
 }
+
+// The chart reads its release from the record's output, so the deploy step that applies the chart applies the record.
+"an upgrade from the 1.x addon deploys the release record with the chart": test.#AddonRender & _a & {
+	previousVersion: "1.9.5"
+	acknowledge: ["impersonation-default", "legacy-rbac"]
+	expect: {
+		components: velaux: inputs: [{from: "velaux-release"}]
+		application: spec: policies: [{name: "velaux-deploy", properties: selector: ["velaux-migrate"] @contains()}] @contains()
+	}
+}
+
+"an upgrade within 2.x deploys the release record with the chart": test.#AddonRender & _a & {
+	previousVersion: "2.0.0"
+	expect: application: spec: policies: [{name: "velaux-deploy", properties: selector: ["velaux-migrate"] @contains()}] @contains()
+}

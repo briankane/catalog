@@ -260,7 +260,8 @@ output: {
 			if parameter.chartInstall {
 				type: "override"
 				name: "velaux-deploy"
-				properties: selector: [for c in _admin.components {c.name}, for c in _install.components {c.name}]
+				// The chart reads its release from the migrations' record, so the record deploys with it.
+				properties: selector: [for c in _admin.components {c.name}, for c in _install.components {c.name}, if _migrate.record {"\(_install.name)-migrate"}]
 			},
 			if parameter.chartInstall if _kubeapi {
 				// The datastore's namespace stays when the addon goes, with VelaUX's records in it: KubeVela ignores the
