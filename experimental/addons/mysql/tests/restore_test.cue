@@ -118,3 +118,12 @@ _disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotation
 	mocks: "vela/kube": "#Apply": {$params: value: kind: "PerconaServerMySQLRestore", $returns: err: "forbidden"}
 	expect: {phase: "failed", message: "can't make PerconaServerMySQLRestore mysql/\(_name): forbidden"}
 }
+
+"a finished restore from the bucket is left without its backup too": test.#WorkflowStepExec & _r & _ok & {
+	parameter: from: "s3://shop-backups/shop-db-2026-12-22-02:00:00-full"
+	resources: [_db, (_made & {_status: state: "Succeeded"}).out]
+	expect: {
+		phase: "succeeded"
+		calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotations: "mysql.oam.dev/restored-from": "s3://shop-backups/shop-db-2026-12-22-02:00:00-full", spec: {clusterName: "shop-db"} @exact()}}] @exact()
+	}
+}
