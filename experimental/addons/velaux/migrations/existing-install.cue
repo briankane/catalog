@@ -19,6 +19,10 @@ if _server.$returns != _|_ {
 		let App = [if L["app.oam.dev/name"] != _|_ {L["app.oam.dev/name"]}, ""][0]
 		let Release = [if A["meta.helm.sh/release-name"] != _|_ {A["meta.helm.sh/release-name"]}, ""][0]
 		let Ours = App == "addon-velaux" || (App == "" && Release == context.release)
+		// Only the adopt Job, which runs with the vela installer, marks the 1.x addon's objects for the chart.
+		if Ours && App == "addon-velaux" && Release == "" && context.installWith != "vela" {
+			viaVela: builtin.#Fail & {$params: message: "vela-system/velaux-server is still the 1.x addon's own, and 2.0.0 takes it over with the vela installer only. Upgrade with installWith=vela first, then switch installWith to \(context.installWith). Nothing was changed"}
+		}
 		if !Ours {
 			let Who = [
 				if App == "addon-velaux-prerelease" {"the velaux-prerelease addon. Disable it first (vela addon disable velaux-prerelease): VelaUX's records stay in its datastore, and this addon picks them up"},

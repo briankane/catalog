@@ -26,10 +26,6 @@ _kubeapi: parameter.dbType == "kubeapi"
 _generate: parameter.chartInstall && parameter.initAdminSecret == _|_
 _adminSecret: [if parameter.initAdminSecret != _|_ {parameter.initAdminSecret}, "velaux-admin"][0]
 
-_previousMajor: [
-	if context.addon.previousVersion != _|_ if context.addon.previousVersion.major != _|_ {context.addon.previousVersion.major},
-	0,
-][0]
 _values: [if parameter.values != _|_ {parameter.values}, {}][0]
 
 // Addon templates take no errs, so a refusal is a conflict whose path is the message.
@@ -54,9 +50,6 @@ _problems: [
 	},
 	if _values.enableImpersonation != _|_ if _values.enableImpersonation == false if parameter.enableImpersonation {
 		"values.enableImpersonation false binds VelaUX's ServiceAccount to cluster-admin: set the enableImpersonation parameter to false instead, so the choice shows where it is made"
-	},
-	if parameter.chartInstall if _previousMajor == 1 if parameter.installWith != "vela" {
-		"upgrading from the 1.x addon with installWith \(parameter.installWith): 2.0.0 takes over its VelaUX in place with the vela installer only. Upgrade with installWith=vela first, then switch installWith"
 	},
 ]
 if len(_problems) > 0 {

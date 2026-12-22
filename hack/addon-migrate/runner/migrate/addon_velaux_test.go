@@ -83,6 +83,17 @@ func TestVelauxExistingInstall(t *testing.T) {
 		_, err := runVelaux(t, PhaseGuard, nil, velauxServer(map[string]string{"app.oam.dev/name": "addon-velaux"}, nil))
 		require.NoError(t, err)
 	})
+	t.Run("refuses the 1.x addon's own objects to Flux or Argo CD, naming the vela installer", func(t *testing.T) {
+		for _, w := range []string{"flux", "argo"} {
+			_, err := runVelaux(t, PhaseGuard, map[string]interface{}{"installWith": w}, velauxServer(map[string]string{"app.oam.dev/name": "addon-velaux"}, nil))
+			require.EqualError(t, err, "existing-install refused: vela-system/velaux-server is still the 1.x addon's own, and 2.0.0 takes it over with the vela installer only. "+
+				"Upgrade with installWith=vela first, then switch installWith to "+w+". Nothing was changed")
+		}
+	})
+	t.Run("hands a taken-over release to Flux", func(t *testing.T) {
+		_, err := runVelaux(t, PhaseGuard, map[string]interface{}{"installWith": "flux"}, velauxServer(map[string]string{"app.oam.dev/name": "addon-velaux"}, velauxHelm("velaux")))
+		require.NoError(t, err)
+	})
 	t.Run("a Helm release named velaux is taken over in place", func(t *testing.T) {
 		_, err := runVelaux(t, PhaseGuard, nil, velauxServer(nil, velauxHelm("velaux")))
 		require.NoError(t, err)
