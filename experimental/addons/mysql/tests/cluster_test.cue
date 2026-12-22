@@ -418,7 +418,7 @@ _managed: "app.kubernetes.io/managed-by": "percona-server-mysql-operator"
 			args: ["--mysqld.address=127.0.0.1:3306", "--mysqld.username=monitor", "--tls.insecure-skip-verify", "--collect.perf_schema.replication_group_members", "--collect.perf_schema.replication_group_member_stats"] @exact()
 			env: [{name: "MYSQLD_EXPORTER_PASSWORD", valueFrom: secretKeyRef: {name: "shop-db-secrets", key: "monitor"}}] @exact()
 			ports: [{name: "metrics", containerPort: 9104}]
-			securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, capabilities: drop: ["ALL"]}
+			securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 65534, capabilities: drop: ["ALL"]}
 		}] @exact()
 		outputs: {
 			"pod-monitor": {

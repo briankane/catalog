@@ -166,7 +166,8 @@ template: {
 						env: [{name: "MYSQLD_EXPORTER_PASSWORD", valueFrom: secretKeyRef: {name: "\(context.name)-secrets", key: "monitor"}}]
 						ports: [{name: "metrics", containerPort: 9104, protocol: "TCP"}]
 						resources: {requests: {cpu: "20m", memory: "32Mi"}, limits: memory: "128Mi"}
-						securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, capabilities: drop: ["ALL"]}
+						// The image's user is a name, which Kubernetes can't check against runAsNonRoot: this is its number.
+						securityContext: {runAsNonRoot: true, runAsUser: 65534, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: drop: ["ALL"]}
 					}]
 				}
 			}
