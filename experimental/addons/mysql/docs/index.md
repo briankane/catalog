@@ -329,12 +329,8 @@ To restore into a new Kubernetes cluster:
 2. Deploy the same cluster component, under the same name.
 3. Run the `restore` step with the backup's `s3://` place.
 
-A user added since the backup isn't in the restored data. Delete the operator's record, and it makes every user in the list
-again:
-
-```shell
-kubectl -n mysql delete secret shop-db-internal-custom-users
-```
+The step then has the operator make every user in the cluster's list again, with the password in its Secret, so applications
+sign in as before, even where the password or the list has changed since the backup. That takes a few seconds more.
 
 ## Changing a cluster
 
@@ -365,8 +361,8 @@ kubectl -n mysql label ps shop-db mysql.oam.dev/deletion-protection=false --over
 ```
 
 The volumes and the Secrets stay. A cluster made again under the same name, in the same namespace, takes them up, data and
-passwords both. `deleteVolumes: true` deletes the volumes and the operator's passwords with the cluster; each user's own Secret still
-stays.
+passwords both. `deleteVolumes: true` deletes the volumes and the operator's passwords with the cluster. Each user's own Secret still
+stays, as do `shop-db-ssl` and `shop-db-psuser-root`, whose root password is no use any more.
 
 ## Disabling
 

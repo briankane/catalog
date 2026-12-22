@@ -57,13 +57,24 @@ template: {
 		}
 	}
 	_applied: run.apply.$returns != _|_
+
+	// The backup brought MySQL's users back as they were, and the operator's record says they match their Secrets as they
+	// are: without the record, the operator makes each user again, with the password in its Secret.
+	users: {
+		if _applied if run.apply.$returns.err == _|_ if _state == "Succeeded" {
+			forget: kube.#Delete & {$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "\(parameter.cluster)-internal-custom-users", namespace: NS}}}
+		}
+	}
+	_forgot: users.forget.$returns != _|_
+	_kept: [if users.forget.$returns.err != _|_ if users.forget.$returns.err !~ "not found" {users.forget.$returns.err}, ""][0]
 	_outcome: [
 		if _blocked != "" {fail: _blocked},
 		if run.apply.$returns.err != _|_ {fail: "can't make PerconaServerMySQLRestore \(NS)/\(Name): \(run.apply.$returns.err)"},
 		// Error is refused before the cluster is touched; Failed is after it was stopped.
 		if _applied if _state == "Error" {fail: "Restore of \(parameter.cluster) from \(parameter.from) refused, and nothing was changed\(_said)"},
 		if _applied if _state == "Failed" {fail: "Restore of \(parameter.cluster) from \(parameter.from) failed, and the cluster is still stopped\(_said). See the logs of its Job: kubectl -n \(NS) logs job/xb-restore-\(Name)"},
-		if _applied if _state == "Succeeded" {done: "\(parameter.cluster) is back to \(parameter.from)"},
+		if _forgot if _kept != "" {fail: "\(parameter.cluster) is back to \(parameter.from), but its users may have the passwords they had then. Delete Secret \(NS)/\(parameter.cluster)-internal-custom-users to put that right: \(_kept)"},
+		if _forgot {done: "\(parameter.cluster) is back to \(parameter.from)"},
 		{wait: "Restore of \(parameter.cluster) from \(parameter.from): \(_state)\(_said)"},
 	][0]
 

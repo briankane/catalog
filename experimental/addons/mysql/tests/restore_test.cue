@@ -94,12 +94,20 @@ _disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotation
 	resources: [_db, (_made & {_status: {state: "Running", stateDescription: "Waiting for cluster to become ready after restore"}}).out]
 	expect: {phase: "running", message: "Restore of shop-db from nightly-1: Running: Waiting for cluster to become ready after restore"}
 	expect: calls: "vela/kube": "#Apply": [{$params: value: spec: backupName: "nightly-1"}] @exact()
+	expect: calls: "vela/kube": "#Delete"?: _|_
 }
 
 "succeeds once the cluster serves again": test.#WorkflowStepExec & _r & _ok & {
 	resources: [_db, (_made & {_status: {state: "Succeeded"}}).out]
 	expect: {phase: "succeeded", message: "shop-db is back to nightly-1"}
 	expect: _disarmed
+	expect: calls: "vela/kube": "#Delete": [{$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "shop-db-internal-custom-users", namespace: "mysql"}}}] @exact()
+}
+
+"says what to delete when it can't have the users made again": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: state: "Succeeded"}).out]
+	mocks: "vela/kube": "#Delete": {$params: value: kind: "Secret", $returns: err: "forbidden"}
+	expect: {phase: "failed", message: "shop-db is back to nightly-1, but its users may have the passwords they had then. Delete Secret mysql/shop-db-internal-custom-users to put that right: forbidden"}
 }
 
 "fails before anything is stopped, saying so": test.#WorkflowStepExec & _r & _ok & {

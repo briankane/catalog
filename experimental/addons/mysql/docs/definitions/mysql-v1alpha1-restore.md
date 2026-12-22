@@ -14,6 +14,9 @@ Once it has finished, the step takes the backup out of its `PerconaServerMySQLRe
 `mysql.oam.dev/restored-from` annotation. KubeVela makes an object a step made again if someone deletes it, and one still holding its
 backup would restore the live cluster a second time. A copy made again reads `Error`, and changes nothing.
 
+A backup holds MySQL's users as they were. The step ends by having the operator make every user in the cluster's list again,
+from its Secret, by deleting its record of them, `<cluster>-internal-custom-users`.
+
 A backup needs the operator's own passwords from when it was taken: see
 [Restoring](/addons/catalog/mysql/guide#restoring).
 
