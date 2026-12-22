@@ -77,12 +77,12 @@ template: {
 		// +usage=The MySQL cluster to restore: its component's name. It is stopped, and its data replaced
 		// +ui:label=Cluster
 		cluster: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$"
-		// +usage=The backup: its name, as kubectl get ps-backup lists it, or where it is stored, such as s3://shop-backups/shop-db-2026-12-22-02:00:00-full, for one with no object left in this cluster
-		// +ui:label=From
+		// +usage=The backup's name, as kubectl get ps-backup lists it, or where it is stored, such as s3://shop-backups/shop-db-2026-12-22-02:00:00-full, for one with no object left in this cluster
+		// +ui:label=Backup
 		// +ui:placeholder=cron-shop-db-main-20261222020000-1a2b3
 		from: =~"^([a-z0-9]([-a-z0-9.]*[a-z0-9])?|s3://[^/\\s]+/\\S+)$"
-		// +usage=The cluster's name again: everything written since the backup is lost
-		// +ui:label=Confirm
+		// +usage=Everything written since the backup is lost, and the cluster is down while it runs. Repeat its name to go ahead
+		// +ui:label=Confirm Cluster Name
 		confirm: string
 		// +usage=The cluster's namespace. Default: the Application's
 		// +ui:advanced
