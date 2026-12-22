@@ -52,7 +52,9 @@ vela config create okta --template dex-connector --namespace vela-system ...
 vela addon upgrade velaux sso=true publicURL=https://velaux.example.com
 ```
 
-`publicURL` is where users reach VelaUX: Dex's issuer and callback are built from it. `sso=true` applies single sign-on
+`publicURL` is where users reach VelaUX: Dex's issuer and callback are built from it. VelaUX's server reads Dex's
+discovery document from that address too, so it must resolve from inside the cluster as well as from browsers; a
+port-forward to `localhost` won't do. `sso=true` applies single sign-on
 at every start and locks it in Platform settings; `disablePasswordLogin=true` then removes password sign-in, the
 admin Secret's included. `platformRoles` gives the members of an identity provider group VelaUX's platform roles,
 kept in step at each sign-in:
