@@ -293,7 +293,8 @@ spec:
 ### Restoring
 
 The `restore` step puts a cluster back to a backup, in place. **The database is down while it runs, and everything written
-since the backup is lost**, so `confirm` must repeat the cluster's name.
+since the backup is lost**, so `confirm` must repeat the cluster's name. A small database takes a few minutes, and up to ten
+more where a member is slow to stop.
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1
