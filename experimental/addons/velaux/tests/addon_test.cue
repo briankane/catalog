@@ -352,3 +352,10 @@ _a: addon: ".."
 	parameter: chart: repoURL: "https://charts.example.com/mirror"
 	expect: components: velaux: properties: chart: repoURL: "https://charts.example.com/mirror"
 }
+
+"the generated admin's email is one VelaUX takes, a top-level domain of 2 to 4 letters": test.#AddonRender & _a & {
+	expect: application: spec: components: [{
+		name: =~"^velaux-admin-[0-9a-f]"
+		properties: cmd: [_, _, =~"--from-literal=email=[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,4} "]
+	}] @contains()
+}

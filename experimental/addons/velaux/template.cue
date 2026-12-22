@@ -152,7 +152,7 @@ _admin: {
 		done
 		printf '%s' "$p" >/tmp/password
 		kubectl create secret generic "$SECRET" -n vela-system \\
-			--from-literal=username=admin --from-literal=email=admin@velaux.local --from-file=password=/tmp/password \\
+			--from-literal=username=admin --from-literal=email=admin@example.com --from-file=password=/tmp/password \\
 			--dry-run=client -o json |
 			kubectl label --local -f - -o json addons.oam.dev/generated-by=velaux |
 			kubectl create -f - >/dev/null
