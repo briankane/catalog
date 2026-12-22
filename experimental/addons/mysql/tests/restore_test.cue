@@ -35,6 +35,9 @@ _made: {
 	}
 }
 
+// The operator's record of the cluster's users, which a restore clears.
+_record: {apiVersion: "v1", kind: "Secret", metadata: {name: "shop-db-internal-custom-users", namespace: "mysql"}, stringData: shop: "test-only"}
+
 // What the restore is left as once it has finished: with no backup in it, the operator refuses one made again from it.
 _disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotations: {"mysql.oam.dev/restored-from": "nightly-1"}, spec: {clusterName: "shop-db"} @exact()}}] @exact()
 
@@ -98,10 +101,15 @@ _disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotation
 }
 
 "succeeds once the cluster serves again": test.#WorkflowStepExec & _r & _ok & {
-	resources: [_db, (_made & {_status: {state: "Succeeded"}}).out]
+	resources: [_db, (_made & {_status: {state: "Succeeded"}}).out, _record]
 	expect: {phase: "succeeded", message: "shop-db is back to nightly-1"}
 	expect: _disarmed
 	expect: calls: "vela/kube": "#Delete": [{$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "shop-db-internal-custom-users", namespace: "mysql"}}}] @exact()
+}
+
+"succeeds with no record to clear, as for a cluster with no users": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: state: "Succeeded"}).out]
+	expect: phase: "succeeded"
 }
 
 "says what to delete when it can't have the users made again": test.#WorkflowStepExec & _r & _ok & {

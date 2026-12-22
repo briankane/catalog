@@ -65,7 +65,8 @@ template: {
 			forget: kube.#Delete & {$params: value: {apiVersion: "v1", kind: "Secret", metadata: {name: "\(parameter.cluster)-internal-custom-users", namespace: NS}}}
 		}
 	}
-	_forgot: users.forget.$returns != _|_
+	// #Delete returns nothing but an error, so it is done once issued without one.
+	_forgot: users.forget != _|_
 	_kept: [if users.forget.$returns.err != _|_ if users.forget.$returns.err !~ "not found" {users.forget.$returns.err}, ""][0]
 	_outcome: [
 		if _blocked != "" {fail: _blocked},
