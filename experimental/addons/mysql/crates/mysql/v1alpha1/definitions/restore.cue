@@ -32,31 +32,38 @@ template: {
 		"",
 	][0]
 
-	// One restore per run of the step.
+	// The restore as it stands, once an earlier pass made it.
+	last: kube.#Read & {$params: value: {apiVersion: "ps.percona.com/v1", kind: "PerconaServerMySQLRestore", metadata: {name: Name, namespace: NS}}}
+	_s: *last.$returns.value.status | {}
+	_state: [if (*_s.state | "") != "" {_s.state}, "Waiting to start"][0]
+	_said: [if (*_s.stateDescription | "") != "" {": \(_s.stateDescription)"}, ""][0]
+	_finished: _state == "Succeeded" || _state == "Failed" || _state == "Error"
+
+	// One restore per run of the step. KubeVela makes again, from what was last applied, any object of a step's that is
+	// deleted while its Application is there, which would restore the live cluster a second time. So once it has
+	// finished it is applied without its backup: the operator refuses such a restore before touching the cluster.
 	run: {
-		if _read if _blocked == "" {
+		if _read if _blocked == "" if last.$returns != _|_ {
 			apply: kube.#Apply & {$params: value: {
 				apiVersion: "ps.percona.com/v1"
 				kind:       "PerconaServerMySQLRestore"
-				metadata: {name: Name, namespace: NS}
+				metadata: {name: Name, namespace: NS, annotations: "mysql.oam.dev/restored-from": parameter.from}
 				spec: {
 					clusterName: parameter.cluster
-					if !Remote {backupName: parameter.from}
-					if Remote {backupSource: {destination: parameter.from, storage: _storage}}
+					if !_finished if !Remote {backupName: parameter.from}
+					if !_finished if Remote {backupSource: {destination: parameter.from, storage: _storage}}
 				}
 			}}
 		}
 	}
-	_s: *run.apply.$returns.value.status | {}
-	_state: [if (*_s.state | "") != "" {_s.state}, "Waiting to start"][0]
-	_said: [if (*_s.stateDescription | "") != "" {": \(_s.stateDescription)"}, ""][0]
+	_applied: run.apply.$returns != _|_
 	_outcome: [
 		if _blocked != "" {fail: _blocked},
 		if run.apply.$returns.err != _|_ {fail: "can't make PerconaServerMySQLRestore \(NS)/\(Name): \(run.apply.$returns.err)"},
 		// Error is refused before the cluster is touched; Failed is after it was stopped.
-		if _state == "Error" {fail: "Restore of \(parameter.cluster) from \(parameter.from) refused, and nothing was changed\(_said)"},
-		if _state == "Failed" {fail: "Restore of \(parameter.cluster) from \(parameter.from) failed, and the cluster is still stopped\(_said). See the logs of its Job: kubectl -n \(NS) logs job/xb-restore-\(Name)"},
-		if _state == "Succeeded" {done: "\(parameter.cluster) is back to \(parameter.from)"},
+		if _applied if _state == "Error" {fail: "Restore of \(parameter.cluster) from \(parameter.from) refused, and nothing was changed\(_said)"},
+		if _applied if _state == "Failed" {fail: "Restore of \(parameter.cluster) from \(parameter.from) failed, and the cluster is still stopped\(_said). See the logs of its Job: kubectl -n \(NS) logs job/xb-restore-\(Name)"},
+		if _applied if _state == "Succeeded" {done: "\(parameter.cluster) is back to \(parameter.from)"},
 		{wait: "Restore of \(parameter.cluster) from \(parameter.from): \(_state)\(_said)"},
 	][0]
 

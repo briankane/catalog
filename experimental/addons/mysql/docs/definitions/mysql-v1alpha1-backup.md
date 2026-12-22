@@ -3,7 +3,8 @@ schema migration, say. The cluster serves reads and writes throughout. The step'
 [restore step](/addons/catalog/mysql/definitions/mysql-v1alpha1-restore) takes, and where it's stored.
 
 Each run makes a new backup. Nothing deletes it: `keep` counts scheduled backups only, and deleting its
-`PerconaServerMySQLBackup` leaves the data in the bucket, so clear old ones out of the bucket yourself.
+`PerconaServerMySQLBackup` leaves the data in the bucket, so clear old ones out of the bucket yourself. Delete the step's Application, not the object alone: KubeVela would make the
+object again, and that takes another backup.
 
 A backup waits for the cluster to be ready, and for another backup to finish. `timeout` is how long it waits to start.
 

@@ -270,7 +270,9 @@ Reads and writes carry on during a backup. List them with their state and where 
 kubectl -n mysql get ps-backup
 ```
 
-The `backup` step takes one more, before a migration, say. Nothing deletes those: neither `keep`, nor deleting the object.
+The `backup` step takes one more, before a migration, say. Nothing deletes its data from the bucket: not `keep`, and not
+deleting its object or its Application. To clear the object away, delete the Application: KubeVela makes one deleted by
+itself again, which takes another backup.
 
 ```yaml
 apiVersion: core.oam.dev/v1beta1

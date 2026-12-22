@@ -10,6 +10,10 @@ A step that fails says whether the cluster was touched. `refused` means nothing 
 `failed` means the cluster was already stopped, and stays stopped: its Job's log says why, and another run of the step
 starts again.
 
+Once it has finished, the step takes the backup out of its `PerconaServerMySQLRestore`, and notes it in the
+`mysql.oam.dev/restored-from` annotation. KubeVela makes an object a step made again if someone deletes it, and one still holding its
+backup would restore the live cluster a second time. A copy made again reads `Error`, and changes nothing.
+
 A backup needs the operator's own passwords from when it was taken: see
 [Restoring](/addons/catalog/mysql/guide#restoring).
 

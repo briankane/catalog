@@ -21,12 +21,22 @@ _db: {
 	metadata: {name: "shop-db", namespace: "mysql"}
 	spec: backup: storages: main: {type: "s3", s3: _s3, verifyTLS: true}
 }
-_ok: {parameter: {cluster: "shop-db", from: *"nightly-1" | string, confirm: "shop-db"}, resources: [_db]}
+_ok: {parameter: {cluster: "shop-db", from: *"nightly-1" | string, confirm: "shop-db"}, resources: [_db, ...]}
 
-_reports: {
+// A restore an earlier pass of the step made, as the operator reports it.
+_made: {
 	_status: {...}
-	mocks: "vela/kube": "#Apply": {$params: value: kind: "PerconaServerMySQLRestore", $returns: value: status: _status}
+	out: {
+		apiVersion: "ps.percona.com/v1"
+		kind:       "PerconaServerMySQLRestore"
+		metadata: {name: _name, namespace: "mysql"}
+		spec: {clusterName: "shop-db", backupName: "nightly-1"}
+		status: _status
+	}
 }
+
+// What the restore is left as once it has finished: with no backup in it, the operator refuses one made again from it.
+_disarmed: calls: "vela/kube": "#Apply": [{$params: value: {metadata: annotations: {"mysql.oam.dev/restored-from": "nightly-1"}, spec: {clusterName: "shop-db"} @exact()}}] @exact()
 
 "restores a backup by name, in place, and waits": test.#WorkflowStepExec & _r & _ok & {
 	expect: {
@@ -80,20 +90,28 @@ _reports: {
 	expect: {phase: "failed", message: =~"is in bucket other, and shop-db reads backups from shop-backups", calls: "vela/kube": "#Apply"?: _|_}
 }
 
-"waits while it runs, saying what the operator says": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: {state: "Running", stateDescription: "Waiting for cluster to become ready after restore"}}) & {
+"waits while it runs, saying what the operator says": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: {state: "Running", stateDescription: "Waiting for cluster to become ready after restore"}}).out]
 	expect: {phase: "running", message: "Restore of shop-db from nightly-1: Running: Waiting for cluster to become ready after restore"}
+	expect: calls: "vela/kube": "#Apply": [{$params: value: spec: backupName: "nightly-1"}] @exact()
 }
 
-"succeeds once the cluster serves again": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: state: "Succeeded"}) & {
+"succeeds once the cluster serves again": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: {state: "Succeeded"}}).out]
 	expect: {phase: "succeeded", message: "shop-db is back to nightly-1"}
+	expect: _disarmed
 }
 
-"fails before anything is stopped, saying so": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: {state: "Error", stateDescription: "PerconaServerMySQLBackup nightly-1 in namespace mysql is not found"}}) & {
+"fails before anything is stopped, saying so": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: {state: "Error", stateDescription: "PerconaServerMySQLBackup nightly-1 in namespace mysql is not found"}}).out]
 	expect: {phase: "failed", message: "Restore of shop-db from nightly-1 refused, and nothing was changed: PerconaServerMySQLBackup nightly-1 in namespace mysql is not found"}
+	expect: _disarmed
 }
 
-"fails with the cluster stopped, saying so and where to look": test.#WorkflowStepExec & _r & _ok & (_reports & {_status: state: "Failed"}) & {
+"fails with the cluster stopped, saying so and where to look": test.#WorkflowStepExec & _r & _ok & {
+	resources: [_db, (_made & {_status: {state: "Failed"}}).out]
 	expect: {phase: "failed", message: "Restore of shop-db from nightly-1 failed, and the cluster is still stopped. See the logs of its Job: kubectl -n mysql logs job/xb-restore-\(_name)"}
+	expect: _disarmed
 }
 
 "fails when the restore can't be made": test.#WorkflowStepExec & _r & _ok & {
