@@ -179,7 +179,7 @@ parameter: {
 	// +ui:advanced
 	// +ui:section=Access
 	// +ui:label=Token Integrations
-	tokenIntegrations: *[] | [...{
+	tokenIntegrations?: [...{
 		// +usage=The integration's name
 		// +ui:label=Name
 		name: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"

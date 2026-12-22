@@ -92,7 +92,7 @@ _install: {
 		localHubName:        *parameter.localHubName | _
 		enableRollouts:      *parameter.enableRollouts | _
 		serviceKeyLifetime:  *parameter.serviceKeyLifetime | _
-		tokenIntegrations:   *parameter.tokenIntegrations | _
+		tokenIntegrations:   *[if parameter.tokenIntegrations != _|_ {parameter.tokenIntegrations}, []][0] | _
 		if parameter.database != _|_ {database: *parameter.database | _}
 		if parameter.dbURL != _|_ {dbURL: *parameter.dbURL | _}
 		if parameter.dbURLSecret != _|_ {
